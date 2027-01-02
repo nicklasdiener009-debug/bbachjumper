@@ -3,6 +3,7 @@
 
 use super::actions::{self, About, Act, Actions};
 use super::quick::{self, Thing, ITEM};
+use super::{craft, gear};
 use crate::kit::*;
 use crate::look::*;
 use crate::measured as m;
@@ -14,6 +15,8 @@ use serde_json::{json, Value};
 const STEP: f32 = 80.0;
 /// Free at the foot for the quick slots.
 const QUICK: f32 = 72.0;
+/// How high a line of numbers of the chosen thing is.
+const FACT: f32 = 21.0;
 /// How large what is worn is drawn, in a column at the right edge.
 const WORN: f32 = 72.0;
 
@@ -49,6 +52,12 @@ pub struct Bag {
     gear: Value,
     build: Value,
     all: Option<All>,
+    /// Which kind is shown: 0 all, then those of the crafting window. And what is searched for, here or in a chest.
+    only: usize,
+    search: String,
+    /// The chosen thing, if it is held or worn: which one it is, what it is like, what is there now, and where it is
+    /// made.
+    closer: Option<(String, Value, Value, Value)>,
     /// The cart rounds are shown instead of the yard's load.
     rounds: bool,
     /// The horse or cart shown was asked to go back into the bag.
@@ -70,6 +79,11 @@ impl Bag {
         *self = Self { chest_id, ..Self::default() };
     }
 
+    /// Lays this thing out, as if it had been pressed.
+    pub fn choose(&mut self, item: &str) {
+        self.item = item.to_owned();
+    }
+
     pub fn refresh(&mut self, door: &dyn Door) {
         self.bag = door.ask(&json!({"ask": "bag"}));
         self.trip = door.ask(&json!({"ask": "expedition"}));
@@ -79,6 +93,7 @@ impl Bag {
         if self.chest_id.is_none() {
             self.gear = door.ask(&json!({"ask": "gear"}));
             self.fare = door.ask(&json!({"ask": "trades"}))["fare"].take();
+            self.closer = self.look_closer(door);
         }
         if self.actions.is_some() {
             self.build = door.ask(&json!({"ask": "build_menu"}));
@@ -96,6 +111,24 @@ impl Bag {
                 self.vats = door.ask(&json!({"ask": "vat", "entity": entity, "draft": draft.parts}));
             }
         }
+    }
+
+    fn look_closer(&self, door: &dyn Door) -> Option<(String, Value, Value, Value)> {
+        let (place, _) = actions::wear(&self.gear, &self.item)?;
+        let one = list(&self.gear["armory"]).iter().find(|a| a["item"] == self.item.as_str())?;
+        let armour = |make: u64| 16 | (place as u64 - 1) << 2 | make;
+        let choice = num(&one["choice"]) as u64;
+        // What lies in the bag is as the factory makes it.
+        let mut show = vec![(if place == 0 { choice } else { armour(choice) }, 0)];
+        let worn = self.gear["gear"][place].as_u64().unwrap_or(0);
+        if place != 0 && worn & 3 != 0 {
+            show.push((armour(worn & 3), worn >> 2));
+        }
+        let answer = door.ask(&json!({"ask": "gear", "show": show}));
+        let now = if place == 0 { answer["held"].clone() } else { answer["shown"].get(1).cloned().unwrap_or_default() };
+        let made = door.ask(&json!({"ask": "source", "item": self.item}))["made"].take();
+        let made = list(&made).iter().find(|r| !yes(&r["locked"])).cloned().unwrap_or_default();
+        Some((self.item.clone(), answer["shown"].get(0).cloned().unwrap_or_default(), now, made))
     }
 
     pub fn show(&mut self, ui: &mut Ui, kit: &Kit) -> Next {
@@ -184,6 +217,11 @@ impl Bag {
 
         let mut room = w.room;
         room.max.y -= QUICK;
+        room.min.y = craft::sift(ui, kit, room.min, room.width(), &mut self.only, &mut self.search).0;
+        let all = self.only == 0 && self.search.trim().is_empty();
+        let sifted = (!all).then(|| sifted(kit, &self.bag, self.only, &self.search));
+        let bag = sifted.as_ref().unwrap_or(&self.bag);
+        let seen = list(&bag["stacks"]).to_vec();
         let mut about = w.on;
         about.max.y -= QUICK + 50.0;
         let mut side = cut_right(&mut about, if trip { 2.0 * WORN + 40.0 } else { WORN + 40.0 });
@@ -192,13 +230,17 @@ impl Bag {
 
         let mut touched = Touched::default();
         inside(ui, room, "bag slots", |ui| {
-            touched = grid_of(ui, kit, "bag.carry", &self.bag, room, Some(&self.item), true);
+            touched = grid_of(ui, kit, "bag.carry", bag, room, Some(&self.item), true);
         });
+        if seen.is_empty() && !stacks.is_empty() {
+            let words = kit.say("bag.none_such");
+            m::words(&p, room.min, Align::Min, &words, m::ITEM, m::DIM, Weight::Medium, false);
+        }
         if let Some(i) = touched.near {
-            *kit.near.borrow_mut() = Some(Thing::new(ITEM, text_of(&stacks[i]["item"])));
+            *kit.near.borrow_mut() = Some(Thing::new(ITEM, text_of(&seen[i]["item"])));
         }
         if let Some((i, _)) = touched.pressed {
-            let (item, amount) = (text_of(&stacks[i]["item"]), num(&stacks[i]["amount"]) as u64);
+            let (item, amount) = (text_of(&seen[i]["item"]), num(&seen[i]["amount"]) as u64);
             if item != self.item {
                 self.item = item.to_owned();
                 self.since = now;
@@ -209,14 +251,16 @@ impl Bag {
                 next = Next::Ask;
             } else if ui.input(|i| i.modifiers.shift) && amount > 1 && stacks.len() < count {
                 next = actions::wish(&Act::Split(amount / 2, amount), item).map_or(next, Next::Wish);
+            } else if let Some((_, worn)) = actions::wear(&self.gear, item).filter(|_| touched.twice) {
+                next = actions::wish(&Act::Wear(worn), item).map_or(next, Next::Wish);
             }
         }
-        if let Some(order) = touched.moved.and_then(|(from, to)| moved(&stacks, from, to)) {
+        if let Some(order) = touched.moved.filter(|_| all).and_then(|(from, to)| moved(&stacks, from, to)) {
             next = arrange(None, order);
         }
 
         // Beside it what is worn, or out there the pocket. What is let go of there is put on or in.
-        let onto = touched.dropped.map(|(i, at)| (text_of(&stacks[i]["item"]), num(&stacks[i]["amount"]), at));
+        let onto = touched.dropped.map(|(i, at)| (text_of(&seen[i]["item"]), num(&seen[i]["amount"]), at));
         next = if trip { self.pocket(ui, kit, side) } else { self.worn(ui, kit, side) }.unwrap_or(next);
         if let Some((item, amount, at)) = onto {
             if side.contains(at) {
@@ -235,6 +279,10 @@ impl Bag {
         let mut used = None;
         if !self.item.is_empty() {
             next = self.chosen(ui, kit, about, trip, &stacks, &mut used).unwrap_or(next);
+            let known = self.closer.as_ref().is_some_and(|(of, ..)| *of == self.item);
+            if next == Next::Stay && !known && actions::wear(&self.gear, &self.item).is_some() {
+                next = Next::Ask;
+            }
         }
         // Over everything else.
         if let Some(mut menu) = self.actions.take() {
@@ -307,8 +355,16 @@ impl Bag {
             }
             return None;
         }
-        let side = (on.width() * 0.72).min(on.height() * 0.62);
-        let middle = pos2(x, on.top() + on.height() * 0.48);
+        // What is held or worn is looked at closer: its numbers stand under it, and the picture makes room.
+        let closer = self.closer.as_ref().filter(|(of, ..)| *of == self.item);
+        let facts = closer.map_or(vec![], |(_, like, now, _)| gear::facts(kit, like, now));
+        let (mut side, mut middle) = ((on.width() * 0.72).min(on.height() * 0.62), on.top() + on.height() * 0.48);
+        if !facts.is_empty() {
+            let left = on.height() - 150.0 - FACT * facts.len() as f32;
+            side = side.min(left.max(90.0));
+            middle = on.top() + side * 0.5;
+        }
+        let middle = pos2(x, middle);
         // It comes a little nearer when it is chosen.
         let grown = side * (0.94 + 0.06 * (1.0 - (1.0 - fade).powi(3)));
         m::thing(kit, &p, middle, grown, &key, fade);
@@ -331,7 +387,10 @@ impl Bag {
                 let words = kit.say(if yes(&fare["drink"]) { "trades.drink" } else { "trades.eat" });
                 Some((words, json!({"do": "eat", "item": self.item})))
             }
-            None => None,
+            None => actions::wear(&self.gear, &self.item).and_then(|(place, worn)| {
+                let words = kit.say(if place == 0 { "bag.act.hold" } else { "bag.act.wear" });
+                Some((words, actions::wish(&Act::Wear(worn), &self.item)?))
+            }),
         };
         let more = kit.say("bag.more");
         let long = |words: &str| p.layout_no_wrap(words.to_owned(), Weight::Title.font(m::ITEM), m::BONE).size().x;
@@ -351,6 +410,28 @@ impl Bag {
             let amount = stack.map_or(1.0, |s| num(&s["amount"])) as u64;
             self.actions = Some(Actions::open(&self.item, amount, r.rect));
             next = Some(Next::Ask);
+        }
+        if let Some((.., made)) = closer.filter(|_| !facts.is_empty()) {
+            let wide = on.width().min(340.0);
+            let mut at = pos2(x - wide / 2.0, y + 88.0);
+            for fact in &facts {
+                let name = kit.say(&format!("gear.fact.{}", fact.name));
+                m::words(&p, at, Align::Min, &name, m::SENTENCE, m::DIM, Weight::Medium, false);
+                let end = pos2(at.x + wide, at.y);
+                m::words(&p, end, Align::Max, &fact.words, m::SENTENCE, m::BONE, Weight::Medium, false);
+                if let Some((more, better)) = &fact.more {
+                    let end = end - vec2(70.0, 0.0);
+                    let colour = if *better { GOOD } else { BAD };
+                    let r = m::words(&p, end, Align::Max, more, m::SENTENCE, colour, Weight::Medium, false);
+                    let r = ui.interact(r, ui.scope_id().with(("more", fact.name)), Sense::hover());
+                    kit.speak(&r, &format!("{name} {more}"), true);
+                }
+                at.y += FACT;
+            }
+            if !made["recipe"].is_null() {
+                let words = actions::made_at(kit, made);
+                m::words(&p, at + vec2(0.0, 6.0), Align::Min, &words, m::LEAST, m::FAINT, Weight::Medium, false);
+            }
         }
         next
     }
@@ -482,8 +563,14 @@ impl Bag {
             next = Next::Wish(json!({"do": "give_back", "entity": self.chest_id}));
         }
 
-        let held = list(&self.chest["stacks"]);
-        let carried = list(&self.bag["stacks"]);
+        // One search for both sides; what is asked for all at once is then only what it found.
+        let place = Rect::from_min_size(pos2(middle.x - 80.0, y + 10.0), vec2(160.0, 28.0));
+        craft::seek(ui, kit, place, &mut self.search);
+        let all = self.search.trim().is_empty();
+        let sift = |of: &Value| if all { of.clone() } else { sifted(kit, of, 0, &self.search) };
+        let (chest, bag) = (sift(&self.chest), sift(&self.bag));
+        let held = list(&chest["stacks"]);
+        let carried = list(&bag["stacks"]);
         let shared: Vec<&str> =
             items(carried).into_iter().filter(|item| held.iter().any(|s| s["item"] == *item)).collect();
         // What was asked for all at once and is still there had no room.
@@ -501,13 +588,15 @@ impl Bag {
             ("put", &*kit.say("bag.title"), right, None, &self.bag),
         ] {
             let movable = way == "put" || arranges;
-            let stacks = list(&answer["stacks"]);
+            let sorts = list(&answer["stacks"]);
+            let seen = if way == "take" { &chest } else { &bag };
+            let stacks = list(&seen["stacks"]);
             kit.title_at(&p, on.min, on.width() - 80.0, title);
             // A parcel has no slots to run out of.
             if !yes(&answer["parcel"]) {
                 let count = slots_of(answer);
-                let used = format!("{} / {count}", stacks.len());
-                let colour = if stacks.len() < count { m::DIM } else { BAD };
+                let used = format!("{} / {count}", sorts.len());
+                let colour = if sorts.len() < count { m::DIM } else { BAD };
                 m::words(
                     &p,
                     on.right_top() + vec2(-8.0, 13.0),
@@ -541,14 +630,14 @@ impl Bag {
             if movable
                 && ui.push_id(way, |ui| m::word_button(ui, kit, sort, &words, m::ITEM, false, true)).inner.clicked()
             {
-                next = arrange(place, sorted(kit, stacks));
+                next = arrange(place, sorted(kit, sorts));
             }
 
             let grid = Rect::from_min_max(on.min + vec2(0.0, 98.0), on.max);
             let named = if way == "take" { "bag.inside" } else { "bag.bag" };
             let mut touched = Touched::default();
-            inside(ui, grid, named, |ui| touched = grid_of(ui, kit, named, answer, grid, None, movable));
-            if let Some(order) = touched.moved.and_then(|(from, to)| moved(stacks, from, to)) {
+            inside(ui, grid, named, |ui| touched = grid_of(ui, kit, named, seen, grid, None, movable));
+            if let Some(order) = touched.moved.filter(|_| all).and_then(|(from, to)| moved(stacks, from, to)) {
                 next = arrange(self.chest_id.filter(|_| way == "take"), order);
             }
             // Dragged over to the other side: all of it. Nothing can be put into a parcel.
@@ -616,6 +705,18 @@ impl Bag {
     }
 }
 
+/// Of a bag or a chest only what is of this kind (0: of any) and has `search` in its name, without free places.
+fn sifted(kit: &Kit, of: &Value, only: usize, search: &str) -> Value {
+    let words = search.trim().to_lowercase();
+    let fits = |s: &&Value| {
+        let item = text_of(&s["item"]);
+        (only == 0 || craft::kind_of(kit.words.category(item)) == only - 1)
+            && kit.words.name("item", item).to_lowercase().contains(&words)
+    };
+    let stacks: Vec<&Value> = list(&of["stacks"]).iter().filter(fits).collect();
+    json!({"stacks": stacks, "slots": stacks.len(), "signs": of["signs"]})
+}
+
 /// The server puts the bag, or the chest `entity`, in this order of items.
 fn arrange(entity: Option<u64>, order: Vec<String>) -> Next {
     Next::Wish(json!({"do": "arrange", "entity": entity, "order": order}))
@@ -641,11 +742,13 @@ fn moved(stacks: &[Value], from: usize, to: usize) -> Option<Vec<String>> {
     (had != at).then_some(order)
 }
 
-/// Which filled slot the pointer is over, and which was pressed: with Shift or the right
-/// button only half of it is meant.
+/// Which filled slot the pointer is over, and which was pressed: with the right button only half
+/// of it is meant.
 struct Touched {
     near: Option<usize>,
     pressed: Option<(usize, bool)>,
+    /// It was the second press in a row, without Shift.
+    twice: bool,
     /// A stack was dragged from one place to another.
     moved: Option<(usize, usize)>,
     /// A stack was let go of beside its own places, and where.
@@ -658,7 +761,7 @@ struct Touched {
 
 impl Default for Touched {
     fn default() -> Self {
-        Self { near: None, pressed: None, moved: None, dropped: None, asks: false, at: Rect::NOTHING }
+        Self { near: None, pressed: None, twice: false, moved: None, dropped: None, asks: false, at: Rect::NOTHING }
     }
 }
 
@@ -762,7 +865,8 @@ fn places(
         let marks: Vec<String> = marked().map(|s| super::signs::words(kit, "sign.goods", s)).collect();
         kit.speak(&r, &[&[format!("{title} {name}")][..], &marks].concat().join(", "), true);
         if r.clicked() || r.secondary_clicked() {
-            touched.pressed = Some((i, r.secondary_clicked() || ui.input(|i| i.modifiers.shift)));
+            touched.pressed = Some((i, r.secondary_clicked()));
+            touched.twice = r.double_clicked() && !ui.input(|i| i.modifiers.shift);
             touched.asks = r.secondary_clicked() || !ui.input(|i| i.pointer.any_released());
             touched.at = on;
         }

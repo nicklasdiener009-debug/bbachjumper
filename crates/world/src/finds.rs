@@ -3,7 +3,7 @@
 //!
 //! Only time with somebody in the world counts. When, where and what follow from the seed of
 //! the world alone. Holding the place takes no command: one stands there. Two teams there
-//! hold each other up, so it is fought for.
+//! hold each other up, so it is fought for, but not for longer than it stays.
 //!
 //! What is in it becomes goods only when it reaches a bag, and counts as gathered then.
 
@@ -272,8 +272,9 @@ impl World {
             // Two teams hold each other up.
             Some(_) => {}
         }
-        // Somebody who has begun may finish.
-        if played >= ends && there.is_empty() {
+        // A team that has begun may finish, for as long as one alone needs. Two that hold each other up have no more
+        // than that either.
+        if played >= ends && (there.is_empty() || played >= ends + rules.open) {
             self.finds.list.remove(at);
             self.events.push((Audience::World {}, Event::FindGone { kind: which }));
             self.draw_next(rules);

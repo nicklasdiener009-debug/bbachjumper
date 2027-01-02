@@ -19,6 +19,9 @@ const WARNING: u64 = 20 * STEPS_PER_SECOND;
 const HUNT: u64 = 90 * STEPS_PER_SECOND;
 /// No more than this are after one group.
 const MOST_HUNTERS: usize = 4;
+/// So many guards look who leaves at one place, and so near to each other two places are the same.
+const MOST_TO_EXIT: usize = 2;
+const SAME_EXIT_MM: u64 = 15_000;
 
 wire_struct! {
     /// The danger that one group is in.
@@ -192,7 +195,11 @@ impl World {
     /// A place where somebody may leave is heard from afar.
     pub(crate) fn exit_heard(&mut self, at: Pos) {
         let far = self.number("expedition_exit_heard_mm", 45_000);
-        self.alert(at, at, far, 2, true);
+        // Whoever breaks off and begins again, or begins beside a mate, calls nobody else: two come to one place.
+        let coming = self.expedition.iter().flat_map(|e| e.alarm.minds.values());
+        let coming = coming.filter(|m| m.until > self.step && m.lead.is_some_and(|to| flat(to, at) <= self.far(SAME_EXIT_MM)));
+        let more = MOST_TO_EXIT.saturating_sub(coming.count());
+        self.alert(at, at, far, more, true);
     }
 }
 

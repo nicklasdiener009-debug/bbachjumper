@@ -11,7 +11,7 @@ use ff_terrain::{Block, Blocks, Map, Pack, Place, Spot};
 use ff_world::{GuardKind, World};
 use std::sync::Arc;
 
-/// An open place with the way in, these guard spots (tier, east, north of it) and these walls.
+/// An open place with the way in, which is a way out too, these guard spots (tier, east, north of it) and these walls.
 struct Yard {
     content: Arc<Content>,
     map: Arc<Map>,
@@ -24,6 +24,7 @@ fn yard(guards: &[(u8, i32, i32)], walls: &[Box3], chests: usize) -> Yard {
     let from = map.start(TeamId(1));
     let mut pack = Pack::read(&map.to_pack()).unwrap();
     pack.places.push(Place { kind: "entrance".into(), x: from.x, z: from.z });
+    pack.places.push(Place { kind: "exit".into(), x: from.x, z: from.z });
     let at = |x: i32, z: i32| map.land().on_ground(from.x + x, from.z + z);
     let mut spots: Vec<Spot> = guards
         .iter()
@@ -325,4 +326,48 @@ fn a_guard_hears_a_bow() {
         }
     }
     panic!("it never heard a shot");
+}
+
+/// Two guards hear that somebody leaves. Breaking off and beginning again, or a mate who begins as well, brings no more.
+#[test]
+fn a_way_out_calls_two_guards_however_often_one_begins() {
+    let posts: Vec<_> = (0..6).map(|n| (1, 4000 * (n - 3), 26_000)).collect();
+    let mut y = yard(&posts, &[], 0);
+    let content = Arc::make_mut(&mut y.content);
+    // Open at once. Guards don't call each other here, so that only the way out does.
+    for id in ["expedition_first_exit_seconds", "expedition_guard_call_mm", "expedition_guard_hears_fight_mm"] {
+        content.balance.insert(id.into(), 0);
+    }
+    let (mut w, ada, bo) = y.round();
+    let spots: Vec<_> = w.guards().map(|(id, at, _)| (id, at)).collect();
+    assert_eq!(spots.len(), 6);
+    let (mut came, mut began, mut met) = (std::collections::BTreeSet::new(), [0, 0], false);
+    for n in 0..20 * STEPS_PER_SECOND {
+        for (who, player) in [ada, bo].into_iter().enumerate() {
+            if w.round().unwrap().pocket(player).is_none() {
+                continue;
+            }
+            // A step to and fro every second breaks it off.
+            let forward = match n % 120 {
+                0..3 => 127,
+                60..63 => -127,
+                _ => 0,
+            };
+            let (right, forward) = (Axis::new(0), Axis::new(forward));
+            act_as(&mut w, player, PlayerCommand::Move { right, forward, turn: 0, jump: false, sprint: false });
+            if n % 60 == 30 {
+                began[who] += u32::from(w.apply(&Command::Player { player, command: PlayerCommand::Exit {} }).is_ok());
+            }
+        }
+        w.advance();
+        for (id, at, _) in w.guards() {
+            if spots.iter().any(|(s, from)| *s == id && from.distance(at) > 3000) {
+                came.insert(id);
+            }
+            met |= w.guard_after(id).is_some();
+        }
+    }
+    assert!(began.iter().all(|n| *n >= 5), "both began again and again: {began:?}");
+    assert!(met, "they found somebody");
+    assert_eq!(came.len(), 2, "{came:?}");
 }
