@@ -160,7 +160,17 @@ impl Door for Real<'_> {
             return ff_api::Ground::soft(&**self.client.land(), self.client.me().pos).into();
         }
         if question["ask"] == "glance" {
-            return glance::glance(self.client);
+            let mut told = glance::glance(self.client);
+            // A machine that stands says in one line what to do about it; the rest is on its page.
+            let stands = told["kind"] == "machine" && !told["why"].is_null() && told["theirs"] != true;
+            if let Some(entity) = self.client.looks_at().filter(|_| stands) {
+                let screens = self.known.screens.borrow();
+                if let Some(mut step) = steps::steps(&screens, self.client, entity).into_iter().next() {
+                    step["here"] = json!(step["at"]["entity"] == entity.0);
+                    told["step"] = step;
+                }
+            }
+            return told;
         }
         if question["ask"] == "overview" {
             return glance::overview(self.client);

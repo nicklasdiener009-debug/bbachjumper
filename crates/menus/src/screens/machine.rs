@@ -1030,29 +1030,7 @@ impl Machine {
 
     /// A next step in one sentence, with what was seen that speaks for it.
     fn step(&self, kit: &Kit, step: &Value) -> String {
-        let here = num(&step["at"]["entity"]) as u64 == self.entity;
-        let item = text_of(&step["item"]);
-        let mut key = format!("machine.step.{}", text_of(&step["do"]));
-        for (more, is) in [("any", item.is_empty()), ("there", !here)] {
-            let longer = format!("{key}.{more}");
-            if is && kit.words.knows(&longer) {
-                key = longer;
-            }
-        }
-        let rate = |key: &str| kit.words.per_min(item, num(&step[key]));
-        kit.words.with(
-            &key,
-            &[
-                ("at", &glance::placed(kit, &step["at"])),
-                ("machine", &kit.words.name(text_of(&step["at"]["kind"]), text_of(&step["at"]["id"]))),
-                ("item", &kit.words.name("item", item)),
-                ("n", &kit.words.number(num(&step["n"]), 0)),
-                ("worked", &percent(kit, num(&step["worked"]))),
-                ("makes", &rate("makes")),
-                ("needs", &rate("needs")),
-                ("kw", &kit.words.force(num(&step["kw"]))),
-            ],
-        )
+        step_words(kit, step, num(&step["at"]["entity"]) as u64 == self.entity)
     }
 
     /// What it got and made in the last minute beside what it could, the force of its shafts, and the next steps.
@@ -1407,6 +1385,32 @@ fn percent(kit: &Kit, n: f64) -> String {
 
 fn tier(kit: &Kit, n: f64) -> String {
     kit.words.with("machine.tier", &[("n", &kit.words.number(n + 1.0, 0))])
+}
+
+/// One next step in words. `here`: it is about the machine itself.
+pub(super) fn step_words(kit: &Kit, step: &Value, here: bool) -> String {
+    let item = text_of(&step["item"]);
+    let mut key = format!("machine.step.{}", text_of(&step["do"]));
+    for (more, is) in [("any", item.is_empty()), ("there", !here)] {
+        let longer = format!("{key}.{more}");
+        if is && kit.words.knows(&longer) {
+            key = longer;
+        }
+    }
+    let rate = |key: &str| kit.words.per_min(item, num(&step[key]));
+    kit.words.with(
+        &key,
+        &[
+            ("at", &glance::placed(kit, &step["at"])),
+            ("machine", &kit.words.name(text_of(&step["at"]["kind"]), text_of(&step["at"]["id"]))),
+            ("item", &kit.words.name("item", item)),
+            ("n", &kit.words.number(num(&step["n"]), 0)),
+            ("worked", &percent(kit, num(&step["worked"]))),
+            ("makes", &rate("makes")),
+            ("needs", &rate("needs")),
+            ("kw", &kit.words.force(num(&step["kw"]))),
+        ],
+    )
 }
 
 fn spoken(kit: &Kit, amounts: &Value) -> String {
