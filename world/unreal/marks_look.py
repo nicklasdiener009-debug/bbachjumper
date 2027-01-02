@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import gear  # noqa: E402
 import marks  # noqa: E402
 import plants  # noqa: E402
+import rocks  # noqa: E402
 import trees  # noqa: E402
 from gear import BARK, BEAM, BOARD, EARTH, IRON, LONG, ROCK  # noqa: E402
 from trees import UP, unit  # noqa: E402
@@ -22,7 +23,7 @@ class Look:
         self.h, self.herb, self.rng = gear.Heap(seed), plants.Herb(seed), np.random.default_rng(seed + 1)
         self.grown = []
 
-    def block(self, low, high, scan, edge, rough=0.0):
+    def block(self, low, high, scan, edge, rough=0.0, light=None):
         """A block with broken edges, squared but for `rough`. Its picture lies on it from all six sides."""
         low, high = np.asarray(low, float), np.asarray(high, float)
         half, middle = (high - low) / 2, (high + low) / 2
@@ -63,7 +64,7 @@ class Look:
         tri[turn] = tri[turn][:, ::-1]
         # Where edges are broken, the light goes round them a little.
         n = unit(n + .25 * (p - middle) / half)
-        self.h.add(scan, p, n, np.concatenate(uv), tri, light=self.rng.uniform(.74, 1))
+        self.h.add(scan, p, n, np.concatenate(uv), tri, light=light or self.rng.uniform(.74, 1))
 
     def stones(self, low, high, worn=False):
         """Courses of squared stone, every other one begun half a stone on. They end where the piece ends."""
@@ -89,6 +90,55 @@ class Look:
                     p[across] += self.rng.uniform(-.008, .010)
                     q[across] -= self.rng.uniform(-.008, .010)
                     self.block(p, q, ROCK, .024 if worn else .016, .004)
+
+    def lumps(self, low, high, scan, size, light):
+        """A mass of rock or spoil, in lumps no larger than `size`, uneven to the sides but never above its top."""
+        many = np.maximum(1, np.round((high - low) / size)).astype(int)
+        cell = (high - low) / many
+        for k in np.ndindex(*many):
+            p = low + cell * k - cell * .06 * self.rng.random(3)
+            q = low + cell * (np.array(k) + 1) + cell * .06 * self.rng.random(3)
+            p[1], q[1] = max(p[1], low[1]), high[1] if k[1] == many[1] - 1 else min(q[1], high[1])
+            rough = np.minimum(cell, q - p).min() * .07
+            self.block(p, q, scan, rough * 2.4, rough, light=light * self.rng.uniform(.82, 1.18))
+
+    def crag(self, low, high):
+        """A mass of dark rock in great broken pieces: the land's own rocks round a core, none reaching over the top."""
+        size = high - low
+        many = np.maximum(1, np.round(size / [2.4, 2.0, 2.4])).astype(int)
+        cell = size / many
+        self.block(low + [.3, 0, .3], high - [.3, .25, .3], ROCK, .2, .1, light=.28)
+        for k in np.ndindex(*many):
+            if 0 < k[0] < many[0] - 1 and 0 < k[2] < many[2] - 1 and k[1] < many[1] - 1:
+                continue                                            # nobody sees into the middle
+            p, n, uv, tri = rocks.stone(f"rock_{self.rng.integers(1, 8)}")
+            turn = gear.turned(self.rng.integers(4) * np.pi / 2 + self.rng.uniform(-.25, .25))
+            p, n = p @ turn.T, n @ turn.T
+            least, most = p.min(0), p.max(0)
+            scale = cell * [1.22, 1.3, 1.22] / (most - least)
+            at = low + cell * k + [cell[0] / 2, 0, cell[2] / 2] - (least + most) / 2 * scale * [1, 0, 1]
+            # The highest of them end flush with the top; those under reach up into the next.
+            scale[1] = (min(at[1] + cell[1] * 1.3, high[1]) - at[1]) / max(most[1], 1e-6)
+            self.h.add(ROCK, p * scale + at, unit(n / scale), uv * scale.mean() , tri, light=self.rng.uniform(.25, .42))
+
+    def arch(self, low, high):
+        """Wedge stones in a half ring across an opening that is as wide as the piece and as high as half of that."""
+        middle, far = (low + high) / 2, (high[2] - low[2]) / 2
+        for k in range(9):
+            a = np.pi * (k + .5) / 9
+            at = [middle[0], low[1] + np.sin(a) * (far + .04), middle[2] + np.cos(a) * (far + .04)]
+            self.h.bar([high[0] - low[0], .10, np.pi * far / 9 * 1.06], at, 0, 0, np.pi / 2 - a, scan=ROCK, worn=.006, edge=.02, light=self.rng.uniform(.7, 1), ends=False)
+
+    def rails(self, low, high):
+        """Two rails up a ramp that rises to the north, on sleepers."""
+        run, up = high[0] - low[0], high[1] - low[1]
+        long, tip = np.hypot(run, up), np.arctan2(up, run)
+        middle = (low + high) / 2
+        for z in (low[2] + .22, high[2] - .22):
+            self.h.bar([long, .05, .06], [middle[0], middle[1] + .07, z], 0, tip, scan=IRON, worn=.001, edge=.004)
+        for t in np.arange(.25, long, .42):
+            at = [low[0] + run * t / long, low[1] + up * t / long + .035, middle[2]]
+            self.h.bar([high[2] - low[2], .05, .09], at, np.pi / 2, 0, scan=BEAM, worn=.003, edge=.01)
 
     def bar(self, low, high, axis, scan, **how):
         """One board, beam or iron that fills this space, its grain along `axis`."""
@@ -343,6 +393,14 @@ def drawn(mark, seed):
             for k in range(3):
                 at = low + np.array([look.rng.uniform(-.1, .1), .012 * k, look.rng.uniform(-.12, .12)]) * size
                 look.bracket(at - np.array([.09, .03, .11]) * size, at + np.array([.09, 0, .11]) * size)
+        elif how == "crag":
+            look.crag(low, high)
+        elif how == "arch":
+            look.arch(low, high)
+        elif how == "spoil":
+            look.lumps(low, high, EARTH, .62, .9)
+        elif how == "rails":
+            look.rails(low, high)
         elif how == "trunk":
             trunk(look, low, high)
         elif how == "wheel":

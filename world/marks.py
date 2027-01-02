@@ -230,9 +230,66 @@ def oak_mill():
     return m
 
 
+def iron_ridge():
+    """A dark split ridge with a furnace under an arch. Somebody small finds the warm flue under the furnace's stonework,
+    and up on the east half a windy top, reached by the old incline on which full carts once pulled empty ones back up."""
+    m = Mark(5)
+    # The two halves of the ridge, split to the ground. The west one is bare rock and climbs to nothing.
+    for a, b, south, high in ((-9.0, -6.6, 2.6, 3.4), (-6.6, -3.6, 2.2, 5.6), (-3.6, -1.4, 2.4, 4.4)):
+        m.put("crag", a, -.4, south, b, high, 7.0, "crag")
+    m.put("crag", 1.4, -.4, 2.4, 9.0, TOP - .25, 7.0, "crag")
+    # The top of the east half is flat: the room up here is where the wind is.
+    m.stones(1.4, TOP - .25, 2.0, 9.0, TOP, 7.0, "ledge", worn=True)
+    for a, b in ((2.0, 3.2), (4.0, 5.4)):
+        m.put("crag", a, TOP, 6.2, b, TOP + .9, 7.0, "crag")
+    # The incline: a ramp of masonry up the south face, its steps fit for somebody small, with two lines of rail.
+    x0, x1 = 6.2, 7.9
+    m.stairs((x0 + x1) / 2, FOOT, "N", 0, TOP, wide=x1 - x0, floor=-.2)
+    m.put("rails", x0 + .1, 0, FOOT, x1 - .1, TOP, 2.0, None, stops=False)
+    # Its two carts: a full one that came down and stands at the foot, an empty one left at the head.
+    for x, y, z in ((x0 + .15, 0, FOOT - 1.6), (x0 + .95, TOP, 2.4)):
+        m.boards(x, y + .18, z, x + .6, y + .24, z + .9, "timber", along="z")
+        for wall in ((x, z, x + .06, z + .9), (x + .54, z, x + .6, z + .9), (x + .06, z, x + .54, z + .06), (x + .06, z + .84, x + .54, z + .9)):
+            m.boards(wall[0], y + .24, wall[1], wall[2], y + .56, wall[3], "timber", along="x" if wall[2] - wall[0] > .1 else "z", upright=True)
+        for dx in (-.03, .57):
+            for dz in (.08, .58):
+                m.put("cog", x + dx, y, z + dz, x + dx + .06, y + .24, z + dz + .24, None, stops=False)
+        m.put("-", x, y, z, x + .6, y + .18, z + .9, "timber", seen=False)
+    m.look("rubble", x0 + .45, .40, FOOT - 1.15, .16)
+    # The winding drum over the head of the incline, with its brake.
+    for x in (x0 - .10, x1 - .06):
+        m.beam(x, TOP, 3.5, x + .16, TOP + 1.3, 3.66)
+    m.beam(x0 - .2, TOP + .9, 3.45, x1 + .2, TOP + 1.12, 3.70, round=True)
+    m.beam(x0 - .3, TOP + .5, 3.40, x0 - .14, TOP + .66, 4.6)
+    # The furnace: a block of stonework with an arch over its mouth and a stack.
+    for a, b, south, north, low, high in ((-7.0, -3.0, -3.0, -1.9, -.4, 2.4),      # south of the flue
+                                          (-7.0, -5.6, -1.5, 2.0, -.4, 2.4), (-4.4, -3.0, -1.5, 2.0, -.4, 2.4), (-5.6, -4.4, -.9, 2.0, -.4, 2.4),
+                                          (-7.0, -3.0, -1.9, -1.5, .32, 2.4), (-5.6, -4.4, -1.5, -.9, .45, 2.4)):
+        m.stones(a, low, south, b, high, north, "stone")
+    # The flue runs right through, widens half way, and there lies the platform where the sweeper sat.
+    m.stones(-5.4, -.1, -1.2, -4.6, .07, -.9, "ledge")
+    m.look("sawdust", -5.0, .07, -1.05, .25)
+    for x in (-6.0, -4.7):
+        m.stones(x, -.4, -3.5, x + .7, 1.6, -3.0, "stone")
+    m.stones(-6.0, 1.6, -3.5, -4.0, 2.1, -3.0, "stone")
+    m.put("arch", -5.3, 1.24, -3.54, -4.7, 1.6, -3.46, None, stops=False)
+    m.stones(-5.6, 2.4, -.2, -4.4, 5.2, 1.0, "stone")
+    m.iron(-5.34, .10, -3.04, -4.66, .90, -3.0, "stone")
+    m.lamp(-5.0, .35, -1.1)
+    # Red spoil from the furnace, tipped in terraces to the west.
+    for a, b, south, high in ((-13.0, -9.6, -5.0, .40), (-12.4, -9.6, -2.6, .80), (-11.8, -9.6, -.6, 1.20)):
+        m.put("spoil", a, -.4, south, b, high, 3.0, "ledge")
+    for z, y0, y1 in ((-5.0, 0, .40), (-2.6, .40, .80), (-.6, .80, 1.20)):
+        m.stairs(-10.6, z - math.ceil((y1 - y0) / RISE - 1e-9) * RUN, "N", y0, y1, wide=.5, how="spoil", floor=y0 - .2 if y0 else -.2)
+    for x, z, size in ((-3.5, -5.6, .22), (-2.1, -3.8, .16), (.4, -2.4, .24), (3.3, -1.6, .18), (9.6, -2.0, .26), (-12.0, 4.4, .3), (10.2, 4.0, .34)):
+        m.look("rubble", x, 0, z, size)
+    return m
+
+
+TOP, FOOT = 4.8, -6.0
 MILL_BROOK = 3.0
 
-MARKS = {make.__name__: make for make in (fallen_trunk, old_wall, stump_steps, oak_mill)}
+MARKS = {make.__name__: make for make in (fallen_trunk, old_wall, stump_steps, oak_mill, iron_ridge)}
 
 
 def solid(mark, thing):
