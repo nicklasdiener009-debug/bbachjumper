@@ -21,6 +21,7 @@ mod floating;
 mod gathers;
 mod gear;
 mod gear_hands;
+mod grasp;
 mod grip;
 mod hands;
 mod land;
@@ -29,6 +30,7 @@ mod mirror;
 mod near;
 mod offline;
 mod online;
+mod sizes;
 #[cfg(test)]
 mod speed;
 mod stores;
@@ -63,6 +65,7 @@ pub use gathers::Gathers;
 pub use gear::Kit;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Roped};
+pub use sizes::SizeSeen;
 pub use view::{
     Alarm, AlarmKind, Animal, Cart, Happened, KnownGround, Me, Note, Other, Outline, OwnRod, Parcel, Party, Point,
     Rockfall, RoundNews, Said, State, TeamMap, Vehicle, POINT_US,
@@ -996,13 +999,12 @@ impl Client {
         &self.view.carts
     }
 
-    /// Where the last picture has them, the horse before its cart: feet in metres, heading in radians and
-    /// metres a second.
-    pub fn set_drawn_carts(&mut self, drawn: impl Iterator<Item = (EntityId, [f32; 3], f32, f32)>) {
+    /// Where the last picture has them, the horse before its cart: feet in millimetres, heading in radians and
+    /// millimetres a second.
+    pub fn set_drawn_carts(&mut self, drawn: impl Iterator<Item = (EntityId, [f64; 3], f32, f64)>) {
         let turns = |turn: f32| (f64::from(turn) / std::f64::consts::TAU * 65536.0) as i32 as u16;
-        let mm = |m: f32| f64::from(m) * 1000.0;
-        let cart = |at: [f32; 3], turn, speed| DrawnCart { feet: at.map(mm), heading: turns(turn), speed: mm(speed) };
-        self.view.drawn_carts = drawn.map(|(entity, at, turn, speed)| (entity, cart(at, turn, speed))).collect();
+        let cart = |(entity, feet, turn, speed)| (entity, DrawnCart { feet, heading: turns(turn), speed });
+        self.view.drawn_carts = drawn.map(cart).collect();
     }
 
     /// A cart, train or barge where it is seen and as fast, which is a little behind its news. One that no

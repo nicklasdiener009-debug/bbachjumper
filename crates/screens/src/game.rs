@@ -577,6 +577,12 @@ pub struct Game {
     /// Of 100. None: not known.
     pub food: Option<f64>,
     pub water: Option<f64>,
+    /// Players of this world can be tall or small, and only the small ones build. False: nothing is said about sizes.
+    pub two_sizes: bool,
+    pub small: bool,
+    /// Where the player could grow back, when there was no room for it: metres as a small one measures them, and the
+    /// eighth of the compass.
+    pub clear: Option<(f64, u8)>,
     pub treating: Option<Treating>,
     /// How the player chose to look: skin, without the cap, clothes dye.
     pub look: [u8; 8],

@@ -1,6 +1,6 @@
 # World and overall picture: handover, 2026-12-27
 
-**In main:** the regions that play differently (seven steps), the leading team turning the world's hour, caves, and with this change the reworked mountains (map 1e0d2c07) with their new stone. Why and how: `docs/decisions/world.md`.
+**In main:** the regions that play differently (seven steps), the leading team turning the world's hour, caves, and with this change the reworked mountains with their new stone, and the bushes that can be picked (map cab432e9). Why and how: `docs/decisions/world.md`.
 
 **Seen in Unreal on Windows:** the mountains and their stone from the start yard of the Iron Hills; 16 views on an RTX 4060 Ti at 1920 by 1080 take 8.6 to 13.6 ms on high (measured with the stone before this one).
 

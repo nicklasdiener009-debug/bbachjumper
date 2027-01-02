@@ -226,11 +226,15 @@ bool FFFBuilds::RunTest(const FString&)
 		return true;
 	}));
 
-	// The seventh number key is the plank floor.
-	FFFWish Floor;
-	Floor.Fingers.Slot = 6;
-	Floor.TurnUp = -35.0;
-	ADD_LATENT_AUTOMATION_COMMAND(FOneFrame(Floor));
+	// As a click in the build menu does: the number keys hold nothing until the player puts something on them.
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([]
+	{
+		Player()->Take(TEXT("structure"), TEXT("plank_floor"));
+		return true;
+	}));
+	FFFWish Down;
+	Down.TurnUp = -35.0;
+	ADD_LATENT_AUTOMATION_COMMAND(FOneFrame(Down));
 	ADD_LATENT_AUTOMATION_COMMAND(FUntil(this, TEXT("plank floor in the hands"), 2.0, []
 	{
 		const TPair<FString, FString>& Held = Player()->Hands()->Shown().Held;

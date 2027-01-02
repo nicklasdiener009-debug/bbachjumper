@@ -27,6 +27,9 @@ def main():
     rng = np.random.default_rng(1)
     things = np.stack([rng.integers(0, high, 400) for high in (len(pack.PROPS), 25600, 25600, 256, 1)], 1)
     things[:, 4] = 75 + things[:, 3] % 60
+    more = np.random.default_rng(2)
+    bushes = np.stack([more.integers(low, high, 60) for low, high in ((len(pack.PROPS), len(pack.PROPS) + len(pack.BUSHES)), (0, 25600), (0, 25600), (0, 256), (75, 135))], 1)
+    things = np.concatenate([things, bushes])
     head = {
         "regions": ["iron_hills"], "resources": ["iron_ore_vein"], "site_kinds": ["home", "near"],
         "sites": [("first", 0, 1, -80_000, 0, 40), ("second", 1, 0, 80_000, 0, 30)],

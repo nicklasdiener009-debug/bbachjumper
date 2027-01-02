@@ -249,5 +249,6 @@ def level(levels, files, land, look, meshes, waters):
     # Puts up trees, rocks and ore from things.bin when the game starts.
     things = actors.spawn_actor_from_class(unreal.FFThings, unreal.Vector(0, 0, 0))
     things.set_actor_label("Things")
-    things.set_editor_property("shapes", {name: meshes[name] for name in land["things"]})
+    things.set_editor_property("shapes", {name: meshes[plan.shape_of(name)] for name in land["things"]})
+    things.set_editor_property("reach", {name: plan.BUSH_REACH * 100.0 for name in land["things"] if name in plan.BUSHES})
     levels.save_current_level() or fail(f"{plan.LEVEL} can't be saved")

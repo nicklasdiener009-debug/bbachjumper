@@ -30,6 +30,8 @@ struct Watch
 	double Stood[2][2] = {};
 	bool bStood[2] = {};
 	double Time = 0;
+	PersonPose::Ground Floor; // where there is one they walk on it
+	float InAir = 0;           // seconds with no foot on the ground
 
 	Watch(const Moves& InM, uint32_t Player, float Rate) : M(InM), Body(InM, Player) { S.Seconds = 1 / Rate; }
 
@@ -40,8 +42,10 @@ struct Watch
 		S.Y += V.Y * S.Seconds;
 		S.Z += V.Z * S.Seconds;
 		S.Yaw += Turning * S.Seconds;
-		Body.Step(S);
+		if (Floor) { S.Y = double(Floor(S.X, S.Z)); }
+		Body.Step(S, Floor);
 		Time += S.Seconds;
+		InAir += Body.Planted(0) || Body.Planted(1) ? 0 : S.Seconds;
 		const Place Here{Yawed(S.Yaw), {float(S.X), float(S.Y), float(S.Z)}};
 		const Quat Hips = Body.Now[M.KeyBone[Pelvis]].R * M.Rest[M.KeyBone[Pelvis]].R.Back();
 		for (int K = 0; K < 2; ++K)
@@ -56,11 +60,12 @@ struct Watch
 			// a foot that says it left the ground, and is dragged over it
 			++Counted;
 			Stands += Body.Planted(K);
-			Drags += !Body.Planted(K) && !bStood[K] && Ball_.Y - float(S.Y) < M.Rest[L[Ball]].P.Y + 0.004f && std::hypot(X - Stood[K][0], Z - Stood[K][1]) > 0.1f * S.Seconds;
+			const float Under = Floor ? Floor(X, Z) : float(S.Y);
+			Drags += !Body.Planted(K) && !bStood[K] && Ball_.Y - Under < M.Rest[L[Ball]].P.Y + 0.004f && std::hypot(X - Stood[K][0], Z - Stood[K][1]) > 0.1f * S.Seconds;
 			Stood[K][0] = X;
 			Stood[K][1] = Z;
 			bStood[K] = Body.Planted(K);
-			if (S.bOnGround) { Low = std::min(Low, Ball_.Y - float(S.Y)); }
+			if (S.bOnGround) { Low = std::min(Low, Ball_.Y - Under); }
 			Limbs = std::max({Limbs, std::abs((Knee - Thigh_).Length() - M.Bones[L[Calf]].Rest.P.Length()), std::abs((Ankle - Knee).Length() - M.Bones[L[Foot]].Rest.P.Length())});
 			Knees = std::min(Knees, (Knee - Thigh_).Cross(Ankle - Knee).Dot(Hips * Vec{1, 0, 0})); // never the wrong way
 			// how far the end of the upper part of the apron is in front of the middle of the thigh, seen from the hips
@@ -87,6 +92,33 @@ struct Watch
 	}
 	static float Mean(const std::vector<float>& All) { float Sum = 0; for (float V : All) { Sum += V; } return All.empty() ? 0 : Sum / float(All.size()); }
 };
+
+/// The ways a player really goes, at the speeds of the rules, which change at once: every number is the worst of one route.
+static int Routed(const Moves& M, float Rate)
+{
+	const auto Say = [](const char* Name, Watch& W, bool bLast = false)
+	{
+		std::printf("\"%s\": {\"slide\": %f, \"low\": %f, \"limbs\": %f, \"knees\": %f, \"air\": %f, \"drags\": %f}%s", Name, Watch::At(W.Slides, 1), W.Low, W.Limbs, W.Knees,
+		            W.InAir / float(W.Time), float(W.Drags) / float(W.Counted), bLast ? "}\n" : ", ");
+	};
+	std::printf("{");
+	{ Watch W(M, 7, Rate); W.For(1, 2.2f); W.For(3.14f, 2.2f, 0, 2); W.For(3.14f, 2.2f, 0, -2); Say("eight", W); }
+	{ Watch W(M, 7, Rate); W.For(1, 7); W.For(3, 7, 0, 2.3f); W.For(3, 7, 0, -2.3f); Say("eight_sprint", W); }
+	{ Watch W(M, 7, Rate); for (float V = 0; V < 7; V += W.S.Seconds) { W.Go(V); } for (float V = 7; V > 0; V -= W.S.Seconds) { W.Go(V); } Say("ramp", W); }
+	{ Watch W(M, 7, Rate); for (int I = 0; I < 6; ++I) { W.For(1 + float(I) * 0.07f, I % 2 ? 7.f : 4.f); W.For(0.8f, 0); } Say("stops", W); }
+	{ Watch W(M, 7, Rate); W.For(1, 4); W.For(1, -4); W.For(1, 4); Say("reverse", W); }
+	{ Watch W(M, 7, Rate); for (const auto& [F, L] : {std::pair{4.f, 0.f}, {0.f, 4.f}, {-4.f, 0.f}, {0.f, -4.f}}) { W.For(0.034f, F, L); W.For(0.6f, 0); W.For(0.1f, F, L); W.For(0.6f, 0); } Say("taps", W); }
+	{ Watch W(M, 7, Rate); W.For(1, 2.83f, 2.83f); W.For(1, 0, 4); W.For(1, 0, -4); Say("strafe", W); }
+	{ Watch W(M, 7, Rate); W.For(1, 0); W.For(0.25f, 0, 0, 12.57f); W.For(0.8f, 0); W.For(1, 4); W.For(0.1f, 4, 0, 15.7f); W.For(0.8f, 4); Say("turns", W); }
+	for (const float Steep : {0.3f, -0.3f})
+	{
+		Watch W(M, 7, Rate);
+		W.Floor = [Steep](double, double Z) { return float(Steep * Z); };
+		W.For(1, 0); W.For(2, 4); W.For(1, 0); W.For(1.5f, 0, 4); W.For(1.5f, 7); W.For(1, 0);
+		Say(Steep > 0 ? "uphill" : "downhill", W, Steep < 0);
+	}
+	return 0;
+}
 
 static int Walked(const Moves& M, float Rate)
 {
@@ -1031,6 +1063,7 @@ int main(int Count, char** Args)
 	if (!M.Read(Bytes.data(), Bytes.size(), Why)) { std::fprintf(stderr, "%s\n", Why.c_str()); return 2; }
 	const float Rate = float(std::atof(Args[3]));
 	if (!std::strcmp(Args[2], "fight")) { return Fought(M, Rate); }
+	if (!std::strcmp(Args[2], "routes")) { return Routed(M, Rate); }
 	if (!std::strcmp(Args[2], "walk")) { return Walked(M, Rate); }
 	if (!std::strcmp(Args[2], "acts")) { return Acted(M, Rate); }
 	if (!std::strcmp(Args[2], "works")) { return Worked(M, Rate); }
