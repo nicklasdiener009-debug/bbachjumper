@@ -1,6 +1,7 @@
 use ff_api::{Refusal, Stack};
 use ff_base::{Bad, Reader, Wire};
 use ff_content::{Amounts, Content, Form, ItemId};
+use std::collections::BTreeMap;
 
 const MOST_SLOTS: usize = 256;
 
@@ -77,6 +78,19 @@ impl Bag {
             }
         }
         Ok(rest)
+    }
+
+    /// How much of this is here, and what is lacking, each thing once. `items` may name one more than once.
+    pub fn share(&self, items: &Amounts) -> (Amounts, Amounts) {
+        let mut sum = BTreeMap::<ItemId, u32>::new();
+        for (item, n) in items {
+            let all = sum.entry(*item).or_default();
+            *all = all.saturating_add(*n);
+        }
+        let here = |item, n: u32| n.min(self.count(item));
+        let some = |list: Vec<(ItemId, u32)>| list.into_iter().filter(|(_, n)| *n > 0).collect();
+        let has = some(sum.iter().map(|(i, n)| (*i, here(*i, *n))).collect());
+        (has, some(sum.iter().map(|(i, n)| (*i, n - here(*i, *n))).collect()))
     }
 
     /// Takes out all or nothing. An item may be named more than once.

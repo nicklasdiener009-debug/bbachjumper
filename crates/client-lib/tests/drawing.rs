@@ -36,6 +36,8 @@ gauge_1 3 1 0 high 4
 model gauge
 model charcoal_clamp
 states banked burning drawn
+model machine_foot
+model machine_post
 ";
 
 struct Game {
@@ -569,4 +571,37 @@ fn a_placed_machine_builds_itself() {
     assert_eq!(rising(&g), 1);
     (0..400).for_each(|_| _ = g.frame());
     assert_eq!(rising(&g), 0);
+}
+
+/// A chest over uneven land stands on feet of the right height, and they go with it. On the land itself it has none.
+#[test]
+fn what_hangs_over_the_land_gets_feet() {
+    let mut g = Game::new();
+    let id = g.client.content().find_machine("chest").unwrap();
+    let me = g.client.me().pos;
+    let put = |g: &mut Game, east: i32, up: i32| {
+        let (x, z) = (me.x + east, me.z + 3000);
+        let pos = Pos::new(x, g.client.land().height(x, z) + up, z);
+        g.send(PlayerCommand::Place { kind: BuildKind::Machine { id }, pos, turn: QuarterTurn::new(0) }).unwrap()
+    };
+    let model = |name| MARKS.lines().filter(|l| l.starts_with("model ")).position(|l| l == format!("model {name}"));
+    let [foot, post] = ["machine_foot", "machine_post"].map(|name| model(name).unwrap() as u32);
+    put(&mut g, -3000, 0);
+    assert_eq!((g.count(Kind::Leg, foot), g.count(Kind::Leg, post)), (0, 0));
+    let low = put(&mut g, 0, 200);
+    let feet = g.client.feet_of(low);
+    assert_eq!((g.count(Kind::Leg, foot), g.count(Kind::Leg, post)), (feet.len(), 0));
+    assert!(!feet.is_empty());
+    let rows = g.rows.iter().filter(|(key, _)| key.0 == Kind::Leg as u32).flat_map(|(_, rows)| rows);
+    for (row, f) in rows.zip(&feet) {
+        assert!(
+            (row.at.y - f.at.y as f32 / 1000.0).abs() < 0.001 && (row.length * 250.0 - f.high_mm as f32).abs() < 0.1
+        );
+    }
+    let high = put(&mut g, 3000, 900);
+    assert_eq!(g.count(Kind::Leg, post), g.client.feet_of(high).len());
+    for entity in [low, high] {
+        g.send(PlayerCommand::Remove { entity });
+    }
+    assert_eq!((g.count(Kind::Leg, foot), g.count(Kind::Leg, post)), (0, 0));
 }

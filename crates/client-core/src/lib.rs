@@ -10,11 +10,14 @@
 //! empty and nothing is locked.
 
 mod apprentices;
+mod blockers;
 #[doc(hidden)]
 pub mod c;
+mod camera;
 mod catalogue;
 mod doings;
 mod feel;
+mod feet;
 mod fights;
 mod flasks;
 mod floating;
@@ -33,6 +36,7 @@ mod online;
 mod sizes;
 #[cfg(test)]
 mod speed;
+mod stores;
 mod swords;
 mod texts;
 mod times;
@@ -44,7 +48,7 @@ mod work;
 
 pub use ff_animals::{Traits, DECK_MM};
 pub use ff_api::{Calling, Guild, GuildAct};
-pub use ff_building::{Building, Built, Kind as BuiltKind, Shape};
+pub use ff_building::{Building, Built, Foot, Kind as BuiltKind, Shape};
 pub use ff_combat::{base_names, Shown, FINE};
 pub use ff_factory::{
     Beginning, BeltView, Power, Signals, Stands, State as MachineState, Traces, View as MachineView, Why, STRENGTHS,
