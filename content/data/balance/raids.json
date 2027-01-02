@@ -112,13 +112,9 @@
   {"id": "incident_stop_permille", "value": 1000, "unit": "permille", "min": 1000, "max": 10000, "note": "The same for lines and defences put out of work: 1000 is one of them."},
   {"id": "incident_idle_seconds", "value": 300, "unit": "seconds", "min": 60, "max": 1800, "note": "An incident in which nothing happens ends after this."},
   {"id": "incident_length_seconds", "value": 1800, "unit": "seconds", "min": 300, "max": 7200, "note": "And at the latest after this."},
-  {"id": "incident_answer_seconds", "value": 600, "unit": "seconds", "min": 60, "max": 3600, "note": "So long the raiders' own home stays open afterwards."},
   {"id": "incident_grace_seconds", "value": 90, "unit": "seconds", "min": 10, "max": 600, "note": "Once in an incident the raiders' home may be empty for so long."},
   {"id": "incident_respite_seconds", "value": 172800, "unit": "seconds", "min": 3600, "max": 1209600, "note": "So long a home is left alone after real harm."},
   {"id": "incident_same_seconds", "value": 604800, "unit": "seconds", "min": 3600, "max": 2419200, "note": "So long the same attackers stay away from it."},
   {"id": "incident_again_seconds", "value": 3600, "unit": "seconds", "min": 60, "max": 86400, "note": "The same when nothing came of it."},
-  {"id": "incident_back_seconds", "value": 300, "unit": "seconds", "min": 1, "max": 1800, "note": "All times run so much longer after the server was away."},
-  {"id": "incident_worth_tier_3", "value": 1000, "unit": "permille", "min": 1, "max": 10000, "note": "The most harm that a forfeited part of this tier mends."},
-  {"id": "incident_worth_tier_4", "value": 2000, "unit": "permille", "min": 1, "max": 10000},
-  {"id": "incident_worth_tier_5", "value": 3000, "unit": "permille", "min": 1, "max": 10000}
+  {"id": "incident_back_seconds", "value": 300, "unit": "seconds", "min": 1, "max": 1800, "note": "All times run so much longer after the server was away."}
 ]
