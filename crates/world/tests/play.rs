@@ -26,8 +26,10 @@ impl Robot {
             return;
         }
         let c = self.0.w.content().clone();
-        let mut by_hand = c.recipes.iter().enumerate().filter(|(_, r)| r.by_hand);
-        let made = by_hand.find(|(_, r)| r.outputs[0].0 == item).unwrap_or_else(|| panic!("{id}"));
+        let mut by_hand = c.recipes.iter().enumerate().filter(|(_, r)| r.by_hand && r.outputs[0].0 == item);
+        // The plain recipe carries the name of what it makes.
+        let plain = by_hand.clone().find(|(_, r)| r.id == id);
+        let made = plain.or_else(|| by_hand.next()).unwrap_or_else(|| panic!("{id}"));
         let (recipe, r) = (ff_content::RecipeId(made.0 as u16), made.1);
         let times = (n - self.0.has(id)).div_ceil(r.outputs[0].1);
         let inputs: Vec<(&str, u32)> =

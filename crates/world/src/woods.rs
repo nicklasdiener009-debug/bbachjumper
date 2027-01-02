@@ -109,8 +109,7 @@ impl World {
             if foot == at {
                 // A big one gives more than a small one of its sort, in the measure of their heights.
                 let (high, usual) = (solid.high.y.abs_diff(solid.low.y), u32::from(kind.height_mm.max(1)));
-                let of_its_size =
-                    |n: u16| u16::try_from((u32::from(n) * high / usual).clamp(1, 1000)).unwrap_or(n);
+                let of_its_size = |n: u16| u16::try_from((u32::from(n) * high / usual).clamp(1, 1000)).unwrap_or(n);
                 found = found.or(self.content.felled(&kind.name).map(|(item, n)| (item, of_its_size(n))));
             }
         });
