@@ -1,0 +1,115 @@
+step 25231
+state hash 88ea1ffb4de7ad3af00948fcc9a908d4
+sections core 1, names 1, players 1, progress 1, building 1, site 1, animals 3, carts 3, raids 3, fights 1, finds 1, marks 1, blueprints 1, calls 1, skills 1, needs 1, ground 1, tracks 1, people 1
+
+# True with every content
+epoch 1
+team 0: stage walls
+team 0: has carts_and_roads
+team 0: has choice_of_tools
+team 0: has coal_and_coke
+team 0: has cooperage
+team 0: has crucible_craft
+team 0: has faster_belts
+team 0: has field_dressings
+team 0: has find_bloomery_iron
+team 0: has fire_and_iron
+team 0: has fire_and_sieve
+team 0: has first_camp
+team 0: has first_mine
+team 0: has first_tools
+team 0: has flax_and_copper
+team 0: has gears_to_choose
+team 0: has glass_and_paper
+team 0: has great_foundations
+team 0: has heart_of_the_works
+team 0: has heavy_frames
+team 0: has herbs_and_clean_cloth
+team 0: has into_the_saddle
+team 0: has joinery
+team 0: has moving_goods
+team 0: has splitting_and_joining
+team 0: has steel_shapes
+team 0: has stone_and_lime
+team 0: has strong_frames
+team 0: has tanning
+team 0: has the_copper_kitchen
+team 0: has the_first_field
+team 0: has the_kitchen_garden
+team 0: has the_weathering_yard
+team 0: has tin_lead_and_bronze
+team 0: has water_wheels
+team 0: has weaving
+player 1: Ada of team 0, at -142000 4990 0
+player 1: here true, put away false
+player 1: 387 commands done, 128 answers
+goods: iron_ore 600
+goods: plank 5
+goods: rope 30
+building 1: at -146000 4990 14000, turn 0
+building 2: at -86000 3107 14000, turn 0
+buildings: 2 cart_stop
+raid hour ahead: None
+team 0: bound false, raided false
+team 1: bound false, raided false
+player 1: seen at tick 8400
+team 0: played 8400 ticks
+team 0: played today
+fights: clock since step 0
+
+# True with the content of that day
+team 0: 0 coins
+team 0: its stage still needs foundation_course 600, vault_rib 480, roof_truss 240, tower_crane 72
+team 0: can still buy today nothing
+player 1: carries plank 5
+in work by hand: nothing
+building 1: cart_stop of team 0 on site 0, on true, recipe None, speed 100, tier 0, part missing false, power 100, with rope 30
+building 2: cart_stop of team 0 on site 0, on true, recipe None, speed 100, tier 0, part missing false, power 100, with iron_ore 600
+route 3 of team 0: yard 1, load true, only Some("iron_ore"), 3 points
+route 3 of team 0: yard 2, load false, only None, 2 points
+cart 4: on route 3 to stop 0, Stop { since: 7508, next: 8428, done: false }, with nothing
+barrel: made by hand 90, delivered 90
+bellows: made by hand 180, delivered 180
+belt_roller: made by hand 60, delivered 60
+braced_frame: made by hand 820, spent 20, delivered 800
+brick: made by hand 660, delivered 660
+brick_panel: made by hand 710, delivered 710
+bronze_bearing: made by hand 300, delivered 300
+cog_wheel: made by hand 110, delivered 110
+coke: made by hand 300, delivered 300
+copper_bar: made by hand 60, delivered 60
+copper_foil: made by hand 690, delivered 690
+cut_stone: made by hand 1150, spent 40, delivered 1110
+fodder: made by hand 60, delivered 60
+foundation_course: made by hand 90, delivered 90
+gear_pair: made by hand 330, delivered 330
+gear_shaft: made by hand 388, spent 8, delivered 380
+gearbox: made by hand 210, delivered 210
+glass_pane: made by hand 1200, delivered 1200
+goods_cart: made by hand 31, spent 1, delivered 30
+iron_bar: made by hand 40, delivered 40
+iron_ore: made by hand 600
+iron_strap: made by hand 430, delivered 430
+leather: made by hand 150, delivered 150
+leather_belting: made by hand 180, delivered 180
+linen_bandage: made by hand 150, delivered 150
+linen_cloth: made by hand 610, delivered 610
+linen_thread: made by hand 210, delivered 210
+mortar: made by hand 300, delivered 300
+nail: made by hand 690, delivered 690
+pitch: made by hand 90, delivered 90
+plank: made by hand 1545, delivered 1540
+potash: made by hand 150, delivered 150
+pulley: made by hand 60, delivered 60
+roof_tile: made by hand 300, delivered 300
+rope: made by hand 254, spent 10, delivered 214
+steel_bar: made by hand 380, delivered 380
+steel_frame: made by hand 90, delivered 90
+steel_plate: made by hand 1100, delivered 1100
+steel_shaft: made by hand 150, delivered 150
+timber_beam: made by hand 80, delivered 80
+timber_frame: made by hand 130, delivered 130
+wet_brick: made by hand 100, delivered 100
+windlass: made by hand 120, delivered 120
+iron_ore: put in 1200, taken out 600
+rope: put in 30

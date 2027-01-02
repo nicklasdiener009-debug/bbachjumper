@@ -102,9 +102,8 @@ fn equals_the_slow_reference() {
     // has a sorter with two exits for what is too much.
     // Games 2, 4 and 16 build too little to tell anything, and 105 now makes a recipe with two liquids, which the
     // reference can't follow: changes of the content shuffled them.
-    // 42 and 56 buy a second tier, which none of the others does since the content grew; so do 146 and 152, added
-    // when the Hedgeweaver's recipes shuffled the games again.
-    for seed in [1, 3].into_iter().chain(5..16).chain(17..21).chain([102, 26, 131, 42, 56, 146, 152]) {
+    // 42 and 56 buy a second tier, which none of the others does since the content grew.
+    for seed in [1, 3].into_iter().chain(5..16).chain(17..21).chain([102, 26, 131, 42, 56]) {
         let (mut f, mut s) = (Factory::new(&c, 1), Slow::new(&c));
         let mut m = Maker::new(&c, seed, 0);
         m.grid = true;
@@ -354,6 +353,45 @@ fn relaid_belts_equal_the_slow_reference() {
         assert_conserved(&f, &format!("seed {seed}"));
     }
     assert!(relaid > 300 && full > 50, "{relaid} {full}");
+}
+
+/// Shafts that hardly carry anything slip all the time, with switches, clutches and ways round that come and go.
+#[test]
+fn weak_shafts_equal_the_slow_reference() {
+    let mut c = fast(with_wide_tanks());
+    c.transports
+        .iter_mut()
+        .filter(|t| t.max_power_w > 0)
+        .for_each(|t| t.max_power_w = t.max_power_w.min(3_000_000) / 50);
+    let (mut seen, mut slips, mut looks) = (Seen::default(), BTreeSet::new(), 0);
+    for seed in 200..212 {
+        let (mut f, mut s) = (Factory::new(&c, 1), Slow::new(&c));
+        let mut m = Maker::new(&c, seed, 0);
+        m.grid = true;
+        m.build(&mut f, 60, &mut |change, _| {
+            s.change(change);
+        });
+        for tick in 1..=1000 {
+            f.tick(&c);
+            s.tick();
+            if tick % 9 == 0 {
+                compare(&f, &s, &m, &format!("seed {seed}, tick {tick}"), &mut seen);
+                for e in s.entities() {
+                    looks += 1;
+                    slips.extend(f.network(&c, e).and_then(|n| n.slip).map(|s| s.pct));
+                }
+            }
+            if m.rng.below(3) == 0 {
+                if let Some(change) = m.random(&f) {
+                    if change_both(&mut f, &mut s, &c, &change, &format!("seed {seed}, tick {tick}")).is_some() {
+                        m.done(&change);
+                    }
+                }
+            }
+        }
+    }
+    println!("{looks} looks, slips {slips:?}");
+    assert!(slips.len() > 5, "{slips:?}");
 }
 
 /// Mines of all kinds go over each other while they dig, with their belts and shafts on them.

@@ -44,7 +44,7 @@ impl World {
     pub(crate) fn turn_hour(&mut self, who: Who, storm: bool) -> Result<(), Refusal> {
         let house = self.map.great_clock_foundations().filter(|_| self.expedition.is_none());
         let house = house.ok_or(Refusal::NotPossibleHere {})?;
-        if house.distance(who.pos) > self.number("hour_reach_mm", 5000) {
+        if house.distance(who.pos) > self.length("hour_reach_mm", 5000) {
             return Err(Refusal::TooFar {});
         }
         if self.leader() != Some(who.team) {

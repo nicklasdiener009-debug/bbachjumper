@@ -1,6 +1,6 @@
 //! Which machines hang together on shafts, and how fast their network lets them work.
 
-use crate::node::{balance, Job, Node, What, NONE};
+use crate::node::{balance, Job, Link, Node, What, NONE};
 use crate::site::Site;
 use crate::{Kind, Power};
 use ff_api::EntityId;
@@ -39,6 +39,23 @@ pub struct Net {
     pub torn: bool,
 }
 
+impl Node {
+    /// What it alone adds to its network; of a store for force nothing.
+    pub(crate) fn weight(&self) -> Power {
+        let load = |most: u32, asks: bool| {
+            let most = u64::from(most);
+            Power { most, demand: if asks { most } else { 0 }, ..Power::default() }
+        };
+        match &self.what {
+            What::Works(w) => load(w.draw, self.on && w.job == Job::Working),
+            What::Pump(p) => load(p.watts, self.on),
+            What::Store(s) => load(s.draw, self.on),
+            What::Engine(e) if self.on && e.fuelled() => Power { supply: e.watts.into(), ..Power::default() },
+            _ => Power::default(),
+        }
+    }
+}
+
 impl Site {
     /// Once a second for each network: compares what is drawn with what is supplied.
     pub(crate) fn weigh_due(&mut self, content: &Content) {
@@ -56,31 +73,10 @@ impl Site {
     }
 
     fn sum<'a>(&self, members: impl Iterator<Item = &'a u32>) -> Power {
-        let mut sum = Power::default();
-        for &n in members {
-            let node = &self.nodes[n];
-            match &node.what {
-                What::Works(w) => {
-                    sum.most += u64::from(w.draw);
-                    if node.on && w.job == Job::Working {
-                        sum.demand += u64::from(w.draw);
-                    }
-                }
-                What::Pump(p) => {
-                    sum.most += u64::from(p.watts);
-                    sum.demand += if node.on { p.watts.into() } else { 0 };
-                }
-                What::Engine(e) if node.on && e.fuelled() => sum.supply += u64::from(e.watts),
-                What::Store(s) if s.draw > 0 => {
-                    sum.most += u64::from(s.draw);
-                    if node.on {
-                        sum.demand += u64::from(s.draw);
-                    }
-                }
-                _ => {}
-            }
-        }
-        sum
+        members.fold(Power::default(), |sum, n| {
+            let one = self.nodes[*n].weight();
+            Power { supply: sum.supply + one.supply, demand: sum.demand + one.demand, most: sum.most + one.most }
+        })
     }
 
     /// Whether a store that works by force has all of it. A plain one always has.
@@ -109,7 +105,7 @@ impl Site {
         }
     }
 
-    fn with_stores<'a>(&self, members: impl Iterator<Item = &'a u32> + Clone) -> Power {
+    pub(crate) fn with_stores<'a>(&self, members: impl Iterator<Item = &'a u32> + Clone) -> Power {
         let mut sum = self.sum(members.clone());
         sum.supply += members
             .map(|&n| match &self.nodes[n].what {
@@ -149,15 +145,22 @@ impl Site {
 
     /// Sets how fast each tower fills or empties until the next weighing. Gives back how much
     /// they take from the generators.
-    fn move_towers(&mut self, towers: &[u32], given: &[u64], mut surplus: u64, broken: bool) -> u64 {
+    fn move_towers(
+        &mut self,
+        towers: &[u32],
+        given: &[u64],
+        arrives: Option<&[u64]>,
+        mut surplus: u64,
+        broken: bool,
+    ) -> u64 {
         let now = self.floor.clock.now;
         let mut taken = 0;
-        for (&n, &give) in towers.iter().zip(given) {
+        for (i, (&n, &give)) in towers.iter().zip(given).enumerate() {
+            let want = if broken { 0 } else { arrives.map_or_else(|| self.wants(n), |a| a[i]) };
             let node = &mut self.nodes[n];
             let on = node.on;
             let What::Tower(t) = &mut node.what else { continue };
-            let room = t.at(now) < t.most;
-            let take = if on && !broken && room { u64::from(t.max_in).min(surplus) } else { 0 };
+            let take = want.min(surplus);
             surplus -= take;
             taken += take;
             let inflow = if on { i64::from(t.inflow) } else { 0 };
@@ -165,6 +168,14 @@ impl Site {
             t.set(now, inflow + take as i64 - give);
         }
         taken
+    }
+
+    /// What a tower would take in now.
+    fn wants(&self, n: u32) -> u64 {
+        match &self.nodes[n].what {
+            What::Tower(t) if self.nodes[n].on && t.at(self.floor.clock.now) < t.most => t.max_in.into(),
+            _ => 0,
+        }
     }
 
     /// The closed clutch of a network that has to open next.
@@ -190,12 +201,15 @@ impl Site {
         let online = team.is_some_and(|t| self.online.contains(&t));
         let short = !pin.broken && supply > 0 && supply < demand;
         let open = if short && online { self.first_to_open(k) } else { None };
+        // A shaft that would have to carry too much slips. That wears no pin.
+        let slip = if supply > 0 && !pin.broken { self.slip(&self.nets[k].members, &towers, &given) } else { None };
+        let slip = slip.map_or(100, |s| u64::from(s.pct));
         let mut pct = 0;
         if !pin.broken {
             // Without any supply nothing turns, so nothing strains.
             if supply == 0 || supply >= demand {
                 pin.strain = 0;
-                pct = if supply == 0 { 0 } else { 100 };
+                pct = if supply == 0 { 0 } else { slip };
             } else {
                 pct = supply * 100 / demand;
                 if open.is_none() && online {
@@ -206,15 +220,23 @@ impl Site {
                 } else {
                     pin.strain = 0;
                 }
-                pct = pct.max(1);
+                pct = pct.min(slip).max(1);
             }
         }
         if pin.broken {
             (pin.strain, pct) = (0, 0);
         }
-        let charging = self.move_towers(&towers, &given, made.saturating_sub(demand), pin.broken);
+        // A tower gets no more than its shafts have room for.
+        let surplus = made.saturating_sub(demand);
+        let arrives = if surplus > 0 && !pin.broken {
+            let wants: Vec<u64> = towers.iter().map(|&n| self.wants(n)).collect();
+            self.arrives(&self.nets[k].members, &towers, &wants, surplus, slip)
+        } else {
+            None
+        };
+        let charging = self.move_towers(&towers, &given, arrives.as_deref(), surplus, pin.broken);
         let new = (pct as u8, (demand > 0 || charging > 0) && !pin.broken);
-        let spared = self.spared(k, made, demand + charging);
+        let spared = self.spared(k, made, (demand * slip).div_ceil(100) + charging);
         let net = &mut self.nets[k];
         let changed = (net.pct, net.drawn) != new;
         (net.pct, net.drawn) = new;
@@ -322,7 +344,7 @@ impl Site {
         let mut open = vec![n];
         while let Some(n) = open.pop() {
             if !self.is_open(n) {
-                open.extend(self.nodes[n].links.iter().filter(|l| !self.is_open(**l) && found.insert(**l)));
+                open.extend(self.nodes[n].links.iter().map(|l| l.to).filter(|l| !self.is_open(*l) && found.insert(*l)));
             }
         }
         found
@@ -372,7 +394,7 @@ impl Site {
     /// Hangs on nothing that force goes through, whether or not it has been taken out of its
     /// network yet.
     pub(crate) fn lone(&self, n: u32) -> bool {
-        self.is_open(n) || self.nodes[n].links.iter().all(|l| *l == n || self.is_open(*l))
+        self.is_open(n) || self.nodes[n].links.iter().all(|l| l.to == n || self.is_open(l.to))
     }
 
     /// Is it a clutch that is open, so that no force goes through it?
@@ -384,7 +406,7 @@ impl Site {
     pub(crate) fn coupled(&mut self, n: u32, closed: bool) {
         if closed {
             for other in self.nodes[n].links.clone() {
-                self.join(n, other);
+                self.join(n, other.to);
             }
         } else {
             let k = self.nodes[n].net;
@@ -393,7 +415,7 @@ impl Site {
                 self.nets[k].torn = true;
             }
             // Neither it nor what hung on it alone has a network now, and so no pin.
-            for e in self.nodes[n].links.clone().into_iter().chain([n]) {
+            for e in self.nodes[n].links.clone().into_iter().map(|l| l.to).chain([n]) {
                 if self.lone(e) {
                     self.nodes[e].pin = Pin::default();
                 }
@@ -403,9 +425,9 @@ impl Site {
 
     /// Joins the networks of two nodes that got a shaft between them. The smaller one moves
     /// into the larger one.
-    pub(crate) fn link(&mut self, a: u32, b: u32) {
-        self.nodes[a].links.push(b);
-        self.nodes[b].links.push(a);
+    pub(crate) fn link(&mut self, shaft: EntityId, carries: u32, a: u32, b: u32) {
+        self.nodes[a].links.push(Link { to: b, shaft, carries });
+        self.nodes[b].links.push(Link { to: a, shaft, carries });
         self.join(a, b);
     }
 
@@ -466,7 +488,7 @@ impl Site {
     }
 
     /// A shaft between two nodes went away. What still hangs together is found by `settle`.
-    pub(crate) fn unlink(&mut self, a: u32, b: u32) {
+    pub(crate) fn unlink(&mut self, shaft: EntityId, a: u32, b: u32) {
         let k = self.nodes[a].net;
         if k != NONE {
             self.touch(k);
@@ -476,11 +498,8 @@ impl Site {
         if self.nodes[b].net != NONE {
             self.touch(self.nodes[b].net);
         }
-        for (from, to) in [(a, b), (b, a)] {
-            let links = &mut self.nodes[from].links;
-            if let Some(i) = links.iter().position(|n| *n == to) {
-                links.swap_remove(i);
-            }
+        for n in [a, b] {
+            self.nodes[n].links.retain(|l| l.shaft != shaft);
         }
         // Alone it has no network, and so no pin.
         for n in [a, b] {
@@ -540,7 +559,7 @@ impl Site {
             let mut i = 0;
             while i < members.len() {
                 for l in 0..self.nodes[members[i]].links.len() {
-                    let n = self.nodes[members[i]].links[l];
+                    let n = self.nodes[members[i]].links[l].to;
                     if self.nodes[n].net == NONE && !self.is_open(n) {
                         self.nodes[n].net = k;
                         members.push(n);

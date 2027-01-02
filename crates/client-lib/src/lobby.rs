@@ -107,6 +107,7 @@ impl Home {
                 }
                 done => (done?, None),
             };
+            let remark = remark.or(server.land_changed().then_some("land_changed"));
             // Nobody waits any more: then it stops at once.
             let _ = tell.send((server.invitation(), remark));
             run(server, Speed::Real, None, &theirs, None)

@@ -13,7 +13,11 @@ use crate::power::{Net, Pin};
 use crate::share::Share;
 use crate::signals;
 use crate::slab::Slab;
-use ff_api::{Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, Stack, TeamId, MOST_ARRANGED};
+use crate::tally::Tally;
+use ff_api::{
+    Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, Stack, TeamId, MOST_ARRANGED,
+    MOST_LIMITS,
+};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
     Content, Craft, Flow, Form, Guild, ItemId, Lines, Machine, MachineId, MachineKind, Port, PortKind, RecipeId,
@@ -82,6 +86,7 @@ pub struct Site {
 /// A change that has been checked completely and can't fail any more.
 pub enum Plan {
     Arrange(u32, Vec<ItemId>),
+    Limit(u32, Option<ItemId>, Option<u32>),
     Node(EntityId, Box<Node>),
     Part(u32, Slots, Box<What>),
     Belt {
@@ -204,6 +209,7 @@ pub fn works(watts: u32) -> Works {
         job: Job::Idle,
         run: Run::default(),
         share: Share::default(),
+        made: Tally::default(),
     }
 }
 
@@ -331,7 +337,7 @@ fn storage(m: &Machine) -> What {
         slots => {
             let later = STORES_SINCE.contains(&m.id.as_str());
             let tank = Tank { litres: m.tank_l, ..Tank::default() };
-            What::Store(Store { slots, items: vec![], later, draw: m.power_w, tank, order: vec![] })
+            What::Store(Store { slots, items: vec![], later, draw: m.power_w, tank, order: vec![], limits: vec![] })
         }
     }
 }
@@ -509,7 +515,7 @@ impl Site {
     pub(crate) fn water_of(&self, content: &Content, n: u32) -> Option<u8> {
         let node = &self.nodes[n];
         let Kind::Machine(id) = node.kind else { return None };
-        let turned = content.machine(id).is_some_and(|m| m.source == Some(Source::Water));
+        let turned = content.machine(id).is_some_and(|m| matches!(m.source, Some(Source::Water | Source::Hand)));
         (turned && matches!(node.what, What::Engine(_) | What::Tower(_))).then_some(node.water)
     }
 
@@ -776,6 +782,20 @@ impl Site {
                     return Err(Refusal::Invalid {});
                 }
                 Ok(Plan::Arrange(n, order.clone()))
+            }
+            SiteChange::SetStoreLimit { entity, item, most } => {
+                let n = self.node(*entity)?;
+                let What::Store(s) = &self.nodes[n].what else { return Err(Refusal::NotPossibleHere {}) };
+                if s.slots == 0 {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                let solid = |i: ItemId| content.item(i).is_some_and(|i| i.form == Form::Solid);
+                let listed = s.limits.iter().any(|l| l.0 == *item);
+                let full = most.is_some() && !listed && s.limits.len() >= MOST_LIMITS;
+                if !item.is_none_or(solid) || (most.is_none() && !listed) || full {
+                    return Err(Refusal::Invalid {});
+                }
+                Ok(Plan::Limit(n, *item, *most))
             }
             SiteChange::SetRank { entity, rank } => {
                 let n = self.node(*entity)?;
@@ -1164,6 +1184,7 @@ impl Site {
                 node.fit(content, self.floor.clock.now);
                 if let What::Works(w) = &mut node.what {
                     w.share = Share::starting(self.floor.clock.now);
+                    w.made = Tally::starting(self.floor.clock.now);
                 }
                 let n = self.nodes.insert(*node);
                 self.built.insert(entity, Built::Node(n));
@@ -1172,7 +1193,9 @@ impl Site {
                 vec![]
             }
             Plan::Belt { entity, kind, ends: [from, to], travel, gap } => {
-                let at = self.floor.belts.insert(Belt::new(travel, gap, from.node, to.node));
+                let mut belt = Belt::new(travel, gap, from.node, to.node);
+                (belt.sent, belt.got) = (Tally::starting(self.floor.clock.now), Tally::starting(self.floor.clock.now));
+                let at = self.floor.belts.insert(belt);
                 self.nodes[from.node].outs[from.slot] = at;
                 self.nodes[to.node].ins[to.slot] = at;
                 self.built.insert(entity, Built::Belt { at, kind, from: from.port, to: to.port });
@@ -1186,7 +1209,14 @@ impl Site {
                 self.built.insert(entity, Built::Shaft { kind, a: a.port, b: b.port });
                 self.ports.insert(a.port, entity);
                 self.ports.insert(b.port, entity);
-                self.link(a.node, b.node);
+                let junctions = [a.node, b.node].into_iter().filter_map(|n| match self.nodes[n].kind {
+                    Kind::Junction(id) => Some(id),
+                    Kind::Machine(_) => None,
+                });
+                let all = junctions.chain([kind]).filter_map(|id| content.transport(id)).map(|t| t.max_power_w);
+                // A pump and the like have no rating: they only take force.
+                let carries = all.filter(|w| *w > 0).min().unwrap_or(0);
+                self.link(entity, carries, a.node, b.node);
                 vec![]
             }
             Plan::Pipe { entity, kind, ends: [a, b], heights } => {
@@ -1236,7 +1266,9 @@ impl Site {
                     (first, ta, (ends[0], out_slot, from), (n, slots[0], into), behind),
                 ] {
                     let mut new = Belt::new(travel, gap, from_end.0, to_end.0);
-                    left.extend(new.take_over(goods, self.floor.clock.now));
+                    let now = self.floor.clock.now;
+                    (new.sent, new.got) = (Tally::starting(now), Tally::starting(now));
+                    left.extend(new.take_over(goods, now));
                     let at = self.floor.belts.insert(new);
                     self.nodes[from_end.0].outs[from_end.1] = at;
                     self.nodes[to_end.0].ins[to_end.1] = at;
@@ -1252,6 +1284,7 @@ impl Site {
             Plan::Refit(n, mut node, out) => {
                 if let What::Works(w) = &mut node.what {
                     w.share = Share::starting(self.floor.clock.now);
+                    w.made = Tally::starting(self.floor.clock.now);
                 }
                 self.nodes[n] = *node;
                 self.repace(n);
@@ -1261,11 +1294,26 @@ impl Site {
             Plan::Recipe(n, mut works) => {
                 let out = to_stacks(held(&self.nodes[n], true));
                 works.share = Share::starting(self.floor.clock.now);
+                works.made = Tally::starting(self.floor.clock.now);
                 self.nodes[n].what = What::Works(*works);
                 self.nodes[n].parked.clear();
                 self.repace(n);
                 self.floor.clock.call(n, next);
                 out
+            }
+            Plan::Limit(n, item, most) => {
+                if let What::Store(s) = &mut self.nodes[n].what {
+                    let at = s.limits.binary_search_by_key(&item, |e| e.0);
+                    match (at, most) {
+                        (Ok(i), Some(m)) => s.limits[i].1 = m,
+                        (Ok(i), None) => drop(s.limits.remove(i)),
+                        (Err(i), Some(m)) => s.limits.insert(i, (item, m)),
+                        (Err(_), None) => {}
+                    }
+                }
+                // What waits on a belt may fit now.
+                self.floor.clock.call(n, next);
+                vec![]
             }
             Plan::Arrange(n, order) => {
                 if let What::Store(s) = &mut self.nodes[n].what {
@@ -1477,7 +1525,7 @@ impl Site {
                 self.ports.remove(&a);
                 self.ports.remove(&b);
                 if let (Ok(a), Ok(b)) = (self.node(a.entity), self.node(b.entity)) {
-                    self.unlink(a, b);
+                    self.unlink(entity, a, b);
                 }
             }
             Some(Built::Pipe { from, to, .. }) => {

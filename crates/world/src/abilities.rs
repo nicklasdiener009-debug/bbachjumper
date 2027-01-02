@@ -121,23 +121,24 @@ impl World {
         let (g, i) = self.fights.place(player)?;
         let group = &self.fights.groups[g];
         let wish = self.fights.wishes.get(&player)?.input(0);
-        let from = group.field.stands(&group.fight.fighters[i]).0.plus(Pos::new(0, UP_MM, 0));
+        let from = group.field.stands(&group.fight.fighters[i]).0.plus(Pos::new(0, self.arm(player, UP_MM), 0));
         Some((from, self.sent(&group.fight.fighters[i], wish.yaw.into(), wish.pitch.into(), speed)))
     }
 
     fn aims_at_somebody(&self, player: PlayerId) -> bool {
-        let Some((from, way)) = self.aim(player, HURL_MM) else { return false };
+        let Some((from, way)) = self.aim(player, self.arm(player, HURL_MM)) else { return false };
         let less = |a: i32, b: i32| i64::from(a) - i64::from(b);
-        self.targets(player).into_iter().filter(|(id, _)| self.takes_life(player, *id)).any(|(_, pos)| {
-            let to = maths::v(less(pos.x, from.x), less(pos.y, from.y) + 1100, less(pos.z, from.z));
+        self.targets(player).into_iter().filter(|(id, _)| self.takes_life(player, *id)).any(|(id, pos)| {
+            let to = maths::v(less(pos.x, from.x), less(pos.y, from.y) + self.arm(id, 1100), less(pos.z, from.z));
             let far = maths::hyp(maths::hyp(to.x, to.z), to.y);
-            if far > HURL_MM {
+            if far > self.arm(player, HURL_MM) {
                 return false;
             }
             // how far beside them the line passes
-            let along = (to.x * i64::from(way.x) + to.y * i64::from(way.y) + to.z * i64::from(way.z)) / HURL_MM;
+            let along = (to.x * i64::from(way.x) + to.y * i64::from(way.y) + to.z * i64::from(way.z))
+                / self.arm(player, HURL_MM);
             let beside = far * far - along * along;
-            let room = 600 + far / 12;
+            let room = self.arm(id, 600) + far / 12;
             along > 0 && beside < room * room
         })
     }
@@ -155,7 +156,7 @@ impl World {
         if thrower.bare || !thrower.alive || thrower.phase != FREE || thrower.locked > 0 || thrower.stamina < breath {
             return Err(Refusal::Busy {});
         }
-        let speed = self.fights.rules.bow.speed_mm_s * 2 / 3;
+        let speed = self.arm(who.id, self.fights.rules.bow.speed_mm_s * 2 / 3);
         let (_, way) = self.aim(who.id, speed).ok_or(Refusal::Busy {})?;
         self.fights.groups[g].fight.fighters[i].stamina -= breath;
         self.used(who.id, Ability::Hurl, "skill_hurl_rest_s");
@@ -173,7 +174,7 @@ impl World {
     }
 
     fn cry(&mut self, who: Who) -> Result<(), Refusal> {
-        let mates = self.mates_near(who.team, who.pos, self.number_of(who.id, "skill_cry_mm", 0));
+        let mates = self.mates_near(who.team, who.pos, self.own_length(who.id, "skill_cry_mm", 0));
         let places: Vec<_> = mates.into_iter().filter_map(|mate| self.fights.place(mate)).collect();
         if places.is_empty() {
             return Err(Refusal::NotPossibleHere {});
@@ -202,7 +203,7 @@ impl World {
     pub(crate) fn held_fast(&self, owner: TeamId, near: &dyn Fn(Pos, u64) -> bool) -> bool {
         let holds = self.learners.iter().filter(|(_, l)| l.holds > self.step);
         let standing = holds.filter(|(id, _)| !self.fights.has_fallen(**id));
-        let far = |id| self.number_of(id, "skill_hold_mm", 0);
+        let far = |id| self.own_length(id, "skill_hold_mm", 0);
         standing
             .filter_map(|(id, _)| Some((*id, self.players.get(*id)?)))
             .any(|(id, p)| p.here && p.team == owner && near(p.pos, far(id)))
@@ -213,7 +214,7 @@ impl World {
         if self.round().is_some() {
             return Err(Refusal::NotPossibleHere {});
         }
-        let far = self.number_of(who.id, "skill_scan_mm", 0);
+        let far = self.own_length(who.id, "skill_scan_mm", 0);
         let searched = self.hunts.get(&who.team).map(|h| &h.searched);
         let flat = Pos::new(who.pos.x, 0, who.pos.z);
         let places = self.map.old_machines().map(|m| (m.x, m.z));
@@ -229,7 +230,7 @@ impl World {
 
     /// The nearest broken walls stand again although the raid goes on, each at its whole price.
     fn raise_walls(&mut self, who: Who) -> Result<(), Refusal> {
-        let far = self.number_of(who.id, "skill_raise_mm", 0);
+        let far = self.own_length(who.id, "skill_raise_mm", 0);
         let all = self.hours.raids.broken_walls().filter_map(|wall| {
             let built = self.building.get(wall).filter(|b| b.team == who.team)?;
             let Shape::Block { kind: BuildKind::Structure { id }, pos, .. } = built.shape else { return None };
@@ -290,7 +291,7 @@ impl World {
         Ok(())
     }
 
-    /// How far from themselves this player builds and takes down.
+    /// How far from themselves this player builds and takes down, as their own body measures it.
     pub(crate) fn build_reach(&self, player: PlayerId) -> u64 {
         let usual = crate::commands::BUILD_REACH_MM;
         if self.able(player, Ability::LongArm) {
@@ -305,7 +306,7 @@ impl World {
         if !self.able(who.id, Ability::MendRound) {
             return;
         }
-        let far = self.number_of(who.id, "skill_mend_mm", 0);
+        let far = self.own_length(who.id, "skill_mend_mm", 0);
         let near = |w: EntityId| {
             self.building.get(w).filter(|b| b.team == who.team)?;
             Some((self.building.distance(&self.content, w, who.pos).filter(|d| *d <= far)?, w))
@@ -372,7 +373,7 @@ impl World {
                 .map(|(_, p)| ("a raider".to_string(), p))
         };
         let chest = || {
-            let far = self.number_of(player, "skill_sense_chest_mm", 0).min(1_000_000) as u32;
+            let far = self.own_length(player, "skill_sense_chest_mm", 0).min(16_000_000) as u32;
             let mut all: Vec<_> = self.map.blocks().finds_near(me.pos, far).collect();
             all.sort_by_key(|s| (s.pos.distance2(me.pos), s.pos.x, s.pos.z));
             let full = all.into_iter().find(|s| self.cache_gives(s.pos, &s.place));

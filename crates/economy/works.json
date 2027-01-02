@@ -1,0 +1,10 @@
+{
+  "payPct": 120,
+  "works": [
+    {"id": "ford_bridge", "region": "greatwood", "stages": [[["plank", 48]], [["nail", 96], ["iron_strap", 24]]]},
+    {"id": "hill_causeway", "region": "iron_hills", "stages": [[["cut_stone", 60]], [["iron_strap", 32], ["timber_beam", 24]]]},
+    {"id": "vale_granary", "region": "stonevale", "stages": [[["brick", 96]], [["timber_frame", 12], ["nail", 120]]]},
+    {"id": "meadow_mill_race", "region": "dyers_meadow", "stages": [[["mortar", 48]], [["plank", 64], ["iron_axle", 8]]]},
+    {"id": "marsh_boardwalk", "region": "tar_marsh", "stages": [[["timber_beam", 48]], [["rope", 32], ["plank", 64]]]}
+  ]
+}

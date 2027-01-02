@@ -7,6 +7,7 @@ from mathutils import Vector as V
 from hearth.drive import bent
 from parts.house import *
 from parts.house import flat
+from parts.works import fill_dial
 from parts.machine import belt_in
 
 SOUTH, NORTH, EAST, WEST = 0, pi, pi / 2, -pi / 2
@@ -112,6 +113,7 @@ def keepsake_house():
                 ring_("oak_dark", (0, 0, .02), .44, .055, n=40)
                 gear("bronze", 26, .030, .03, (0, 0, .05), spokes=8, bore=.03)
     scales((0, -half - .42, 4.02))
+    fill_dial(0, -half - .17, 2.52, .40)       # how full the house is
     # A bell turret would be too much; a bronze wheel on the ridge does it.
     lathe("bronze", [(.10, -.10), (.12, 0), (.05, .08), (.035, .34), (0, .36)], (0, -half - .2, ridge + .04), sides=16)
     for s in (-1, 1):

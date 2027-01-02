@@ -170,7 +170,7 @@ impl World {
         if mount.team != who.team {
             return Err(Refusal::NotYours {});
         }
-        if ff_animals::body(mount.pos, self.scale()).distance(who.pos) > HAND_REACH_MM {
+        if ff_animals::body(mount.pos, self.scale()).distance(who.pos) > self.arm(who.id, HAND_REACH_MM) {
             return Err(Refusal::TooFar {});
         }
         self.minds(who.id, entity)?;
@@ -204,7 +204,10 @@ impl World {
         let turn = self.players.get(who.id).map_or(0, |p| p.input.turn);
         [0u16, 16384, 49152, 32768].into_iter().any(|side| {
             let way = turn.wrapping_add(side);
-            let (x, z) = (who.pos.x + sin(way) / (UNIT / SET_MM), who.pos.z + cos(way) / (UNIT / SET_MM));
+            let (x, z) = (
+                who.pos.x + sin(way) / (UNIT / SET_MM) * self.scale(),
+                who.pos.z + cos(way) / (UNIT / SET_MM) * self.scale(),
+            );
             let quarter = (turn.wrapping_add(8192) >> 14) as u8;
             // On the ground, or on the floor they stand on.
             let ground = self.map.height(x, z);
@@ -225,7 +228,7 @@ impl World {
         let (Some(mount), Some(hound)) = (self.animals.get(entity), self.clock_hounds.get(&entity)) else {
             return false;
         };
-        let hears = flat(mount.pos, who.pos) <= self.number("clock_hound_hears_mm", 80_000);
+        let hears = flat(mount.pos, who.pos) <= self.length("clock_hound_hears_mm", 80_000);
         if hound.wound == 0 || !hears {
             return false;
         }
@@ -255,7 +258,7 @@ impl World {
     fn to_fetch(&self, entity: EntityId, minder: PlayerId) -> Option<(EntityId, Pos)> {
         let mount = self.animals.get(entity)?;
         let from = self.players.get(minder).filter(|p| p.here)?.pos;
-        let far = self.number("clock_hound_fetches_mm", 40_000);
+        let far = self.length("clock_hound_fetches_mm", 40_000);
         let fits = |items: &BTreeMap<ItemId, u32>| items.keys().any(|i| mount.luggage.room(&self.content, *i) > 0);
         let good = |pos: Pos, items: &BTreeMap<ItemId, u32>| flat(from, pos) <= far && fits(items);
         let near = |(id, pos): &(EntityId, Pos)| (flat(mount.pos, *pos), *id);
@@ -333,7 +336,7 @@ impl World {
             let late = self.step > h.since + TRIES || leaving;
             let lies = if late || !looks { None } else { self.to_fetch(entity, minder) };
             match lies {
-                Some((from, pos)) if flat(at, pos) <= PICKS_MM && self.reaches(at, pos).is_ok() => {
+                Some((from, pos)) if flat(at, pos) <= self.far(PICKS_MM) && self.reaches(minder, at, pos).is_ok() => {
                     self.hound_takes(entity, minder, from);
                     h.way.clear();
                 }
@@ -344,7 +347,7 @@ impl World {
         }
         if looks {
             let away = flat(at, theirs);
-            h.goes = h.order == FETCHES || away > if h.goes { NEAR_MM } else { LEAVES_MM };
+            h.goes = h.order == FETCHES || away > if h.goes { self.far(NEAR_MM) } else { self.far(LEAVES_MM) };
             let again = (self.step + u64::from(entity.0)).is_multiple_of(LOOK_AGAIN);
             if h.goes && h.lost && !again && h.order == HEELS {
                 h.way = vec![(goal.x, goal.z)];
@@ -364,10 +367,10 @@ impl World {
             }
         }
         let to = |c: &(i32, i32)| flat(at, Pos::new(c.0, 0, c.1));
-        while h.way.len() > 1 && to(&h.way[0]) <= CORNER_MM {
+        while h.way.len() > 1 && to(&h.way[0]) <= self.far(CORNER_MM) {
             h.way.remove(0);
         }
-        if h.order == HEELS && flat(at, theirs) <= NEAR_MM {
+        if h.order == HEELS && flat(at, theirs) <= self.far(NEAR_MM) {
             h.goes = false;
         }
         let Some(next) = h.way.first().copied().filter(|_| h.goes) else {
@@ -375,7 +378,7 @@ impl World {
         };
         // The nearer it is, the more it goes at a walk. It slows down before what it comes for.
         let away = if h.order == FETCHES { flat(at, goal).max(to(&next)) } else { flat(at, theirs) };
-        let forward = (away.min(FAR_MM) * 127 / FAR_MM).max(35) as i8;
+        let forward = (away.min(self.far(FAR_MM)) * 127 / self.far(FAR_MM)).max(35) as i8;
         let turn = towards(at, Pos::new(next.0, at.y, next.1));
         self.animals.lead(entity, Reins { forward, turn, ..Reins::default() });
         h.wound -= 1;
@@ -400,7 +403,7 @@ impl World {
             return;
         }
         let Some((at, team)) = self.animals.get(entity).map(|m| (m.pos, m.team)) else { return };
-        let far = self.number("clock_hound_smells_mm", 30_000);
+        let far = self.length("clock_hound_smells_mm", 30_000);
         let Some(foe) = self.foes(team).into_iter().filter(|p| flat(at, *p) <= far).min_by_key(|p| flat(at, *p)) else {
             return;
         };

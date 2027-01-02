@@ -130,7 +130,7 @@ impl World {
     }
 
     fn hound_pace(&self) -> u64 {
-        self.number("hound_run_mm_per_s", 6500)
+        self.length("hound_run_mm_per_s", 6500)
     }
 
     /// Every step: those that are out go on, and four times a second kennels look whether to let some out.
@@ -171,8 +171,8 @@ impl World {
 
     /// Somebody this kennel can smell. Whoever carries a key part is smelt from far off.
     fn smelt<'a>(&self, from: Pos, team: TeamId, thieves: &'a [Thief]) -> Option<&'a Thief> {
-        let notice = self.number("hound_notice_mm", 16_000);
-        let far = self.number("hound_follows_mm", 60_000);
+        let notice = self.length("hound_notice_mm", 16_000);
+        let far = self.length("hound_follows_mm", 60_000);
         let near = |t: &&Thief| {
             let reach = if t.carries {
                 far
@@ -226,11 +226,12 @@ impl World {
 
     /// Outside the kennel, on the side that is nearest to a place.
     fn kennel_door(&self, home: Pos, to: Pos) -> Option<Pos> {
-        let beside = [(0, DOOR_MM), (DOOR_MM, 0), (0, -DOOR_MM), (-DOOR_MM, 0)].map(|(x, z)| {
+        let off = self.far(DOOR_MM);
+        let beside = [(0, off), (off, 0), (0, -off), (-off, 0)].map(|(x, z)| {
             let (x, z) = (home.x.saturating_add(x), home.z.saturating_add(z));
             Pos::new(x, self.map.height(x, z), z)
         });
-        beside.into_iter().filter(|at| self.is_free(*at)).min_by_key(|at| flat(*at, to))
+        beside.into_iter().filter(|at| self.is_free(*at, self.scale())).min_by_key(|at| flat(*at, to))
     }
 
     fn hound_acts(&mut self, id: u16, thieves: &[Thief]) {
@@ -244,7 +245,7 @@ impl World {
             self.hounds.all.remove(&id);
             return;
         };
-        let follows = self.number("hound_follows_mm", 60_000);
+        let follows = self.length("hound_follows_mm", 60_000);
         let mut h = h;
         if h.prey.is_some() && home.is_none() {
             self.hound_turns(&mut h);
@@ -270,11 +271,11 @@ impl World {
             if self.step < h.holds {
                 h.heading = towards(pos, t.pos);
             } else if !self.grips(&mut h, pos, t) {
-                self.hound_runs(&mut h, pos, t.pos, look, REACH_MM - 500);
+                self.hound_runs(&mut h, pos, t.pos, look, self.far(REACH_MM - 500));
             }
         } else if h.prey.is_none() {
             let late = self.step > h.homeward + HOMEWARD_STEPS;
-            if late || flat(pos, home_at) <= HOME_MM {
+            if late || flat(pos, home_at) <= self.far(HOME_MM) {
                 self.hounds.all.remove(&id);
                 return;
             }
@@ -300,7 +301,7 @@ impl World {
         let may = self.step >= h.grips_at && self.may_hold(thief.id);
         // Whoever lays bait at the kennel has their minds on something better.
         let may = may && self.hours.raids.beating(thief.id) != Some(h.home);
-        let near = flat(pos, thief.pos) <= REACH_MM && thief.pos.y.abs_diff(pos.y) <= UP_MM / 2;
+        let near = flat(pos, thief.pos) <= self.far(REACH_MM) && thief.pos.y.abs_diff(pos.y) <= self.far(UP_MM) / 2;
         if !may || !near || self.hounds.hold(thief.id, self.step) || !self.stray_sees(pos, thief.pos) {
             return false;
         }
@@ -335,7 +336,7 @@ impl World {
             let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
             let land = Land { ground: &*self.map, solids: &solids };
             let way = Ways::default().find(land, (pos.x, pos.z), (to.x, to.z));
-            let corner = way.iter().flatten().find(|c| flat(pos, Pos::new(c.0, 0, c.1)) > 200);
+            let corner = way.iter().flatten().find(|c| flat(pos, Pos::new(c.0, 0, c.1)) > self.far(200));
             h.stuck = corner.is_none();
             h.goal = corner.copied().unwrap_or((pos.x, pos.z));
         }

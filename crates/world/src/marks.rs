@@ -58,7 +58,7 @@ impl World {
     }
 
     fn on_land(&self, x: i32, z: i32) -> bool {
-        let edge = self.map.land().corner_mm().saturating_neg();
+        let edge = self.map.land().edge();
         (-edge..=edge).contains(&x) && (-edge..=edge).contains(&z)
     }
 

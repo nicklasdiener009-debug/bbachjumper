@@ -966,3 +966,28 @@ fn the_worst_place_says_why_it_is_too_steep() {
     let low = steep(100, 2500).unwrap();
     assert_eq!((low.at.x, low.rises_mm, low.most_mm), (-2500, -5000, -3000));
 }
+
+fn walked(b: &Building, area: &Box3) -> Vec<Box3> {
+    let mut found = vec![];
+    b.walking(area, &mut |s| found.push(*s));
+    found
+}
+
+/// A body is stopped only where the model is; the room it takes for building stays whole.
+#[test]
+fn a_body_passes_the_open_corner_of_a_machine() {
+    let mut s = Site::new();
+    // 5 by 7 m, with open corners.
+    let bench = machine(&s.c, "shaping_bench");
+    let entity = s.put(bench.clone(), 2500, 0, 3500, 0);
+    let small = |x, z| Box3 { low: Pos::new(x - 10, 100, z - 10), high: Pos::new(x + 10, 120, z + 10) };
+    // The middle stops, the corner to the south-east doesn't.
+    assert!(!walked(&s.b, &small(2500, 3500)).is_empty());
+    assert!(walked(&s.b, &small(4500, 500)).is_empty());
+    assert!(s.b.solid(entity).unwrap().overlaps(&small(4500, 500)));
+    // Only walking gets in there; a shot does not.
+    assert!(!boxes(&s.b, &small(4500, 500)).is_empty());
+    // Turned half round the open corner is on the other side.
+    let turned = s.put(bench, 12_500, 0, 3500, 2);
+    assert!(walked(&s.b, &small(10_500, 6500)).is_empty() && s.b.solid(turned).is_some());
+}

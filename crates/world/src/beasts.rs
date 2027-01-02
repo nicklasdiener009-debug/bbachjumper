@@ -160,9 +160,9 @@ impl World {
 
     fn beast_pace(&self, kind: u8) -> u64 {
         match kind {
-            WOLF => self.number("wolf_run_mm_per_s", 5500),
-            STAG => self.number("stag_charge_mm_per_s", 9000),
-            _ => self.number("boar_charge_mm_per_s", 8000),
+            WOLF => self.length("wolf_run_mm_per_s", 5500),
+            STAG => self.length("stag_charge_mm_per_s", 9000),
+            _ => self.length("boar_charge_mm_per_s", 8000),
         }
     }
 
@@ -174,7 +174,7 @@ impl World {
 
     /// Wolves near this place, so that strays and wolves together stay few.
     pub(crate) fn wolves_near(&self, pos: Pos) -> usize {
-        let near = |b: &&Beast| b.kind == WOLF && flat(Pos::new(b.x, 0, b.z), pos) <= LOST_MM;
+        let near = |b: &&Beast| b.kind == WOLF && flat(Pos::new(b.x, 0, b.z), pos) <= self.far(LOST_MM);
         self.beasts.all.values().filter(near).count()
     }
 
@@ -215,11 +215,11 @@ impl World {
         if every == 0 || pack == 0 {
             return;
         }
-        let light = self.number("stray_light_mm", 14_000);
+        let light = self.length("stray_light_mm", 14_000);
         for p in prey {
             let wolves = self.beasts.all.values().filter(|b| b.kind == WOLF).count();
             // Strays and wolves together stay about two around somebody.
-            let strays = self.stray_guards().filter(|(_, at, _)| flat(*at, p.pos) <= LOST_MM).count();
+            let strays = self.stray_guards().filter(|(_, at, _)| flat(*at, p.pos) <= self.far(LOST_MM)).count();
             let room = pack.saturating_sub(strays + self.wolves_near(p.pos)).min(MOST.saturating_sub(wolves));
             if room == 0 || !draw(p.id, self.seed ^ second ^ 0x776F_6C66).is_multiple_of(every) {
                 continue;
@@ -231,7 +231,7 @@ impl World {
             };
             for n in 0..room {
                 let id = WOLVES + ((second * 8 + n as u64) % MANY_WOLVES) as u16;
-                let x = pos.x.saturating_add(2000 * n as i32);
+                let x = pos.x.saturating_add(self.far(2000) * n as i32);
                 let wolf = Beast {
                     kind: WOLF,
                     x,
@@ -254,8 +254,8 @@ impl World {
 
     /// A boar near whoever comes too close to it turns on them.
     fn boar_notice(&mut self, prey: &[Prey]) {
-        let boar = self.number("boar_charge_mm", 8000);
-        let stag = if self.is_rut() { self.number("stag_charge_mm", 0) } else { 0 };
+        let boar = self.length("boar_charge_mm", 8000);
+        let stag = if self.is_rut() { self.length("stag_charge_mm", 0) } else { 0 };
         let near = boar.max(stag);
         if near == 0 || prey.is_empty() {
             return;
@@ -270,8 +270,9 @@ impl World {
             }
             let at = Pos::new(a.x, 0, a.z);
             let near = if a.kind == STAG { stag } else { boar };
-            let close =
-                prey.iter().find(|p| flat(at, p.pos) <= near && p.pos.y.abs_diff(self.map.height(a.x, a.z)) <= UP_MM);
+            let close = prey
+                .iter()
+                .find(|p| flat(at, p.pos) <= near && p.pos.y.abs_diff(self.map.height(a.x, a.z)) <= self.far(UP_MM));
             angry.extend(close.map(|p| (a, p.id)));
         }
         for (boar, who) in angry {
@@ -361,7 +362,7 @@ impl World {
             let swings = self.fights.fighter(*p).is_some_and(|f| f.phase == SWING);
             let Some((pos, turn)) = self.fights.stands(*p).filter(|_| swings) else { return false };
             let ahead = between(towards(pos, at), turn).unsigned_abs() < AHEAD;
-            let near = ahead && flat(pos, at) <= BLADE_MM && pos.y.abs_diff(at.y) <= UP_MM;
+            let near = ahead && flat(pos, at) <= self.far(BLADE_MM) && pos.y.abs_diff(at.y) <= self.far(UP_MM);
             near && self.stray_sees(pos, at)
         })
     }
@@ -401,8 +402,8 @@ impl World {
         let stays = self.number("wolf_stays_seconds", 240) * STEPS_PER_SECOND;
         let done = match (kind, after) {
             (_, None) => true,
-            (WOLF, Some(p)) => flat(pos, p.pos) > LOST_MM || !night || self.step > came + stays,
-            (_, Some(p)) => flat(pos, p.pos) > LOST_MM || self.step > strikes_at + CHARGE_STEPS,
+            (WOLF, Some(p)) => flat(pos, p.pos) > self.far(LOST_MM) || !night || self.step > came + stays,
+            (_, Some(p)) => flat(pos, p.pos) > self.far(LOST_MM) || self.step > strikes_at + CHARGE_STEPS,
         };
         let Some(p) = after.filter(|_| !done) else {
             return match kind {
@@ -411,9 +412,12 @@ impl World {
             };
         };
         let away = flat(pos, p.pos);
-        let lit = kind == WOLF && self.light_at(pos, self.number("stray_light_mm", 14_000)).is_some();
+        let lit = kind == WOLF && self.light_at(pos, self.length("stray_light_mm", 14_000)).is_some();
         let winding = kind == WOLF && self.beasts.all.get(&id).is_some_and(|b| b.hurt & WINDING != 0);
-        let in_reach = !lit && away <= REACH_MM && p.pos.y.abs_diff(pos.y) <= UP_MM && self.stray_sees(pos, p.pos);
+        let in_reach = !lit
+            && away <= self.far(REACH_MM)
+            && p.pos.y.abs_diff(pos.y) <= self.far(UP_MM)
+            && self.stray_sees(pos, p.pos);
         // A boar stands and snorts before it comes, a wolf crouches and snarls before it bites.
         if (charges(kind) || winding) && self.step < strikes_at && !lit {
             heading = towards(pos, p.pos);
@@ -459,20 +463,20 @@ impl World {
                     false => (p.pos.x, p.pos.z),
                 };
                 let way = Ways::default().find(land, (pos.x, pos.z), to);
-                let corner = way.iter().flatten().find(|c| flat(pos, Pos::new(c.0, 0, c.1)) > 200);
+                let corner = way.iter().flatten().find(|c| flat(pos, Pos::new(c.0, 0, c.1)) > self.far(200));
                 goal = corner.copied().unwrap_or((pos.x, pos.z));
             }
             let at = Pos::new(goal.0, pos.y, goal.1);
             let left = flat(pos, at);
             // It stops where its teeth reach.
-            if left > 0 && (away > REACH_MM - 300 || lit) {
+            if left > 0 && (away > self.far(REACH_MM - 300) || lit) {
                 heading = towards(pos, at);
                 let far = (self.beast_pace(kind) / STEPS_PER_SECOND).min(left) as i64;
                 let part = |n: i32| (far * i64::from(n) / i64::from(cos(0))) as i32;
                 let next = (pos.x.saturating_add(part(sin(heading))), pos.z.saturating_add(part(cos(heading))));
                 // Never into light, nor off the land.
                 let step_to = Pos::new(next.0, self.map.height(next.0, next.1), next.1);
-                let into_light = kind == WOLF && !lit && self.light_at(step_to, 14_000).is_some();
+                let into_light = kind == WOLF && !lit && self.light_at(step_to, self.far(14_000)).is_some();
                 if !into_light && self.map.land().inside(next.0, next.1) {
                     pos = step_to;
                 }
@@ -491,18 +495,19 @@ impl World {
         let mut pos = Pos::new(b.x, self.map.height(b.x, b.z), b.z);
         let there = self.players.all().filter(|(_, p)| p.here && !p.put_away);
         let nearest = there.min_by_key(|(id, p)| (flat(pos, p.pos), *id)).map(|(_, p)| p.pos);
-        let Some(from) = nearest.filter(|at| flat(pos, *at) <= GONE_MM && self.step <= came + FLEE_STEPS) else {
+        let Some(from) = nearest.filter(|at| flat(pos, *at) <= self.far(GONE_MM) && self.step <= came + FLEE_STEPS)
+        else {
             self.beasts.all.remove(&id);
             return;
         };
         if !leaves || (self.step + u64::from(id)).is_multiple_of(LOOK) || goal == (pos.x, pos.z) {
             let away = towards(from, pos);
-            let part = |n: i32| (20_000 * i64::from(n) / i64::from(cos(0))) as i32;
+            let part = |n: i32| (self.far(20_000) * i64::from(n) / i64::from(cos(0))) as i32;
             let to = (pos.x.saturating_add(part(sin(away))), pos.z.saturating_add(part(cos(away))));
             let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
             let land = Land { ground: &*self.map, solids: &solids };
             let way = Ways::default().find(land, (pos.x, pos.z), to);
-            let corner = way.iter().flatten().find(|c| flat(pos, Pos::new(c.0, 0, c.1)) > 200);
+            let corner = way.iter().flatten().find(|c| flat(pos, Pos::new(c.0, 0, c.1)) > self.far(200));
             goal = corner.copied().unwrap_or((pos.x, pos.z));
         }
         let at = Pos::new(goal.0, pos.y, goal.1);
@@ -550,8 +555,9 @@ impl World {
         }
         // Where they meet: half a metre from whoever is bitten, on the side it comes from.
         let way = towards(at, from);
-        let part = |n: i32| (500 * i64::from(n) / i64::from(cos(0))) as i32;
-        let met = Pos::new(at.x.saturating_add(part(sin(way))), at.y + 700, at.z.saturating_add(part(cos(way))));
+        let part = |n: i32| (self.far(500) * i64::from(n) / i64::from(cos(0))) as i32;
+        let met =
+            Pos::new(at.x.saturating_add(part(sin(way))), at.y + self.far(700), at.z.saturating_add(part(cos(way))));
         let front = self.fights.rules.guard.front * 65_536 / 360;
         let looks = self.fights.stands(who).map(|(_, turn)| turn);
         let faced = looks.is_some_and(|turn| i64::from(between(way, turn).unsigned_abs()) <= front);

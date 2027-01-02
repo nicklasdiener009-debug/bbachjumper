@@ -292,29 +292,30 @@ fn hands_can_stop() {
 fn work_at_a_bench_does_not_hold_up_the_rest() {
     let mut content = easy_content(true);
     content.balance.insert("craft_at_bench".into(), 1);
-    let (peg, bench) = (content.find_recipe("peg").unwrap(), content.find_machine("shaping_bench").unwrap());
-    let slow = &mut content.recipes[usize::from(peg.0)];
+    let (nail, bench) = (content.find_recipe("nail").unwrap(), content.find_machine("work_bench").unwrap());
+    let slow = &mut content.recipes[usize::from(nail.0)];
     assert_eq!(slow.hand_at, Some(bench));
     slow.ticks = 100;
     let mut g = Game::new(content);
     g.conjure(&["oak_log", "plank", "peg", "nail", "iron_bar", "timber_beam", "cut_stone"]);
     let at = g.pos();
-    g.place("shaping_bench", at.x + 3000, at.z + 3000, 0);
-    let (pegs, planks) = (g.has("peg"), g.has("plank"));
-    g.act(PlayerCommand::CraftByHand { recipe: peg, times: 1 });
+    g.place("work_bench", at.x + 2000, at.z + 2000, 0);
+    let (nails, planks, bars) = (g.has("nail"), g.has("plank"), g.has("iron_bar"));
+    g.act(PlayerCommand::CraftByHand { recipe: nail, times: 1 });
     g.run(60);
     g.walk(at.x - 20_000, at.z);
     // One that lacks its goods holds nothing up either.
-    let (lacking, plank) = (g.recipe("iron_bar"), g.recipe("plank"));
+    let (lacking, plank) = (g.recipe("wet_brick"), g.recipe("plank"));
     for recipe in [lacking, plank] {
         g.act(PlayerCommand::CraftByHand { recipe, times: 1 });
     }
     g.run(60 * 5);
-    // The plank that was already in the peg is back too.
+    // The bar that was already in the nails is back, and the work behind them is done.
+    assert_eq!(g.has("iron_bar"), bars);
     assert!(g.has("plank") > planks, "{} of {planks}", g.has("plank"));
-    assert_eq!(g.has("peg"), pegs, "the bench is far");
+    assert_eq!(g.has("nail"), nails, "the bench is far");
     g.walk(at.x, at.z);
     g.run(60 * 6);
-    assert!(g.has("peg") > pegs, "back at the bench it goes on");
+    assert!(g.has("nail") > nails, "back at the bench it goes on");
     g.assert_balanced();
 }
