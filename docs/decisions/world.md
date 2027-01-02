@@ -320,3 +320,25 @@ a narrow strip. While something to build is in the hand, the grass lies flat und
 graphics chip, no plant is put up anew). Taken down again, the meadow comes back as it was. Old plants now stay until the new ones
 stand, so nothing blinks, and the picture of the ground is painted for at most 0.6 ms a frame, however large the factory. Not
 taken: clearing a fixed square per building, which draws straight edges into the land.
+
+**2027-01-02, a clear warm day.** The land was to be calm and a little cool. The wish is now a friendly, sunny land where the far hills
+invite one to go there. Shadows and black are those made for the small eye;
+leaves and grass keep four fifths of their strength and their own hue, neither blue-green nor olive. The picture by day is a seventh of
+a stop lighter, its colours are a little stronger, the sky's own light is a seventh stronger, the sky is bluer with fewer clouds and the
+haze is a quarter thinner; under trees the eye opens more. Night, dawn and rain stay as they were. Tried on earlier pictures of the game
+by turning the old grade back and putting the new one on; to be judged in the engine with the other pictures.
+
+**2027-01-02, Millcap patches bring their own bough.** The homes' building land has no tree within 130 m, and the cap has to be found there in the first minute, in winter too. So each patch is a fallen mossy bough with pale, furrowed caps in its shade, in three rings around every home (12 patches within 146 m, none on a road, in water or in a building) and 2,600 more in woods, on heath, marsh and sand. They are drawn from numbers of their own, after all other finds, so no older find moved. The bough stays when the caps are taken. Other way: caps under real trees only; then the nearest would have been several minutes from some homes.
+
+**2027-01-02, the great oak is a place.** In the Greatwood, at 2030 m west and 1285 m north of the middle, stands one oak of 27 m with a
+hollow trunk, arched roots with a way through below them for somebody a hand high, a cellar between two roots and an old stump: three
+kinds of room for a workshop. One new brook springs above it, runs along its level ground 17 m from the trunk and falls 15 m to the river.
+`stand_oak` puts both into the finished map, after all else is laid out: so no place, road, chest, find or tree elsewhere moves, and what
+counts finds by their number still fits. Only the land within 30 m of the trunk and along the brook changes, by 3.5 m at most. The
+nearest thing of the map stands 66 m from the brook. A world saved on the map before loads and goes on with every byte the same; what
+somebody had built where the brook now runs stays at its old height. Not taken: a brook in `brooks`, which would draw every later number at
+random anew. What stops a body and what is seen come from the same lines (`world/great_oak.py`).
+
+**2027-01-02, turf for a small eye.** Turf is a mat for an eye at 1.7 m; from a hand above the ground it was a green wall. In a world where
+players are small other pieces take its place (`SMALL` in `plants.py`): single blades with a crease and a point, a few to a tuft, with room
+to walk between, and a third fewer triangles. Grass keeps 90 cm away from what small players build. In all other worlds nothing changes.

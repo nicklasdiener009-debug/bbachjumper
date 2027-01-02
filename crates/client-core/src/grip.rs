@@ -130,7 +130,7 @@ impl Hands {
             id,
             kept: grip.locked().into(),
             fine: grip.tool().fine().into(),
-            removing: grip.removing() as f32,
+            removing: client.hands_progress() as f32,
             look,
             felt: self.felt.as_ptr(),
             felt_count: self.felt.len(),
@@ -175,9 +175,9 @@ pub fn eyes(eyes: &Eyes, feet: [f64; 3], turn: u16) -> FfEyes {
         haste: eyes.haste as f32,
         jolt: eyes.jolt as f32,
         place: FfPoint {
-            x: feet[0] / 1000.0 + aside * cos,
-            y: eyes.height + EYES_UP - eyes.low + up,
-            z: feet[2] / 1000.0 - aside * sin,
+            x: feet[0] / 1000.0 + aside * eyes.size * cos,
+            y: eyes.height + (EYES_UP - eyes.low + up) * eyes.size,
+            z: feet[2] / 1000.0 - aside * eyes.size * sin,
         },
     }
 }

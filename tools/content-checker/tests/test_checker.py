@@ -189,6 +189,21 @@ def test_raw_resource_without_a_machine():
     assert ("error", "NOT_AUTOMATIC", "ore") in codes(d)
 
 
+def test_picked_up_ingredient():
+    """What people use up themselves may need wild food; what a machine waits for may not."""
+    d = good()
+    add(d, "items", item("berry", raw=True, category="food"))
+    add(d, "items", item("snack", category="food"))
+    add(d, "recipes", recipe("snack", "saw", 4, {"berry": 1}, {"snack": 1}, by_hand=True))
+    d["unlocks"]["start"]["gives"]["recipes"].append("snack")
+    assert not [f for f in codes(d) if f[0] == "error"]
+    d["items"]["snack"]["category"] = "part"
+    assert ("error", "NOT_AUTOMATIC", "snack") in codes(d)
+    d["items"]["snack"]["category"] = "food"
+    d["recipes"]["plank"]["inputs"] += [{"item": "snack", "amount": 1}]
+    assert ("error", "NOT_AUTOMATIC", "snack") in codes(d)
+
+
 def test_unlock_order():
     d = good()
     d["unlocks"]["smelting"]["needs"] = ["cooping"]

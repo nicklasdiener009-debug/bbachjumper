@@ -627,6 +627,7 @@ void AFFPlayerController::FollowBody(UFFLinkSubsystem& Game, const FFFFingers& F
 	Drawn = FMath::FInterpTo(Drawn, bDraws ? FMath::Min(double(Own->since / Own->length), 1.0) : 0.0, Seconds, bDraws ? 8.0 : 14.0);
 	if (const AFFBody* Body = Cast<AFFBody>(GetPawn()))
 	{
+		Body->Camera->SetBody(Game.Frame()->me.body);
 		Body->Camera->SetFieldOfView(float((Looking.View + Wider * Eyes->haste + Kick.Wide.At * Much) * (1.0 - Narrower * Drawn)));
 	}
 	if (Tool)
