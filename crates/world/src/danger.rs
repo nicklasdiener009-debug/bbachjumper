@@ -93,7 +93,8 @@ impl World {
         for id in e.round.inside_players() {
             let Some(group) = e.round.group(id) else { continue };
             let goods = e.round.found(id, &self.carried());
-            let found = self.worth(&goods, &plain, chest);
+            // uncapped: whoever carries most is who they come after
+            let found = self.worth(&goods, &BTreeSet::new(), chest);
             let all = groups.entry(group).or_default();
             // the first in the list is who has most
             if all.2.is_empty() || found > all.1 {
