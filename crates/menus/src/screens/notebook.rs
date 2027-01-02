@@ -202,20 +202,7 @@ impl Notebook {
             ui.add_space(8.0);
         }
         for t in list(&a["troubles"]) {
-            let (machine, state, about) = (text_of(&t["machine"]), text_of(&t["state"]), text_of(&t["about"]));
-            let any = if about.is_empty() && matches!(state, "waiting" | "blocked") { ".any" } else { "" };
-            let item = kit.words.name("item", about);
-            let words = kit.words.with(&format!("machine.state.{state}{any}"), &[("item", &item)]);
-            let name = kit.words.name("machine", machine);
-            let count = count(num(&t["count"]));
-            let mut words =
-                kit.words.with("notebook.trouble", &[("count", &count), ("machine", &name), ("state", &words)]);
-            if !t["nearest"].is_null() {
-                let way = kit.say(&format!("notebook.way.{}", num(&t["nearest"]["eighth"])));
-                let far = kit.words.number(num(&t["nearest"]["m"]), 0);
-                words = kit.words.with("notebook.nearest", &[("trouble", &words), ("m", &far), ("way", &way)]);
-            }
-            line(ui, "ui.warning", &words, BAD);
+            line(ui, "ui.warning", &trouble(kit, t), BAD);
         }
         ui.add_space(8.0);
         kit.heading(ui, &kit.say("notebook.machines"));
@@ -305,4 +292,21 @@ fn force_graph(ui: &mut Ui, kit: &Kit, record: &Record) {
     line(|l| l.1, GOOD);
     line(|l| l.0, GOLD);
     ui.add_space(8.0);
+}
+
+/// One kind of trouble in words: how many of which machine, why they stand, and where the nearest is.
+pub(super) fn trouble(kit: &Kit, t: &Value) -> String {
+    let (machine, state, about) = (text_of(&t["machine"]), text_of(&t["state"]), text_of(&t["about"]));
+    let any = if about.is_empty() && matches!(state, "waiting" | "blocked") { ".any" } else { "" };
+    let item = kit.words.name("item", about);
+    let words = kit.words.with(&format!("machine.state.{state}{any}"), &[("item", &item)]);
+    let name = kit.words.name("machine", machine);
+    let count = kit.words.number(num(&t["count"]), 0);
+    let words = kit.words.with("notebook.trouble", &[("count", &count), ("machine", &name), ("state", &words)]);
+    if t["nearest"].is_null() {
+        return words;
+    }
+    let way = kit.say(&format!("notebook.way.{}", num(&t["nearest"]["eighth"])));
+    let far = kit.words.number(num(&t["nearest"]["m"]), 0);
+    kit.words.with("notebook.nearest", &[("trouble", &words), ("m", &far), ("way", &way)])
 }

@@ -62,6 +62,8 @@
 	"hud.away.lost": "Raiders took: {list}",
 	"hud.away.walls": "Walls broken down: {n}",
 	"hud.away.pins": "Machines standing with a broken pin: {n}",
+	"hud.away.stands": "Standing: {trouble}",
+	"hud.away.stands.more": "and {n} more kinds of standstill",
 	"hud.home.more": "and {n} more",
 	"hud.expedition.danger_1": "The guards look out for you",
 	"hud.expedition.danger_2": "What you carry draws the guards",
