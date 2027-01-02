@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT / "world"))
 import pack
 import caves  # noqa: E402
 import great_oak  # noqa: E402
+import marks  # noqa: E402
 import mountains  # noqa: E402
 import places_blocks  # noqa: E402
 import small_places  # noqa: E402
@@ -919,6 +920,21 @@ def build(plan_dir):
     return head, cm, ground, up[::8, ::8], water, props, (standing, spots), models
 
 
+def aside(spots, free, at, was):
+    """What can be picked moves to the nearest `free` place: a save counts these by their number, so none may go. `at` and
+    `was` give the land's height now and before."""
+    moved = []
+    for kind, name, tier, (a, up, b) in spots:
+        x, z = a / 1000, b / 1000
+        if not free(x, z):
+            x, z = next((p, q) for step in range(1, 200) for turn in range(16)
+                        for p, q in [(x + step * .5 * math.cos(turn * math.tau / 16), z + step * .5 * math.sin(turn * math.tau / 16))] if free(p, q))
+        if (x, z) != (a / 1000, b / 1000) or abs(at(x, z) - was(x, z)) > .004:
+            up = round(at(x, z) * 1000) + (0 if (x, z) != (a / 1000, b / 1000) else up - round(was(x, z) * 1000))
+        moved.append((kind, name, tier, [round(x * 1000), up, round(z * 1000)]))
+    return moved
+
+
 def stand_oak(parts, shaped):
     """Puts the great oak and its brook into a finished map. All else there keeps its place, its number and its luck."""
     head, cm, ground, home, water, props, (standing, spots), models = parts
@@ -928,13 +944,18 @@ def stand_oak(parts, shaped):
     # Its ledge, as high as the land lies there, and the brook along the edge of that.
     w = 1 - smooth(great_oak.LEVEL + 1, great_oak.LEVEL + 13, from_oak)
     h = h * (1 - w) + np.median(old[from_oak < great_oak.LEVEL]) * w
+    # And the bank on which the saw shed stands (marks.py).
+    mill = shaped["marks"]["oak_mill"]
+    from_mill = pack.hypot(axis[None, :] - mill["x"], axis[:, None] - mill["z"])
+    w = (1 - smooth(mill["level"], mill["level"] + 9, from_mill)) * smooth(great_oak.LEVEL, great_oak.LEVEL + 3, from_oak)
+    h = h * (1 - w) + np.median(old[from_mill < mill["level"]]) * w
     cut, brook_d, level = carve_brooks(h, {"brooks": [oak], "yard": shaped["yard"]})
     level = np.round(level[::4, ::4] * 100).astype(np.int32)
     wet = (brook_d[::4, ::4] < 14) & (water == pack.DRY)
     water = np.where(wet, level, water).astype(np.int32)
     h = np.where(brook_d < 60, cut, h)
     # Only here: the yard of another brook stays as it was trodden.
-    cm = np.where((brook_d < 60) | (from_oak < great_oak.LEVEL + 13), np.round(h * 100), cm).astype(np.int32)
+    cm = np.where((brook_d < 60) | (from_oak < great_oak.LEVEL + 13) | (from_mill < mill["level"] + 9), np.round(h * 100), cm).astype(np.int32)
     h = cm / 100
     gz, gx = np.gradient(h, CELL)
     soil = (from_oak < great_oak.LEVEL + 3) & (pack.hypot(gx, gz) < .6)
@@ -946,22 +967,92 @@ def stand_oak(parts, shaped):
     place = props[:, 1:3] / 100 - SIZE / 2
     bush = props[:, 0] >= len(pack.PROPS)
     props = props[~((far(from_oak, place) < np.where(bush, great_oak.LEVEL, great_oak.LEVEL + 7)) | (far(brook_d, place) < np.where(bush, 3.5, 5)))]
-    # What can be picked there moves aside: a save counts these by their number.
-    moved = []
-    for kind, name, tier, (a, up, b) in spots:
-        x, z = a / 1000, b / 1000
-        if min(far(from_oak, (x, z)) - 13, far(brook_d, (x, z)) - 4) < 0:
-            x, z = next((p, q) for step in range(1, 200) for turn in range(16)
-                        for p, q in [(x + step * .5 * math.cos(turn * math.tau / 16), z + step * .5 * math.sin(turn * math.tau / 16))]
-                        if far(from_oak, (p, q)) > 13.5 and far(brook_d, (p, q)) > 4.5)
-        if (x, z) != (a / 1000, b / 1000) or abs(at(x, z) - float(heights_at(old, x, z))) > .004:
-            up = round(at(x, z) * 1000) + (0 if (x, z) != (a / 1000, b / 1000) else up - round(float(heights_at(old, x, z)) * 1000))
-        moved.append((kind, name, tier, [round(x * 1000), up, round(z * 1000)]))
+    moved = aside(spots, lambda x, z: min(far(from_oak, (x, z)) - 13.5, far(brook_d, (x, z)) - 4.5) > 0, at, lambda a, b: float(heights_at(old, a, b)))
 
     thing = places_blocks.Thing("great_oak", oak["x"], oak["z"], at, great_oak.SEED, 0)
     with thing.model(great_oak.MODEL):
         great_oak.blocks(thing)
     return (head, cm, ground, home, water, props, (standing + thing.blocks, moved), models + yard_blocks.shift(thing.models, len(standing)))
+
+
+def stand_marks(parts, shaped):
+    """Puts the things of marks.py into a finished map, each at its place in shaped.json. Like the oak they move nothing else."""
+    head, cm, ground, home, water, props, (standing, spots), models = parts
+    cm, ground, standing, models = cm.copy(), ground.copy(), list(standing), list(models)
+    axis = np.arange(N) * CELL - SIZE / 2
+    for number, (name, site) in enumerate(shaped["marks"].items()):
+        mark, old = marks.MARKS[name](), cm / 100
+        x, z, level = site["x"], site["z"], site["level"]
+        far = pack.hypot(axis[None, :] - x, axis[:, None] - z)
+        if level and name != "oak_mill":                                        # its bank came with the brook
+            near = far < level + 14
+            w = 1 - smooth(level, level + 14, far)
+            cm = np.where(near, np.round((old * (1 - w) + np.median(old[far < level]) * w) * 100), cm).astype(np.int32)
+        h = cm / 100
+        at, was = (lambda a, b, h=h: float(heights_at(h, a, b))), (lambda a, b, old=old: float(heights_at(old, a, b)))
+        corners = np.array([p[end][::2] for p in mark.pieces if p["stops"] for end in ("low", "high")])
+        (w0, s0), (e1, n1) = corners.min(0), corners.max(0)
+        beside = lambda p, q: np.maximum(np.maximum(w0 - (p - x), p - x - e1), np.maximum(s0 - (q - z), q - z - n1))
+        ground[(far < level + 2) & (ground != GROUND["bed"]) & (beside(axis[None, :], axis[:, None]) < 2)] = GROUND[site["ground"]]
+        place = props[:, 1:3] / 100 - SIZE / 2
+        props = props[beside(place[:, 0], place[:, 1]) > np.where(props[:, 0] >= len(pack.PROPS), 1.2, site.get("clear", 4))]
+        spots = aside(spots, lambda a, b: beside(a, b) > 1.5, at, was)
+        thing = places_blocks.Thing(name, x, z, at, 7400 + number, 1)
+        with thing.model(marks.MODELS + name):
+            marks.solid(mark, thing)
+        models += yard_blocks.shift(thing.models, len(standing))
+        standing += thing.blocks
+        spots += thing.spots
+    return head, cm, ground, home, water, props, (standing, spots), models
+
+
+# What somebody small finds first, for each home: of these finds so many, brought from where they lay, and new ones. A spring
+# (`Map::spring`) gives water to drink and no goods. So many metres from the middle, to the south, clear of each other.
+FIRST_MOVED, FIRST_NEW = ("branches", "stones", "branches", "stones"), ("flax_tufts", "flax_tufts")
+FIRST_FAR, FIRST_TURN = (7.0, 9.5), math.radians(24)
+
+
+def first_goods(parts):
+    """The first goods near each home, for who is a hand high and needs half a minute for ten metres (D-017)."""
+    head, cm, ground, home, water, props, (standing, spots), models = parts
+    h, spots, new = cm / 100, list(spots), []
+    boxes = np.array([b for _, b in standing]) / 1000
+    built = cKDTree((boxes[:, [0, 2]] + boxes[:, [3, 5]]) / 2)
+    lie = np.array([p[3][::2] for p in spots]) / 1000
+    kinds = np.array([p[1].rsplit("_", 1)[0] if p[0] == "forage" else "" for p in spots])
+    gone = np.zeros(len(spots), bool)
+    for site, kind, _, x, z, _ in head["sites"]:
+        if head["site_kinds"][kind] != "home":
+            continue
+        x, z = x / 1000, z / 1000
+        places = [(x + math.sin(a) * far, z + math.cos(a) * far)
+                  for k in range(24) for far in [FIRST_FAR[k % 2]] for a in [math.pi + FIRST_TURN * ((k + 1) // 2) * (-1) ** k]]
+        fits = lambda p: built.query(p)[0] > 2.5 and np.ptp([float(heights_at(h, p[0] + a, p[1] + b)) for a in (-1, 1) for b in (-1, 1)]) < .35
+        places = iter([p for p in places if fits(p)])
+
+        def free():
+            while True:
+                p = next(places)
+                if pack.hypot(lie[:, 0] - p[0], lie[:, 1] - p[1]).min() > 2.2:
+                    return p
+        for what in FIRST_MOVED:
+            far = np.where((kinds == what) & ~gone, pack.hypot(lie[:, 0] - x, lie[:, 1] - z), FAR)
+            near = int(np.argmin(far))
+            gone[near] = True
+            if far[near] > FIRST_FAR[1]:
+                a, b = lie[near] = free()
+                spots[near] = (*spots[near][:3], [round(v * 1000) for v in (a, float(heights_at(h, a, b)), b)])
+        for group, name in [("forage", what) for what in FIRST_NEW] + [("spring", "spring")]:
+            a, b = free()
+            lie = np.concatenate([lie, [(a, b)]])
+            new.append((group, f"{name}_{len(new)}", 1, [round(v * 1000) for v in (a, float(heights_at(h, a, b)), b)]))
+        kinds, gone = np.append(kinds, [""] * (len(lie) - len(kinds))), np.append(gone, [True] * (len(lie) - len(gone)))
+    return head, cm, ground, home, water, props, (standing, spots + new), models
+
+
+def finished(parts, shaped):
+    """What is put into the map once it stands: each step leaves all else as it was."""
+    return first_goods(stand_marks(stand_oak(parts, shaped), shaped))
 
 
 def discs_grow(mask, metres):
@@ -979,7 +1070,7 @@ def main():
             tools = ROOT / "docs/plan/world-art/map/tools"
             subprocess.run([sys.executable, tools / "mapgen.py", tools / "map_config_walls_and_wild.json",
                             ROOT / "content/data", plan], check=True)
-        parts = stand_oak(build(plan), json.load(open(ROOT / "world/shaped.json")))
+        parts = finished(build(plan), json.load(open(ROOT / "world/shaped.json")))
     *parts, standing, models = parts
     boxes = yard_blocks.encode(*standing)
     data = pack.write(*parts) + boxes

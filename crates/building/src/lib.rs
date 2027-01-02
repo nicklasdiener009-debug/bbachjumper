@@ -454,7 +454,7 @@ impl Building {
             if !ground.inside(x, z) {
                 return Err(Refusal::NotPossibleHere {});
             }
-            above.push(i64::from(pos.y) - i64::from(ground.floor(Pos::new(x, pos.y, z))));
+            above.push(i64::from(pos.y) - i64::from(ground.bearing(Pos::new(x, pos.y, z))));
         }
         if above[0] > HIGHEST_MM {
             return Err(Refusal::NotPossibleHere {});

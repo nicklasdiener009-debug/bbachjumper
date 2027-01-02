@@ -103,5 +103,11 @@
    }
   ],
   "iron_ground": [7.4, 32, 4.6]
+ },
+ "marks": {
+  "oak_mill": {"x": -2050, "z": 1285, "level": 6, "ground": "forest"},
+  "stump_steps": {"x": -2033.2, "z": 1274.8, "level": 0, "ground": "forest"},
+  "fallen_trunk": {"x": -1825, "z": 626, "level": 11, "ground": "forest"},
+  "old_wall": {"x": -2083, "z": 920, "level": 10, "ground": "grass"}
  }
 }

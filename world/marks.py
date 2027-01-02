@@ -1,0 +1,245 @@
+"""Things of the landscape that are worth seeing at both sizes: a mark from afar for who is tall, rooms, galleries and
+ground to build on for who is a hand high. Each is written down once, piece by piece: `solid` (build_map.py) makes of it
+the boxes that stop a body, world/unreal/marks_look.py what is seen. Metres from its middle, x east, y up, z north.
+
+A piece of the kind "ledge" carries buildings (`Map::bearing` in crates/terrain). Heights keep to three classes for a
+builder a twelfth as large (`CLASSES`): a step is walked over, a lip is jumped, a wall is neither, and nothing lies between.
+"""
+import math
+import random
+
+import great_oak
+
+MODELS = "/Game/Made/Brook/Stand/"                        # where unreal/Make/brook.py puts them
+# In metres of the land: a step up to here, a lip from .. to, a wall from here on.
+CLASSES = (.040, (.050, .088), .125)
+RISE, RUN = .036, .060                                     # of a stair for somebody small
+
+
+class Mark:
+    """The pieces of one thing. What `seen` is false for only stops; what `stops` is false for is only looked at."""
+
+    def __init__(self, seed):
+        self.pieces, self.lamps, self.rng = [], [], random.Random(seed)
+
+    def put(self, how, x0, y0, z0, x1, y1, z1, kind, seen=True, stops=True, **more):
+        self.pieces.append(dict(how=how, low=(x0, y0, z0), high=(x1, y1, z1), kind=kind, seen=seen, stops=stops, **more))
+
+    def stones(self, x0, y0, z0, x1, y1, z1, kind="stone", **more):
+        """Squared stone, laid in courses."""
+        self.put("stones", x0, y0, z0, x1, y1, z1, kind, **more)
+
+    def beam(self, x0, y0, z0, x1, y1, z1, kind="timber", **more):
+        """One piece of timber, its grain along its longest side."""
+        self.put("beam", x0, y0, z0, x1, y1, z1, kind, **more)
+
+    def boards(self, x0, y0, z0, x1, y1, z1, kind="ledge", along="x", **more):
+        """A floor of boards that run `along` x or z."""
+        self.put("boards", x0, y0, z0, x1, y1, z1, kind, along=along, **more)
+
+    def iron(self, x0, y0, z0, x1, y1, z1, kind="timber", **more):
+        self.put("iron", x0, y0, z0, x1, y1, z1, kind, **more)
+
+    def cloth(self, x0, y0, z0, x1, y1, z1, stops=False, **more):
+        self.put("cloth", x0, y0, z0, x1, y1, z1, "cover", stops=stops, **more)
+
+    def look(self, how, x, y, z, size=1.0, **more):
+        """Only to be seen: moss, fern, rubble, sack, crate, rope, pool and so on (marks_look.py)."""
+        self.put(how, x, y, z, x, y, z, None, stops=False, size=size, **more)
+
+    def stairs(self, x, z, way, y0, y1, wide=.34, how="stones", kind="ledge", rise=RISE, run=RUN, floor=None):
+        """From the foot at x, z up towards `way` (E, N, W or S), steps of `rise`. `floor`: how low its steps are solid;
+        without it each is as thick as two. Returns where it ends."""
+        a, b = {"E": (1, 0), "N": (0, 1), "W": (-1, 0), "S": (0, -1)}[way]
+        many = math.ceil((y1 - y0) / rise - 1e-9)
+        for k in range(many):
+            p, q = (x + a * run * k, z + b * run * k), (x + a * run * (k + 1), z + b * run * (k + 1))
+            top = y0 + (y1 - y0) * (k + 1) / many
+            low = top - rise * 2.2 if floor is None else floor
+            self.put(how, min(p[0], q[0]) - abs(b) * wide / 2, low, min(p[1], q[1]) - abs(a) * wide / 2,
+                     max(p[0], q[0]) + abs(b) * wide / 2, top, max(p[1], q[1]) + abs(a) * wide / 2, kind, step=True, along="z" if a else "x")
+        return x + a * run * many, z + b * run * many
+
+    def lamp(self, x, y, z):
+        self.lamps.append((x, y, z))
+
+
+def fallen_trunk():
+    """An oak that a storm threw long ago, along east and west: a hollow as long as a street, holes to both sides and to the
+    sky, and a back worn flat enough to build on, with brackets grown up its side like a stair."""
+    m = Mark(1)
+    m.put("trunk", *TRUNK_LOW, *TRUNK_HIGH, None, stops=False)
+    (x0, _, z0), (x1, top, z1) = TRUNK_LOW, TRUNK_HIGH
+    many = 32
+    for k in range(many):
+        a, b = x0 + (x1 - x0) * k / many, x0 + (x1 - x0) * (k + 1) / many
+        middle = (a + b) / 2
+        for side in (-1, 1):
+            if not any(abs(middle - at) < wide / 2 and s == side for at, wide, s in HOLES):
+                lo, hi = sorted((side * .64, side * 1.02))
+                m.put("-", a, -.4, lo, b, 1.18, hi, "ledge", seen=False)
+            else:
+                lo, hi = sorted((side * .64, side * 1.02))
+                m.put("-", a, HOLE_HIGH, lo, b, 1.18, hi, "ledge", seen=False)
+        if not SKY[0] < middle < SKY[1]:
+            m.put("-", a, 1.18, -.86, b, top, .86, "ledge", seen=False)
+        else:
+            for lo, hi in ((-.86, -.45), (.45, .86)):
+                m.put("-", a, 1.18, lo, b, top, hi, "ledge", seen=False)
+    # Its root plate, torn up with earth in it: a wall to the east with a gap under it.
+    for lo, hi, high in ((-2.1, -1.1, 1.5), (-1.1, -.64, 2.5), (.64, 1.1, 2.6), (1.1, 2.0, 1.7)):
+        m.put("-", x1, -.4, lo, x1 + .55, high, hi, "ledge", seen=False)
+    m.put("-", x1, 1.18, -.64, x1 + .55, 2.74, .64, "ledge", seen=False)
+    # The brackets, from the west end up the south side.
+    end, _ = m.stairs(-6.9, -1.20, "E", 0, top, wide=.30, how="bracket", floor=-.1)
+    m.put("-", end, top - .08, -1.35, end + .5, top, -.84, "ledge", seen=False)
+    m.look("bracket", end + .1, top - .04, -1.10, .8)
+    for x, y, z, size in ((-5.2, 0, 1.5, 1), (2.1, 0, -1.6, 1.2), (6.0, 0, 1.7, .9), (-7.9, 0, -.9, 1.1)):
+        m.look("fern", x, y, z, size)
+    for x, z in ((-3.4, -1.25), (-1.2, 1.3), (3.9, 1.25), (5.1, -1.3)):
+        m.look("moss", x, 0, z, 2.2)
+    return m
+
+
+# The trunk's outside: from its broken end in the west to the root plate; its holes: where along it, how wide, which side.
+TRUNK_LOW, TRUNK_HIGH = (-7.5, -.5, -1.02), (6.5, 1.62, 1.02)
+HOLES, HOLE_HIGH, SKY = ((-3.0, .9, -1), (3.6, 1.3, 1), (.4, .9, -1)), .74, (1.2, 2.6)
+
+
+def old_wall():
+    """What is left of a wall that once went round an estate, along north and south: two faces of stone with a passage for
+    the watch between them, its floor half way up still there, and a top wide enough for a yard."""
+    m = Mark(2)
+    end = 7.0
+    outer, inner = .95, .42
+    # Both faces with what has fallen out of them: (from, to, how high).
+    west = [(-end, -5.2, 1.0), (-5.2, -1.4, 2.3), (-.5, 2.2, 2.3), (2.2, 4.6, 1.2), (4.6, end, 2.3)]
+    east = [(-end, -3.4, 2.3), (-3.4, -1.9, 1.2), (-1.9, 1.4, 2.3), (2.3, 5.4, 2.3), (5.4, end, .7)]
+    for side, parts in ((-1, west), (1, east)):
+        for a, b, high in parts:
+            lo, hi = sorted((side * inner, side * outer))
+            m.stones(lo, -.4, a, hi, high, b, "ledge", worn=high < 2)
+    # Lintels over the two gaps: one goes in by the west, the other out to the east.
+    m.stones(-outer, .95, -1.4, -inner, 2.3, -.5, "ledge")
+    m.stones(inner, .95, 1.4, outer, 2.3, 2.3, "ledge")
+    # The floor of the watch, and where it is gone.
+    m.boards(-inner, 1.13, -3.9, inner, 1.20, 1.0, along="x")
+    m.boards(-inner, 1.13, 2.6, inner, 1.20, 5.2, along="x")
+    for z in (-3.7, -2.1, -.3, .9, 2.8, 5.0):
+        m.beam(-inner, 1.00, z - .06, inner, 1.13, z + .06)
+    m.boards(-.10, 1.16, 1.0, .10, 1.20, 2.6, along="z")                       # a plank over the gap
+    m.stairs(-.15, -6.0, "N", 0, 1.20, wide=.44, floor=-.2)
+    m.stairs(.20, 3.02, "N", 1.20, 2.30, wide=.36, floor=None, how="boards")
+    # The roof of the passage, whole in the middle: the widest place to build.
+    for a, b in ((-3.3, 1.2), (4.85, end)):
+        m.stones(-inner, 2.10, a, inner, 2.30, b, "ledge")
+    m.boards(-.10, 2.26, 1.2, .10, 2.30, 2.3, along="z", stops=True)
+    # Two buttresses, and its stones about it.
+    for side, z in ((-1, -3.6), (1, 4.0)):
+        for far, high in ((.5, .80), (.95, .42)):
+            lo, hi = sorted((side * outer, side * (outer + far)))
+            m.stones(lo, -.4, z - .45, hi, high, z + .45, "ledge")
+    for k in range(16):
+        side = m.rng.choice((-1, 1))
+        m.look("rubble", side * m.rng.uniform(1.3, 2.9), 0, m.rng.uniform(-7, 7), m.rng.uniform(.10, .24))
+    for x, y, z, size in ((-1.2, 0, 2.9, .9), (1.3, 0, -2.6, 1), (-1.25, 0, -6.0, .8), (.7, 1.2, -2.6, .5)):
+        m.look("fern", x, y, z, size)
+    for x, y, z in ((-.7, 1.0, -6.1), (.7, .7, 6.2), (-.7, 1.2, 3.4), (1.2, .8, 4.0), (-1.2, .8, -3.6)):
+        m.look("moss", x, y, z, 1.8)
+    return m
+
+
+def stump_steps():
+    """Brackets that have grown up the stump beside the great oak (`STUMP` in great_oak.py): its stair for somebody small."""
+    m = Mark(4)
+    _, _, wide, high = great_oak.STUMP
+    long = math.ceil(high / RISE) * RUN
+    m.stairs(-wide * .93 - long, 0, "E", 0, high, wide=.34, how="bracket", floor=-.1)
+    m.look("moss", -wide - .5, 0, .35, 1.4)
+    return m
+
+
+def oak_mill():
+    """The saw shed on the bank west of the great oak. Its wheel stands over the brook with its brake jammed; behind it runs
+    the old race, a street of timber for somebody small, and the spare takeoff ends in the shed with nothing on it."""
+    m = Mark(3)
+    # From its middle the brook runs south, `BROOK` metres to the east.
+    b = MILL_BROOK
+    # The footing and the floor of the shed: two bays, open to the brook.
+    for z in (-3.0, 0, 3.0):
+        m.stones(-3.3, -.9, z - .25, 1.3, .22, z + .25, "stone")
+    m.boards(-3.3, .22, -3.25, 1.3, .30, 3.25, along="x")
+    for x in (-3.15, 1.15):
+        for z in (-3.1, 0, 3.1):
+            m.beam(x - .11, .30, z - .11, x + .11, 2.7, z + .11)
+        m.beam(x - .10, 2.7, -3.5, x + .10, 2.92, 3.5)
+    for z in (-3.1, 0, 3.1):
+        m.beam(-3.6, 2.92, z - .09, 1.6, 3.12, z + .09)
+    m.put("roof", -3.9, 3.12, -3.7, 1.9, 4.5, 3.7, None, stops=False)
+    for k in range(6):
+        m.put("-", -3.9 + k * .48, 3.12 + k * .22, -3.7, 1.9 - k * .48, 3.34 + k * .22, 3.7, "roof", seen=False)
+    for z in (-3.1, 0):                                                        # the back wall, one bay still boarded
+        m.boards(-3.28, .30, z + .11, -3.20, 2.1, z + 2.99 if z else z + 1.9, "timber", along="z", upright=True)
+    # The wheel over the brook, and its axle on two footings.
+    wheel, high, mid = 1.75, 1.15, 0.0
+    m.put("wheel", b - .45, high - wheel, mid - wheel, b + .45, high + wheel, mid + wheel, None, stops=False)
+    for k in range(-3, 4):
+        half = math.sqrt(max(.1, wheel ** 2 - (k * .5) ** 2))
+        m.put("-", b - .45, high - half, mid + k * .5 - .25, b + .45, high + half, mid + k * .5 + .25, "timber", seen=False)
+    m.stones(b - 1.35, -1.6, mid - .35, b - .75, high - .14, mid + .35)
+    m.stones(b + .80, -1.6, mid - .35, b + 1.35, high - .14, mid + .35)
+    m.beam(-1.9, high - .13, mid - .13, b + 1.3, high + .13, mid + .13)        # the axle goes on into the shed
+    # The brake: a beam with a shoe, fallen against the wheel's rim.
+    m.beam(b - .74, .55, mid + 1.15, b - .58, .71, mid + 3.0)
+    m.iron(b - .76, .50, mid + 1.55, b - .50, .76, mid + 1.75)
+    # The takeoff: a pegged wheel on the axle and an upright shaft that ends in the air.
+    m.put("cog", -1.25, high - .75, mid - .75, -1.07, high + .75, mid + .75, "timber")
+    m.beam(-.92, .30, mid + .62, -.72, 2.6, mid + .82)
+    m.put("cog", -1.12, .98, mid + .42, -.52, 1.16, mid + 1.02, "timber", flat=True)
+    # The saw bench with its frame, and a log on it.
+    m.boards(-2.9, .62, -2.6, -1.9, .70, -.5, along="z")
+    for z in (-2.5, -.6):
+        m.beam(-2.85, .30, z - .07, -1.95, .62, z + .07)
+    m.beam(-2.62, .70, -2.4, -2.18, 1.10, -.7, round=True)
+    m.look("sawdust", -2.4, .30, -1.5, .8)
+    for z in (-1.1, -1.0):
+        m.iron(-2.78, .72, z - .012, -2.02, 1.34, z + .012, blade=True)
+    # The race: a trough on trestles from the bank above to the wheel, dry, broken off short of it.
+    r0, r1, low = 1.95, 7.4, .96
+    m.boards(b - .42, low, r0, b + .42, low + .06, r1, along="z")
+    for x, a, c in ((b + .36, r0, r1), (b - .42, r0, 4.30), (b - .42, 4.76, r1)):    # a board is out where the landing is
+        m.boards(x, low + .06, a, x + .06, low + .42, c, "timber", along="z", upright=True)
+    for z in (2.6, 4.9, 7.1):
+        m.beam(b - .62, low - .14, z - .08, b + .62, low, z + .08)
+        for x in (b - .56, b + .44):
+            m.beam(x, -1.4, z - .07, x + .12, low - .14, z + .07)
+    # Its way in for somebody small: a plank from the shed's floor to a landing, steps up to the race.
+    m.boards(1.3, .24, 2.3, b - .62, .30, 2.9, along="x")
+    _, end = m.stairs(b - .78, 2.9, "N", .30, low + .06, wide=.30, how="boards", floor=None)
+    m.boards(b - .95, low, end, b - .42, low + .06, 4.9, along="x")
+    # And up to the shed from the land on the far side.
+    m.stairs(-5.0 + .34, 2.2, "E", -.06, .30, wide=.50, floor=-.9, run=.135)
+    for z in (1.6, 2.5):
+        m.look("sack", -2.7, .30, z, .8)
+    m.look("crate", -2.6, .30, .7, .7)
+    m.look("rope", .6, .30, -2.7, .8)
+    for x, z in ((-4.2, -2.0), (1.9, -3.3), (-4.0, 3.9)):
+        m.look("fern", x, 0, z, 1)
+    m.look("boards_heap", -4.6, 0, -.6, 1)
+    m.lamp(-.9, 2.5, 2.2)
+    return m
+
+
+MILL_BROOK = 3.0
+
+MARKS = {make.__name__: make for make in (fallen_trunk, old_wall, stump_steps, oak_mill)}
+
+
+def solid(mark, thing):
+    """Its boxes and lamps, put into a `Thing` of places_blocks.py."""
+    for p in mark.pieces:
+        if p["stops"]:
+            (x0, y0, z0), (x1, y1, z1) = p["low"], p["high"]
+            thing.box(p["kind"], x0, z0, x1, z1, y0, y1)
+    for x, y, z in mark.lamps:
+        thing.lamp(x, z, y)

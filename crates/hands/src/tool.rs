@@ -540,7 +540,7 @@ impl Tool {
                             [(l.x, l.z), (l.x, h.z), (h.x, l.z), (h.x, h.z), (middle.x, middle.z)]
                         });
                         let y = hit.point[1] as i32;
-                        self.on_land(corners.map(|(x, z)| ground.floor(Pos::new(x, y, z))).max()?)
+                        self.on_land(corners.map(|(x, z)| ground.bearing(Pos::new(x, y, z))).max()?)
                     }
                 };
                 Pos::new(x, floor + self.lift_mm, z)
@@ -791,7 +791,7 @@ impl Tool {
             for i in 0..=4 {
                 for k in 0..=4 {
                     let at = Pos::new(x - wide / 2 + wide / 4 * i, hit.point[1] as i32, z - deep / 2 + deep / 4 * k);
-                    top = top.max(ground.floor(at));
+                    top = top.max(ground.bearing(at));
                 }
             }
             // A foundation sits half in the land, so that the next ones reach into a rise.

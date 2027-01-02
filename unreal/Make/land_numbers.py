@@ -118,7 +118,7 @@ HAZE = 420.0
 # The kinds of boxes that stand in for buildings: timber or else stone, and their colour; FFBlocks.cpp has the same.
 BOXES = {"wall": (False, (1, .96, .88)), "stone": (False, (.80, .82, .84)), "pillar": (False, (1.1, 1.06, .98)), "stairs": (False, (.95, .92, .86)),
          "fence": (False, (.72, .74, .72)), "floor": (True, (.80, .72, .62)), "roof": (True, (.42, .40, .40)), "cover": (True, (1, .90, .76)),
-         "timber": (True, (.86, .72, .58))}
+         "timber": (True, (.86, .72, .58)), "ledge": (True, (.62, .54, .46))}
 # The materials of the abbey's models (world/abbey), by their names there: the scan of the stone or of the timber
 # with a tint on top, or a plain metal or glowing colour of its own.
 ABBEY = {"rubble": ("stone", (.85, .83, .78)), "stone_cut": ("stone", (1, .96, .88)), "ashlar": ("stone", (1.05, 1, .92)),
