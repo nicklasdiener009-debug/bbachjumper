@@ -330,6 +330,7 @@ impl Fight {
             }
         }
         self.judge(rules, place, &mut events);
+        self.kicks(rules, place, &mut events);
         self.hold_on(rules, place, &input, &mut events);
         events
     }

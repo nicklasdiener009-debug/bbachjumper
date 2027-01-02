@@ -1,6 +1,7 @@
 //! The rules of a strike and a guard: which part comes next, and what each one leads to.
 use crate::fighter::*;
 use crate::hold::{runs, stagger_now};
+use crate::kick::{begin, long};
 use crate::maths::*;
 use crate::numbers::{Ready, Rules, Spell};
 use ff_content::Stat;
@@ -236,7 +237,17 @@ pub fn left_to_take(r: &Rules, f: &Fighter) -> i64 {
 }
 
 fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
+    if f.phase == FREE && begin(r, f, i) {
+        return;
+    }
     match f.phase {
+        KICK_PHASE => {
+            if f.t >= long(r, f) {
+                f.enter(FREE);
+                f.spent = 0;
+            }
+            return;
+        }
         DOWN => return on_ground(r, f, i),
         // that is for the server to say
         HOLD => return,
@@ -504,7 +515,7 @@ fn place(r: &Rules, f: &Fighter, i: &Input) -> Plan {
             let long = if f.spent == 0 { k.recover_miss } else { k.recover } * r.weapon(f).pace_pct / 100;
             plan(f.path(wish, [0, 0], long), at_ease(r, i), strong, 0)
         }
-        OPEN | DOWN | HOLD => {
+        OPEN | DOWN | HOLD | KICK_PHASE => {
             let slumped = f.path([f.from[0] / 2, -25_000], [0, 0], 14);
             plan(slumped, arms.pull_back / 2, weak, -arms.sink * 2 * MM)
         }
@@ -559,7 +570,7 @@ pub fn legs(r: &Rules, f: &mut Fighter, i: &Input) {
         l = l * 100 / h;
         w = w * 100 / h
     }
-    let still = f.phase != WIND && !matches!(f.phase, SWING | DOWN | HOLD);
+    let still = f.phase != WIND && !matches!(f.phase, SWING | DOWN | HOLD | KICK_PHASE);
     if i.buttons & DODGE != 0 && still && f.dodge == 0 && f.stamina >= r.stamina.dodge * 1000 {
         let (dl, dw) = if h < 20 { (0, -100) } else { (l * 100 / h.min(100), w * 100 / h.min(100)) };
         f.dodge = m.dodge_steps;
@@ -578,6 +589,7 @@ pub fn legs(r: &Rules, f: &mut Fighter, i: &Input) {
             SWING => 75,
             OPEN => 40,
             DOWN => 0,
+            KICK_PHASE => 30,
             _ => {
                 if f.guard > 0 {
                     70
@@ -781,7 +793,7 @@ pub fn wound(r: &Rules, f: &mut Fighter, part: usize, damage: i64, d: V3) -> boo
     f.push(r, d.x * k / h, d.z * k / h);
     f.rest = 0;
     // a blow breaks off a wind-up, but never a strike that is already committed: that would reward the faster connection
-    if f.phase == WIND || f.phase == FREE {
+    if matches!(f.phase, WIND | FREE | KICK_PHASE) {
         f.enter(RECOVER);
         f.spent = 1;
         f.t = r.strike.next_after.min(r.strike.guard_after) - r.strike.flinch

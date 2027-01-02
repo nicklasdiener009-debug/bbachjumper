@@ -5,7 +5,8 @@ use crate::{ServerMessage, LARGEST_LOSSY};
 use ff_api::{Axis, GearCode, PlayerCommand, PlayerId, TeamId};
 use ff_base::{wire_struct, Bad, Pos, Reader, Wire};
 use ff_combat::{
-    Field, Fighter, DOWN, FREE, HOLD, HOLDS, LIES, OPEN, PINNED, RECOVER, RISES, SWING, TURNS, WAITS, WIND,
+    Field, Fighter, DOWN, FREE, FRONT, HOLD, HOLDS, KICK_PHASE, LIES, OPEN, PINNED, RECOVER, RISES, SHOVE, SWING,
+    TURNS, WAITS, WIND,
 };
 
 /// The parts of a body that can be hurt.
@@ -145,6 +146,8 @@ ff_base::wire_enum! {
         9 Holds { role: u8, act: u8 },
         /// Ducked, head and chest so far to the left of the fighter, in cm.
         10 Ducks { lean: i8 },
+        /// Kicks or shoves: which, as in `ff_combat::kick`.
+        11 Kicks { which: u8 },
     }
 }
 
@@ -169,6 +172,7 @@ impl Blade {
             SWING => SwordDoing::Strikes { stab: f.stab, spent: f.spent != 0 },
             RECOVER => SwordDoing::Recovers {},
             OPEN => SwordDoing::Reels {},
+            KICK_PHASE => SwordDoing::Kicks { which: f.spent.clamp(FRONT, SHOVE) as u8 },
             HOLD => {
                 SwordDoing::Holds { role: f.spent.clamp(HOLDS, PINNED) as u8, act: f.act.clamp(WAITS, TURNS) as u8 }
             }
@@ -240,6 +244,10 @@ impl Blade {
             SwordDoing::Guards {} => {
                 (f.braced, f.guard, f.guard_side) = (true, f.t, f.side);
                 FREE
+            }
+            SwordDoing::Kicks { which } => {
+                f.spent = i64::from(which).min(SHOVE);
+                KICK_PHASE
             }
             SwordDoing::Ducks { lean } => {
                 // as low as the rules let anybody be

@@ -174,11 +174,11 @@ typedef struct FfWish {
     float yaw, pitch; /* only FF_FIGHT: where the hand points as seen from the body, in degrees, to the
                        * right and up; 0 and 50 is a blade at rest */
     int32_t reach;    /* 1 for a thrust, -1 for hands held close, else 0 */
-    uint32_t buttons; /* a sum of FF_STRIKE, FF_GUARD, FF_STEP_ASIDE and FF_DUCK */
+    uint32_t buttons; /* a sum of FF_STRIKE, FF_GUARD, FF_STEP_ASIDE, FF_DUCK and FF_KICK */
 } FfWish;
 
 /* FfWish.buttons */
-enum { FF_STRIKE = 1, FF_GUARD = 2, FF_STEP_ASIDE = 4, FF_DUCK = 8 };
+enum { FF_STRIKE = 1, FF_GUARD = 2, FF_STEP_ASIDE = 4, FF_DUCK = 8, FF_KICK = 16 };
 
 /* Answers of ff_can and ff_machine, FfNote.why and FfLook.why. */
 enum {
@@ -519,7 +519,9 @@ enum {
      * somebody ran into them, and on the ground. The first of each two is the one who has hold */
     FF_HAS_HOLD = 12, FF_IS_HELD = 13, FF_CARRIES = 14, FF_IS_CARRIED = 15, FF_PINS = 16, FF_IS_PINNED = 17,
     /* head and chest down; `spent` is 1 while they lean to the left and 2 to the right */
-    FF_DUCKS = 18
+    FF_DUCKS = 18,
+    /* a kick to the body, a low one to a leg, a shove with both hands */
+    FF_KICKS = 19, FF_KICKS_LOW = 20, FF_SHOVES = 21
 };
 
 /* Somebody with a sword in the hand, at the moment that is drawn. Whoever is also in FfFrame.bodies has

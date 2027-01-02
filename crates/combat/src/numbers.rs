@@ -169,6 +169,22 @@ numbers! {
         // so long after getting up nothing puts them down or staggers them again
         steady_steps,
     }
+    /// Kicks and the shove, see `kick`.
+    Kick "kick" {
+        // 0: nobody kicks
+        wind_steps,
+        recover_steps,
+        reach_mm,
+        damage,
+        low_damage,
+        cost,
+        shove_cost,
+        push_mm_s,
+        shove_mm_s,
+        stagger_steps,
+        guard_pct,
+        guard_breath,
+    }
     /// Ducking and leaning.
     Duck "duck" {
         // steps all the way down; 0: nobody ducks
@@ -760,6 +776,7 @@ pub struct Rules {
     pub hold: Joined,
     pub punch: Punch,
     pub duck: Duck,
+    pub kick: Kick,
     pub armour: [Make; 4],
     pub lines: [Line; 6],
     pub shells: [Shell; 10],
@@ -894,6 +911,11 @@ impl Rules {
                 Punch::default()
             },
             duck: if content.balance.contains_key("fight_duck_steps") { Duck::read(content)? } else { Duck::default() },
+            kick: if content.balance.contains_key("fight_kick_wind_steps") {
+                Kick::read(content)?
+            } else {
+                Kick::default()
+            },
             guard: Guard::read(content)?,
             mv: Move::read(content)?,
             net: Net::read(content)?,

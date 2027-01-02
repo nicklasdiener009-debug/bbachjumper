@@ -14,6 +14,8 @@ pub const BRACE: u8 = 2;
 pub const DODGE: u8 = 4;
 /// Head and chest go down under what comes high, and with a step to a side they lean out of its way.
 pub const DUCK: u8 = 8;
+/// A kick; ducked it goes low, and with the guard up it is a shove.
+pub const KICK: u8 = 16;
 /// What a client may send for one step. `seen` = the enemy step its screen showed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Input {
@@ -34,7 +36,7 @@ impl Input {
         self.pitch = self.pitch.clamp((l.pitch_low * 1000) as i32, (l.pitch_high * 1000) as i32);
         self.face = (self.face as i64).rem_euclid(TURN) as i32;
         self.reach = self.reach.clamp(-1, 1);
-        self.buttons &= 15;
+        self.buttons &= 31;
         self.left = self.left.clamp(-100, 100);
         self.forward = self.forward.clamp(-100, 100);
         self
@@ -314,8 +316,8 @@ fighter! {
     dodge [-200 200],
     /// The way of the dodge, in percent.
     dodge_x dodge_z [-100 100],
-    /// Which part of a strike this is: `FREE` to `HOLD`.
-    phase [0 6],
+    /// Which part of a strike this is: `FREE` to `KICK_PHASE`.
+    phase [0 7],
     /// For how many steps.
     t [-100 1_000_000],
     /// From where on the clock it comes.
@@ -357,6 +359,8 @@ pub const OPEN: i64 = 4;
 pub const DOWN: i64 = 5;
 /// Joined to somebody else, see `hold`. What they are in it is in `spent`.
 pub const HOLD: i64 = 6;
+/// Kicking or shoving, see `kick`. Which is in `spent`.
+pub const KICK_PHASE: i64 = 7;
 pub const LIES: i64 = 0;
 pub const COVERS: i64 = 1;
 pub const ROLLS: i64 = 2;

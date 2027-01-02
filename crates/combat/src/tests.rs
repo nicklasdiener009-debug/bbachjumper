@@ -357,7 +357,9 @@ fn any_input_is_harmless() {
                 // the arms' limits, and what a blade can turn further in a quarter of a step
                 assert!(b.yaw.abs() <= 123_000 && (-83_000..=123_000).contains(&b.pitch), "{} {}", b.yaw, b.pitch);
                 assert!(turn(b.body, a.body).abs() <= 4_100);
-                assert!((0..=100_000).contains(&b.stamina) && b.life <= a.life && (FREE..=HOLD).contains(&b.phase));
+                assert!(
+                    (0..=100_000).contains(&b.stamina) && b.life <= a.life && (FREE..=KICK_PHASE).contains(&b.phase)
+                );
                 assert!(b.lift.abs() <= 300 * MM && b.reach.abs() <= 300 * MM);
             }
         }
@@ -2547,6 +2549,7 @@ fn old_content_fights_as_before() {
             .iter()
             .any(|end| id.starts_with("fight_") && id.ends_with(end))
             || [
+                "fight_kick_",
                 "fight_duck_",
                 "fight_punch_",
                 "fight_ground_",
@@ -3149,4 +3152,43 @@ fn ducking_and_leaning() {
     assert!(hyp(head(&leaned).x - head(&stood).x, head(&leaned).z - head(&stood).z) > 200 * MM);
     assert_eq!(after(Input::default(), 40).low, 0);
     assert_eq!(Fighter::from_bytes(&leaned.to_bytes()), Ok(leaned));
+}
+
+/// Two an arm's length apart; the first kicks with these buttons while the other does this.
+fn kicks(r: &Rules, buttons: u8, other: Input) -> (Fight, Vec<Event>) {
+    let mut duel = Fight::duel(r);
+    (duel.fighters[0].z, duel.fighters[1].z) = (-500 * MM, 500 * MM);
+    // empty hands, or their swords push the two apart before the foot is up
+    duel.fighters.iter_mut().for_each(|f| f.gear.weapon = FISTS);
+    let mut all = vec![];
+    for n in 1..80u32 {
+        let a = Input { buttons: if n < 4 { buttons } else { 0 }, seen: n, ..Input::default() };
+        all.extend(duel.step(r, &Around::level(&[]), &[a, Input { face: 180_000, seen: n, ..other }]));
+    }
+    (duel, all)
+}
+
+/// A kick hurts a little and makes room, a guard takes most of it, a low one passes the guard, a shove hurts nobody, and
+/// out of reach nothing happens.
+#[test]
+fn kicks_and_the_shove() {
+    let r = rules();
+    let full = r.life * 1000;
+    let stood = kicks(&r, KICK, Input::default()).0;
+    assert!(stood.fighters[1].life < full && stood.fighters[1].z > 700 * MM);
+    let guard = Input { buttons: BRACE, ..Input::default() };
+    let (held, events) = kicks(&r, KICK, guard);
+    assert!(held.fighters[1].life > stood.fighters[1].life);
+    assert!(events.iter().any(|e| e.what == What::Block));
+    let low = kicks(&r, KICK | DUCK, guard).0;
+    assert!(low.fighters[1].health[5] + low.fighters[1].health[6] < 12_000);
+    let (shoved, _) = kicks(&r, KICK | BRACE, Input::default());
+    assert!(shoved.fighters[1].life == full && shoved.fighters[1].z > 700 * MM);
+    let mut far = Fight::duel(&r);
+    let events = (1..80)
+        .flat_map(|n| far.step(&r, &Around::level(&[]), &[Input { buttons: KICK, seen: n, ..Input::default() }]))
+        .count();
+    assert_eq!(events, 0);
+    // it costs breath and one can't follow the other at once
+    assert!(stood.fighters[0].stamina < 100_000);
 }
