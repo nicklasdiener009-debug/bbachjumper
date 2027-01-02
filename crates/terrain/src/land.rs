@@ -330,7 +330,8 @@ impl Land {
     /// Calls `each` for every tree and rock whose box overlaps `area`: tile by tile from
     /// south to north and west to east, inside a tile in its own order.
     pub fn standing(&self, area: &Box3, each: &mut dyn FnMut(&ThingKind, Pos, &Box3)) {
-        let reach = self.kinds.iter().map(|k| i64::from(k.half_mm) * 255 * i64::from(self.scale) / 100).max().unwrap_or(0);
+        let reach =
+            self.kinds.iter().map(|k| i64::from(k.half_mm) * 255 * i64::from(self.scale) / 100).max().unwrap_or(0);
         self.near(area, reach, false, &mut |kind, foot, solid| {
             if solid.overlaps(area) {
                 each(kind, foot, solid);
