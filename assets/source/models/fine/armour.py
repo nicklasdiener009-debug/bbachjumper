@@ -180,6 +180,134 @@ def limbs(kind):
                     box("steel", (.080 - .008 * i, .055, .030 - .004 * i), (0, -.015 - .038 * i, .004 - .008 * i), edge=.008)
 
 
+def shoulders(kind):
+    if kind == "padded":        # a short cape over both shoulders, tied at the throat
+        cloth([(.235, 0), (.215, .05), (.150, .11), (.085, .14), (.078, .175)], LINEN, quilt=.032, deep=.66, seams=16)
+        ring("leather", .082, .172, .008)
+        for side in (-1, 1):
+            sweep("leather", [(side * .012, -.056, .170), (side * .03, -.075, .13), (side * .022, -.108, .085)], .004)
+        return
+    if kind == "riveted":
+        cloth([(.240, 0), (.220, .055), (.155, .115), (.088, .145), (.080, .165)], LINEN, mail=True, deep=.66)
+        ring("leather", .084, .165, .012)
+        ring("bronze", .238, .004, .005, .66)
+        box("bronze", (.032, .012, .028), (0, -.062, .158), edge=.004)
+        return
+    for side in (-1, 1):        # two pauldrons of three lames each, beside one another as on a wall
+        with placed((side * .135, 0, 0), turned(0, side * .35, 0)):
+            for i in range(3):
+                lathe("steel", [(0, .096 - .016 * i), (.062 + .004 * i, .072 - .014 * i), (.098 + .006 * i, .010), (.094 + .006 * i, .004)],
+                      (side * .012 * i, 0, -.046 * i), turned(0, side * .18 * i, 0), sides=36)
+                ring("bronze", .098 + .006 * i, .010 - .046 * i, .004, 1)
+            gear("bronze", 16, .0038, .012, (0, -.094, .040), FRONT, spokes=5, bore=.005)
+            sweep("leather", [(-side * .08, -.02, .08), (-side * .115, -.02, .03), (-side * .10, -.02, -.03)], .007)
+
+
+def sleeves(kind):
+    for side in (-1, 1):
+        with placed((side * .085, 0, 0), turned(0, -side * .07, 0)):
+            if kind == "padded":
+                cloth([(.040, 0), (.046, .06), (.062, .20), (.058, .27), (.070, .40)], LINEN, quilt=.034, deep=.85, seams=8)
+                for z, r in ((.018, .045), (.255, .064)):
+                    ring("leather", r, z, .007, .85)
+            elif kind == "riveted":
+                cloth([(.040, 0), (.046, .06), (.060, .20), (.056, .27), (.068, .40)], LINEN, mail=True, deep=.85)
+                ring("leather", .070, .398, .008, .85)
+                for k in range(5):  # splints along the forearm, laced on
+                    a = -pi / 2 + (k - 2) * .42
+                    sweep("steel", [(r * math.cos(a), r * .85 * math.sin(a), z) for r, z in ((.046, .02), (.054, .09), (.067, .20))], .0075)
+                for z, r in ((.035, .050), (.185, .066)):
+                    ring("leather", r, z, .006, .85)
+            else:
+                cloth([(.040, 0), (.047, .06), (.064, .19), (.062, .215)], "steel", deep=.85)
+                lathe("leather", [(.052, .21), (.054, .27)], sides=30)
+                cloth([(.060, .265), (.064, .30), (.074, .39)], "steel", deep=.85)
+                for z, r in ((.006, .042), (.210, .064), (.268, .062), (.388, .075)):
+                    ring("bronze", r, z, .0045, .85)
+                lathe("steel", [(0, .034), (.030, .024), (.044, 0)], (0, -.050, .240), towards((0, -1, 0)), sides=28)
+                gear("bronze", 14, .0036, .010, (0, -.086, .240), FRONT, spokes=0, bore=.004)
+
+
+def gloves(kind):
+    for side in (-1, 1):
+        with placed((side * .095, 0, 0), turned(0, side * .10, 0)):
+            if kind == "plate":
+                tiers.gauntlet(0, 3)
+                continue
+            hide = "leather" if kind == "padded" else "tint_2a1a10"
+            lathe(LINEN if kind == "padded" else "leather", [(.056, .08), (.052, .13), (.043, .27), (.040, .29)], sides=24)
+            if kind == "padded":
+                for z in (.12, .16, .20):
+                    ring("rope", .054 - (z - .12) * .09, z, .0035, 1)
+            plate(hide, [(-.038, .29), (.038, .29), (.052, .40), (.030, .475), (-.030, .475), (-.048, .40)], .038, (0, 0, 0), FRONT, edge=.014)
+            rod(hide, (-side * .042, -.010, .33), (-side * .072, -.018, .405), .016, 12)
+            ring("leather", .043, .285, .007, .8)
+            if kind == "riveted":   # a mail back and three little plates over the knuckles
+                plate("steel", [(-.034, .305), (.034, .305), (.042, .39), (-.042, .39)], .006, (0, -.023, 0), FRONT, edge=.002)
+                for i in range(3):
+                    box("iron_forged", (.022, .010, .030), ((i - 1) * .026, -.022, .425), edge=.004)
+                for x in (-.028, .028):
+                    for z in (.316, .378):
+                        rivet((x, -.027, z), towards((0, -1, 0)), .006)
+
+
+def belt(kind):
+    ring("leather", .150, .20, .016, .72)
+    ring("leather", .152, .178, .010, .72)
+    box("bronze", (.052, .014, .046), (0, -.120, .19), edge=.005)
+    box("leather", (.030, .010, .022), (0, -.128, .19), edge=.002)
+    if kind == "padded":
+        box("leather", (.062, .045, .075), (.110, -.085, .145), turned(0, 0, .62), edge=.012)
+        for i in range(-2, 3):  # padded flaps in front
+            if i:
+                plate(LINEN, [(-.026, .175), (.026, .175), (.022, .085), (0, .06), (-.022, .085)], .016, (i * .056, -.112 + .008 * abs(i), 0), FRONT, edge=.006)
+        return
+    if kind == "riveted":
+        cloth([(.190, 0), (.176, .06), (.160, .12), (.150, .185)], LINEN, mail=True, deep=.72)
+        ring("bronze", .189, .006, .005, .72)
+        for side in (-1, 1):
+            sweep("leather", [(side * .04, -.112, .19), (side * .05, -.132, .12), (side * .052, -.138, .05)], .007)
+        return
+    for side in (-1, 1):        # two tassets of three bands each
+        for i in range(3):
+            w, z = .046 + .006 * i, .165 - .052 * i
+            plate("steel", [(-w, z), (w, z), (w + .006, z - .055), (0, z - .068), (-w - .006, z - .055)], .010,
+                  (side * .072, -.116 - .006 * i, 0), turned(0, 0, side * .28) @ FRONT, edge=.003)
+            rivet((side * .072, -.126 - .006 * i, z - .012), towards((0, -1, 0)), .008)
+        lathe("leather", [(.006, .19), (.006, .15)], (side * .072, -.112, 0), sides=10)
+    gear("bronze", 16, .0036, .012, (0, -.134, .19), FRONT, spokes=5, bore=.005)
+
+
+def shoes(kind):
+    for side in (-1, 1):
+        with placed((side * .075, 0, 0), turned(0, 0, side * .45)):  # toes a little apart, so that their shape shows
+            sole = "leather" if kind == "padded" else "tint_2a1a10"
+            box(sole, (.096, .235, .018), (0, -.045, .009), edge=.008)
+            if kind == "plate":
+                box("iron_forged", (.090, .090, .080), (0, .020, .056), edge=.028)
+                for i in range(5):
+                    box("steel", (.092 - .006 * i, .052, .066 - .010 * i), (0, -.015 - .031 * i, .050 - .006 * i), edge=.014)
+                lathe("steel", [(.046, .075), (.052, .14), (.056, .17)], (0, .022, 0), sides=28)
+                for z, r in ((.08, .049), (.168, .058)):
+                    with placed((0, .022, 0)):
+                        ring("bronze", r, z, .005, 1)
+                continue
+            upper = LINEN if kind == "padded" else "leather"
+            box(upper, (.088, .095, .075), (0, .020, .054), edge=.032)
+            box(upper, (.084, .125, .052), (0, -.085, .043), edge=.024)
+            lathe(upper, [(.044, .065), (.046, .12), (.052, .15)], (0, .022, 0), sides=28)
+            with placed((0, .022, 0)):
+                ring("leather", .052, .148, .007, 1)
+                ring("leather", .047, .095, .005, 1)
+            if kind == "padded":
+                for y in (-.05, -.08):
+                    sweep("rope", [(-.044, y, .040), (0, y, .072), (.044, y, .040)], .0035)
+            else:
+                box("iron_forged", (.088, .055, .046), (0, -.130, .038), edge=.022)
+                for x in (-.030, 0, .030):
+                    rivet((x, -.158, .040), towards((0, -1, 0)), .007)
+
+
 def staff(kind):
     haft(0, 0, 1.15, .020)
     top = Vector((0, 0, 1.30))
@@ -228,6 +356,11 @@ MAKES = ("work", "padded", "riveted", "plate")
 NAMES = {"head": (cap, "work_cap", "padded_cap", "riveted_coif", "plate_helm"), "body": (body, "work_coat", "padded_jack", "riveted_shirt", "plate_breast"),
          "limbs": (limbs, "work_hose", "padded_hose", "riveted_hose", "plate_legs")}
 
+# The five further places, which have no work clothes: padded, riveted, plate.
+PLACES = ((shoulders, "padded_mantle", "riveted_mantle", "plate_pauldrons"), (sleeves, "padded_sleeves", "riveted_sleeves", "plate_bracers"),
+          (gloves, "padded_gloves", "riveted_mitts", "plate_gauntlets"), (belt, "padded_belt", "riveted_skirt", "plate_tassets"),
+          (shoes, "padded_shoes", "riveted_shoes", "plate_sabatons"))
+
 GOODS = {"arrow": (arrow, 40, True), "arms.fists": (two_fists, 0, True)}
 for name, (build, turn) in GEAR.items():
     GOODS[f"arms.{name}"] = (partial(build, 1), turn, True)
@@ -237,3 +370,6 @@ for name in ("gale", "frost", "ember"):
 for build, *names in NAMES.values():
     for make_, name in zip(MAKES, names):
         GOODS[f"arms.{name}" if make_ == "work" else name] = (partial(build, make_), 0, True)
+for build, *names in PLACES:
+    for make_, name in zip(MAKES[1:], names):
+        GOODS[name] = (partial(build, make_), 0, True)
