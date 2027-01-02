@@ -46,6 +46,17 @@ struct FFMood
 	}
 };
 
+/// What the light needs to know of who looks: `Body` is FfMe.body, 1 as tall as people are, 1/12 for a small builder.
+struct FFEye
+{
+	/// A roof is looked for in squares this wide, in millimetres of the land: a metre of the own body, as fine as ff_cover goes.
+	static int Cell(float Body) { return std::max(100, int(std::lround(1000.f * Body))); }
+	/// A roof begins so many centimetres above the eye.
+	static float Headroom(float Body) { return 30.f * Body; }
+	/// Lumen leaves out what is small in the landscape, and with it every wall a small builder stands behind. Four is the most it takes.
+	static float Detail(float Body) { return std::clamp(1.f / std::max(Body, 0.01f), 1.f, 4.f); }
+};
+
 struct FFDay
 {
 	struct FHour
