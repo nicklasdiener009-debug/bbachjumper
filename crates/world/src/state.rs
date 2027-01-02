@@ -103,6 +103,10 @@ const GROWN: u32 = 79;
 const AIMS: u32 = 80;
 /// Patches that carts have worn. Only there when there are some.
 const TRACKS: u32 = 87;
+/// What players have marked in their bags. Only there when somebody has.
+const KEEPS: u32 = 92;
+/// Who makes by the piece, and the pieces they are owed. Only there when somebody does or is.
+const PORTIONS: u32 = 94;
 /// Who holds which hand crank. Only there when somebody does.
 const CRANKS: u32 = 95;
 /// What players have chosen to fight with and wear. Only there when somebody has chosen.
@@ -178,7 +182,7 @@ const RETIRED: u32 = 93;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 77] = [
+const LAYOUTS: [(u32, u16); 79] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -253,6 +257,8 @@ const LAYOUTS: [(u32, u16); 77] = [
     (TRACKS, 1),
     (WORKS, 1),
     (TRUNKS, 1),
+    (KEEPS, 1),
+    (PORTIONS, 1),
     (CRANKS, 1),
     (SCALE, 1),
     (RETIRED, 1),
@@ -380,6 +386,8 @@ impl World {
             !self.tracks.is_empty(),
             !self.built.is_empty(),
             !self.woods.trunks().is_empty(),
+            !self.keeps.is_empty(),
+            !self.players.portions().is_empty(),
             !self.cranks.is_empty(),
             self.scale() != 1 || self.small().next().is_some(),
             self.retired > 0,
@@ -456,6 +464,8 @@ impl World {
             GROWN => self.grown.put(out),
             AIMS => self.aims.put(out),
             TRACKS => self.tracks.squares().put(out),
+            KEEPS => self.keeps.put(out),
+            PORTIONS => self.players.portions().put(out),
             CRANKS => self.cranks.put(out),
             SCALE => (self.scale(), self.small().collect::<BTreeSet<_>>()).put(out),
             MARKS => self.marks.put(out),
@@ -537,6 +547,8 @@ impl World {
         let grown = parts.remove(&(GROWN, 0));
         let aims = parts.remove(&(AIMS, 0));
         let tracks = parts.remove(&(TRACKS, 0));
+        let keeps = parts.remove(&(KEEPS, 0));
+        let portions = parts.remove(&(PORTIONS, 0));
         let cranks = parts.remove(&(CRANKS, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
@@ -763,6 +775,22 @@ impl World {
             // Content may have changed since then.
             world.settle_aims();
         }
+        if let Some(bytes) = keeps {
+            world.keeps = read("keeps", bytes, names, Wire::get)?;
+            let odd = |marks: &crate::keeps::Marks| {
+                marks.is_empty()
+                    || marks.values().any(|m| !(crate::keeps::FAVOURITE..=crate::keeps::LOCKED).contains(m))
+            };
+            if world.keeps.values().any(odd) {
+                return Err("keeps: not a mark".into());
+            }
+        }
+        if let Some(bytes) = portions {
+            let portions = read("portions", bytes, names, Wire::get)?;
+            if !world.players.set_portions(&world.content, portions) {
+                return Err("portions: they don't fit the players".into());
+            }
+        }
         if let Some(bytes) = cranks {
             world.cranks = read("cranks", bytes, None, Wire::get)?;
         }
@@ -958,6 +986,7 @@ impl World {
         owners.extend(world.fights.kits.of.keys());
         owners.into_iter().for_each(|id| world.retune(id));
         world.fights.arm_all();
+        world.lock_bags();
         if world.expedition.is_some() && !world.imbalance().is_empty() {
             return Err("round: goods do not balance".into());
         }

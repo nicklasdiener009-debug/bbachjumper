@@ -18,7 +18,7 @@ const FILES: u32 = 3000;
 const DESTINATION: u32 = 31;
 
 /// How people call the sections of the real world.
-pub const SECTIONS: [(u32, &str); 58] = [
+pub const SECTIONS: [(u32, &str); 61] = [
     (1, "core"),
     (2, "names"),
     (3, "players"),
@@ -73,9 +73,12 @@ pub const SECTIONS: [(u32, &str); 58] = [
     (79, "grown"),
     (80, "aims"),
     (82, "private"),
+    (86, "traces"),
     (87, "tracks"),
     (89, "invitations"),
     (90, "land"),
+    (92, "keeps"),
+    (94, "portions"),
     (100, "people"),
 ];
 

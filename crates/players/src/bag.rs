@@ -1,7 +1,7 @@
 use ff_api::{Refusal, Stack};
 use ff_base::{Bad, Reader, Wire};
 use ff_content::{Amounts, Content, Form, ItemId};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const MOST_SLOTS: usize = 256;
 
@@ -9,16 +9,26 @@ const MOST_SLOTS: usize = 256;
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Bag {
     slots: Vec<Option<Stack>>,
+    /// What its owner has locked: it is not taken out. Not written with the bag; the world keeps it.
+    locked: BTreeSet<ItemId>,
 }
 
 impl Bag {
     pub fn new(slots: u16) -> Self {
-        Self { slots: vec![None; usize::from(slots)] }
+        Self::with_slots(vec![None; usize::from(slots)])
     }
 
     /// A bag as somebody was told that it is.
     pub fn with_slots(slots: Vec<Option<Stack>>) -> Self {
-        Self { slots }
+        Self { slots, locked: BTreeSet::new() }
+    }
+
+    pub fn set_locked(&mut self, locked: impl IntoIterator<Item = ItemId>) {
+        self.locked = locked.into_iter().collect();
+    }
+
+    pub fn is_locked(&self, item: ItemId) -> bool {
+        self.locked.contains(&item)
     }
 
     pub fn count(&self, item: ItemId) -> u32 {
@@ -87,14 +97,23 @@ impl Bag {
             let all = sum.entry(*item).or_default();
             *all = all.saturating_add(*n);
         }
-        let here = |item, n: u32| n.min(self.count(item));
+        let here = |item, n: u32| if self.is_locked(item) { 0 } else { n.min(self.count(item)) };
         let some = |list: Vec<(ItemId, u32)>| list.into_iter().filter(|(_, n)| *n > 0).collect();
         let has = some(sum.iter().map(|(i, n)| (*i, here(*i, *n))).collect());
         (has, some(sum.iter().map(|(i, n)| (*i, n - here(*i, *n))).collect()))
     }
 
-    /// Takes out all or nothing. An item may be named more than once.
+    /// Takes out all or nothing, and nothing that is locked. An item may be named more than once.
     pub fn take(&mut self, items: &Amounts) -> Result<(), Refusal> {
+        let locked = items.iter().any(|&(item, n)| n > 0 && self.is_locked(item));
+        if locked && items.iter().all(|&(item, n)| self.count(item) >= n) {
+            return Err(Refusal::Locked {});
+        }
+        self.take_anyway(items)
+    }
+
+    /// The same, locked or not: for goods that stay their owner's.
+    pub fn take_anyway(&mut self, items: &Amounts) -> Result<(), Refusal> {
         // Quick answer for a craft that waits: it asks again every step.
         if items.iter().any(|&(item, n)| self.count(item) < n) {
             return Err(Refusal::NotEnoughItems {});

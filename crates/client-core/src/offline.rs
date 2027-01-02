@@ -258,6 +258,7 @@ impl Offline {
             | PlayerCommand::Guild { .. }
             | PlayerCommand::Ground { .. }
             | PlayerCommand::CraftByHand { .. }
+            | PlayerCommand::CraftPieces { .. }
             | PlayerCommand::StopCrafting {}
             | PlayerCommand::StopGathering {}
             | PlayerCommand::Grow {}
@@ -277,6 +278,12 @@ impl Offline {
                     return Err(Refusal::Invalid {});
                 }
                 view.progress.crests = vec![(view.team, crest)];
+                return Ok(());
+            }
+            PlayerCommand::Keep { item, mark } => {
+                view.marks.retain(|(i, _)| *i != item);
+                view.marks.extend((mark > 0).then_some((item, mark.min(2))));
+                view.marks.sort_unstable();
                 return Ok(());
             }
             PlayerCommand::Aim { at } => {

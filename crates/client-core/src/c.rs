@@ -1101,6 +1101,8 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         14 => PlayerCommand::Buy { market: entity, item: item(w.id)?, amount: w.amount },
         15 => PlayerCommand::StopCrafting {},
         118 => PlayerCommand::StopGathering {},
+        125 => PlayerCommand::CraftPieces { recipe: RecipeId(id.ok()?), times: w.amount.try_into().ok()? },
+        124 => PlayerCommand::Keep { item: item(w.id)?, mark: w.amount.try_into().ok()? },
         120 => PlayerCommand::Grow {},
         54 => PlayerCommand::SetCrest { crest: w.amount.try_into().ok()? },
         16 => PlayerCommand::SetSpeed { entity, speed: w.amount.try_into().ok()? },

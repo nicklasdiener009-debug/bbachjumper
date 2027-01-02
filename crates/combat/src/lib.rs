@@ -30,9 +30,9 @@ pub use hold::{rush, Rush, CARRIED, CARRIES, FELLS, FREES, HELD, HOLDS, KNEES, P
 pub use kick::{FRONT, LOW, SHOVE};
 pub use numbers::{
     armour_item, armour_of, fine_item, forge_cost, full_wear, good_work, make_of, mend_cost, most_wear, part_goods,
-    plies_of, scarred_full, scarred_mend_cost, weapon_of, worn_as, Rules, Shown, Smithed, Spell, BLOWS, BOW, CLASSES,
-    CLOTHS, DEEP, FINE, FISTS, FITTINGS, GALE, GRIPS, HAFTS, HEADS, LINES, MAKES, METALS, PARTS_OF_BODY, PIECE, SHELLS,
-    SHIELD, WEAPONS, WRAPS,
+    plies_of, scarred_full, scarred_mend_cost, under, weapon_of, worn_as, Rules, Shown, Smithed, Spell, BLOWS, BOW,
+    CLASSES, CLOTHS, DEEP, FINE, FISTS, FITTINGS, GALE, GRIPS, HAFTS, HEADS, LINES, MAKES, METALS, PARTS_OF_BODY,
+    PIECE, PLACES_OF_ARMOUR, PLACE_OF_ARMOUR, SHELLS, SHIELD, WEAPONS, WRAPS,
 };
 pub use place::Field;
 pub use strike::{

@@ -63,6 +63,7 @@ fn word(why: &Refusal) -> &'static str {
         Refusal::NotWhileHauling {} => "not_while_hauling",
         Refusal::NotWhileFighting {} => "not_while_fighting",
         Refusal::AlreadySmall {} => "already_small",
+        Refusal::Locked {} => "locked",
     }
 }
 

@@ -181,6 +181,7 @@ mod tests {
             (PlayerCommand::Raise { outline: EntityId(5) }, &[88, 5]),
             (PlayerCommand::Chop { at: Pos::new(1, 0, -1) }, &[83, 2, 0, 1]),
             (PlayerCommand::CraftByHand { recipe: RecipeId(4), times: 5 }, &[10, 4, 5]),
+            (PlayerCommand::CraftPieces { recipe: RecipeId(4), times: 5 }, &[125, 4, 5]),
             (PlayerCommand::GiveForUnlock { unlock: UnlockId(7), item: ItemId(2), amount: 200 }, &[11, 7, 2, 200, 1]),
             (PlayerCommand::GiveForStage { item: ItemId(2), amount: 3 }, &[12, 2, 3]),
             (
@@ -222,6 +223,7 @@ mod tests {
             (PlayerCommand::Mark { x: 1, z: -1, kind: 2 }, &[47, 2, 1, 2]),
             (PlayerCommand::Unmark { mark: EntityId(5) }, &[48, 5]),
             (PlayerCommand::SetCrest { crest: 7 }, &[54, 7]),
+            (PlayerCommand::Keep { item: ItemId(3), mark: 2 }, &[124, 3, 2]),
             (PlayerCommand::Damage { structure: EntityId(5) }, &[22, 5]),
             (PlayerCommand::Steal { machine: EntityId(5) }, &[23, 5]),
             (PlayerCommand::DropPart {}, &[24]),
@@ -342,7 +344,7 @@ mod tests {
         tags::<Aim>(2);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 120), (122, 123), (126, 126)],
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 120), (122, 126)],
         );
         golden(vec![
             (
@@ -472,7 +474,8 @@ mod tests {
         golden(vec![(NoRoomToGrow { clear: None }, &[20, 0]), (NotWhileRiding {}, &[21])]);
         golden(vec![(NotWhileHauling {}, &[22]), (NotWhileFighting {}, &[23]), (AlreadySmall {}, &[24])]);
         // 19 is kept for what hides workshops.
-        tags_with::<Refusal>(18, &[(20, 24)]);
+        golden(vec![(Locked {}, &[25])]);
+        tags_with::<Refusal>(18, &[(20, 25)]);
     }
 
     #[test]

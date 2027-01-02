@@ -370,6 +370,11 @@ wire_enum! {
         54 SetCrest { crest: u8 },
         /// Chooses how to look, to others and in the own hands. Holds from then on; at any time.
         58 SetLook { look: Look },
+        /// Marks a thing of the own bag, by its kind: 0 nothing, 1 a favourite, 2 locked.
+        124 Keep { item: ItemId, mark: u8 },
+        /// Like `CraftByHand`, but `times` counts single pieces of what the recipe makes. A run that gives several
+        /// hands over one; the rest is kept for the player and given out on the next ones, with no goods and no time.
+        125 CraftPieces { recipe: RecipeId, times: u16 },
         /// The nearest free horse of the team comes here, if it hears it: within `horse_call_mm`.
         77 CallHorse {},
         /// Walks bent low, until the next `Move`: slow, quiet and seen later. As there, relative to the view.
@@ -462,7 +467,10 @@ impl PlayerCommand {
             | Self::Quench { .. } => true,
             // What is made or changed at a built workshop or vat, and a hand lent to a machine.
             Self::Gear { act } => match act {
-                GearAct::Craft { act } => !matches!(act, CraftAct::Wear { .. }),
+                GearAct::Craft { act } => !matches!(
+                    act,
+                    CraftAct::Wear { .. } | CraftAct::Second { .. } | CraftAct::Change {} | CraftAct::Don { .. }
+                ),
                 GearAct::Keep { act } => !matches!(act, KeepAct::Plate { .. }),
                 GearAct::Brew { act } => matches!(act, BrewAct::Set { .. } | BrewAct::Fill { .. }),
                 // What the claw takes up, the world looks at.
@@ -480,6 +488,8 @@ impl PlayerCommand {
             | Self::PickUpFind { .. }
             | Self::CraftByHand { .. }
             | Self::StopCrafting {}
+            | Self::CraftPieces { .. }
+            | Self::Keep { .. }
             | Self::SplitStack { .. }
             | Self::GiveForUnlock { .. }
             | Self::GiveForStage { .. }
@@ -537,6 +547,7 @@ impl PlayerCommand {
         matches!(
             self,
             Self::CraftByHand { .. }
+                | Self::CraftPieces { .. }
                 | Self::Eat { .. }
                 | Self::Treat { .. }
                 | Self::SplitStack { .. }
@@ -548,6 +559,7 @@ impl PlayerCommand {
                 | Self::Forge { .. }
                 | Self::Equip { .. }
                 | Self::Mend { .. }
+                | Self::Gear { act: GearAct::Craft { act: crate::CraftAct::Change {} | crate::CraftAct::Don { .. } } }
         )
     }
 }
@@ -665,6 +677,8 @@ wire_enum! {
         /// Lies on the ground, or was hit a moment ago.
         23 NotWhileFighting {},
         24 AlreadySmall {},
+        /// The thing is locked: it is not dropped, sold, used up or put away until the lock is off.
+        25 Locked {},
     }
 }
 

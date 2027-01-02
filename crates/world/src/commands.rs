@@ -72,6 +72,8 @@ impl World {
             Command::Player { player, command } => {
                 let rod = self.listens(*player).map(|_| self.rod(*player));
                 self.watch_homing(|world| world.player(*player, command))?;
+                // a bag that the command filled anew has its locks again
+                self.lock_bags();
                 // nobody begins with a quick rod and hears the answer with a fine one
                 if rod.is_some_and(|rod| rod != self.rod(*player)) {
                     self.stop_listening(*player);
@@ -304,6 +306,7 @@ impl World {
                 | PlayerCommand::TreatMate { .. }
                 | PlayerCommand::Arrange { entity: None, .. }
                 | PlayerCommand::SplitStack { .. }
+                | PlayerCommand::Keep { .. }
                 | PlayerCommand::Forge { .. } => {}
                 PlayerCommand::Gear { act } if act.away() => {}
                 PlayerCommand::Exit {} => return self.exit(id, who.pos),
@@ -329,7 +332,13 @@ impl World {
                     return Err(Refusal::Busy {});
                 }
                 PlayerCommand::Pocket { item, amount, out } => {
-                    return self.pocket(id, Stack { item: *item, amount: *amount }, *out);
+                    return self.pocket_locked(id, Stack { item: *item, amount: *amount }, *out);
+                }
+                // the round writes the thing off before it leaves the bag, so a lock is looked at here
+                PlayerCommand::DropItems { item, .. }
+                    if self.players.get(id).is_some_and(|p| p.bag.is_locked(*item)) =>
+                {
+                    return Err(Refusal::Locked {});
                 }
                 PlayerCommand::DropItems { item, amount } => {
                     return self.drop_items(id, who.pos, Stack { item: *item, amount: *amount });
@@ -366,6 +375,7 @@ impl World {
             | CancelSignUp {}
             | PlayerCommand::WakeAt { .. }
             | SetCrest { .. }
+            | PlayerCommand::Keep { .. }
             | PlayerCommand::Aim { .. }
             | SetLook { .. }
             | PlayerCommand::DealEnd { .. }
@@ -385,6 +395,7 @@ impl World {
         let built = EntityId(self.next_entity);
         match *command {
             PlayerCommand::SetCrest { crest } => self.set_crest(who.team, crest),
+            PlayerCommand::Keep { item, mark } => self.keep(id, item, mark),
             PlayerCommand::ChooseGuild { guild } => self.choose_guild(who, guild),
             PlayerCommand::Guild { ref act } => self.guild_act(who, act),
             PlayerCommand::Ground { ref act } => self.ground_act(who, act),
@@ -496,13 +507,17 @@ impl World {
             PlayerCommand::SetLook { look } => self.set_look(id, look),
             PlayerCommand::Take { entity, item, amount } => self.take(who, entity, Stack { item, amount }),
             PlayerCommand::Put { entity, item, amount } => self.put(who, entity, Stack { item, amount }),
-            PlayerCommand::CraftByHand { recipe, times } => {
+            PlayerCommand::CraftByHand { recipe, times } | PlayerCommand::CraftPieces { recipe, times } => {
+                let piece = matches!(command, PlayerCommand::CraftPieces { .. });
                 self.may_make(who, recipe)?;
                 let skilled = self.handy(id, recipe);
                 if !skilled {
                     self.at_its_bench(&who, recipe)?;
                 }
-                self.players.craft(&self.content, id, recipe, times, skilled)
+                match piece {
+                    true => self.players.craft_pieces(&self.content, id, recipe, times, skilled),
+                    false => self.players.craft(&self.content, id, recipe, times, skilled),
+                }
             }
             // Says nothing about what the hands do now, so gathering goes on.
             PlayerCommand::StopCrafting {} => {
@@ -524,7 +539,13 @@ impl World {
             PlayerCommand::KeepDrawing { clock, unlock } => self.keep_drawing(who, clock, unlock),
             PlayerCommand::Sell { market, item, amount } => self.sell(who, market, Stack { item, amount }),
             PlayerCommand::Buy { market, item, amount } => self.buy(who, market, Stack { item, amount }),
-            PlayerCommand::DealOffer { with, ref goods } => self.lay_out(who, with, goods),
+            // what is locked isn't sold, and the other side could do nothing about it
+            PlayerCommand::DealOffer { with, ref goods } => {
+                if self.players.get(id).is_some_and(|p| goods.keys().any(|item| p.bag.is_locked(*item))) {
+                    return Err(Refusal::Locked {});
+                }
+                self.lay_out(who, with, goods)
+            }
             PlayerCommand::DealAgree { with, seen } => self.agree(who, with, seen),
             PlayerCommand::DealEnd { with } => self.call_off(id, with),
             PlayerCommand::GiveToCall { item, amount } => self.give_to_call(who, item, amount),
@@ -1619,6 +1640,18 @@ fn netted(mut back: Amounts, cost: &Amounts) -> (Amounts, Amounts) {
     due.retain(|(_, n)| *n > 0);
     back.retain(|(_, n)| *n > 0);
     (due, back)
+}
+
+impl World {
+    /// Putting a locked thing into the safe pocket keeps it, so the lock is off while it goes.
+    fn pocket_locked(&mut self, id: PlayerId, stack: Stack, out: bool) -> Result<(), Refusal> {
+        if let Some(bag) = self.players.bag_mut(id) {
+            bag.set_locked([]);
+        }
+        let went = self.pocket(id, stack, out);
+        self.lock_bags();
+        went
+    }
 }
 
 fn guests_may(command: &PlayerCommand) -> bool {

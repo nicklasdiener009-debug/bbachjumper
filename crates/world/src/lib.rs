@@ -48,6 +48,7 @@ mod guests;
 mod guilds;
 mod hounds;
 mod hour;
+mod keeps;
 mod keepsakes;
 mod kit;
 mod lessons;
@@ -216,6 +217,8 @@ pub struct World {
     /// Coins that the market's shop has taken out of the world.
     retired: u64,
     crests: BTreeMap<TeamId, u8>,
+    /// What each player has marked in their bag, see keeps.rs.
+    keeps: BTreeMap<PlayerId, keeps::Marks>,
     /// What each team works towards, see `team_aim`.
     aims: BTreeMap<TeamId, Aim>,
     /// Who holds which hand crank.
@@ -318,6 +321,7 @@ impl World {
             built: Default::default(),
             retired: 0,
             crests: BTreeMap::new(),
+            keeps: BTreeMap::new(),
             aims: BTreeMap::new(),
             cranks: BTreeMap::new(),
             finds: Finds::default(),
@@ -377,6 +381,7 @@ impl World {
     /// One step of a 60th of a second.
     pub fn advance(&mut self) {
         self.watch_homing(Self::advance_by_one);
+        self.lock_bags();
     }
 
     fn advance_by_one(&mut self) {
@@ -412,8 +417,11 @@ impl World {
                 Done::Mined { player, item, amount } => self.mined(player, item, amount),
                 Done::Crafted { player, recipe, used, made } => {
                     self.shows_making(player, recipe);
-                    self.learn_by_hand(player, recipe);
-                    self.practise(player, skills::BUILDING, "skill_for_making");
+                    // Once for each run: a piece that was owed took no goods, and its run has counted.
+                    if !used.is_empty() || self.content.recipe(recipe).is_some_and(|r| r.inputs.is_empty()) {
+                        self.learn_by_hand(player, recipe);
+                        self.practise(player, skills::BUILDING, "skill_for_making");
+                    }
                     used.iter().for_each(|s| self.count(|b| &mut b.used, &[(s.item, s.amount)]));
                     for Stack { item, amount } in made {
                         self.count(|b| &mut b.crafted, &[(item, amount)]);

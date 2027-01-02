@@ -144,7 +144,7 @@ impl Doing {
             GiveForClock { .. } | TakeSpider { .. } | Coax { .. } | TurnHour { .. } => (Self::Handling {}, None),
             TreatMate { .. } => (Self::Working {}, None),
             Mine { .. } | Chop { .. } => (Self::Gathering {}, None),
-            CraftByHand { .. } => (Self::Crafting {}, None),
+            CraftByHand { .. } | CraftPieces { .. } => (Self::Crafting {}, None),
             Eat { .. } => (Self::Eating {}, None),
             DrinkWater {} => (Self::Drinking {}, None),
             Treat { .. } => (Self::Treating {}, None),
@@ -172,6 +172,7 @@ impl Doing {
             | Arrange { .. }
             | SplitStack { .. }
             | SetCrest { .. }
+            | Keep { .. }
             | Aim { .. }
             | SetLook { .. }
             | ChooseTrades { .. }
