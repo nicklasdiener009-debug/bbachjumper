@@ -9,6 +9,7 @@ pub use walk::{at_water, crawl, on_ladder, step as walk, swims, Afloat, Motion, 
 use ff_api::{BodySize, Box3, Ground, PlayerId, Refusal, Solids, Stack, TeamId, LONGEST_NAME};
 use ff_base::{Bad, Pos, Reader, Wire, STEPS_PER_SECOND, STEPS_PER_TICK};
 use ff_content::{Amounts, Content, Form, ItemId, Recipe, RecipeId};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};
 
 /// Slots in the bag of a player (starting value).
@@ -209,6 +210,14 @@ impl Who {
         fits.then_some(one)
     }
 
+    /// The bag with the goods of the run that was begun back in it. `None` when they have no room there.
+    fn bag_for_another(&self, content: &Content) -> Option<Cow<'_, Bag>> {
+        let Some((_, taken)) = &self.working else { return Some(Cow::Borrowed(&self.player.bag)) };
+        let mut bag = self.player.bag.clone();
+        bag.add(content, taken).ok()?;
+        Some(Cow::Owned(bag))
+    }
+
     /// Gives what was used and made by a run that ends in this step.
     fn craft(
         &mut self,
@@ -217,13 +226,15 @@ impl Who {
     ) -> Option<(RecipeId, Vec<Stack>, Vec<Stack>)> {
         // No speed at all: the work waits, as when its bench is out of reach. The first job that can go on now goes
         // first, so that none without its bench, its goods or room for what it makes holds up the others.
-        let (bag, begun) = (&self.player.bag, self.working.is_some());
+        let begun = self.working.is_some();
+        // For another job than the one that was begun, the goods of that one come back into the bag first.
+        let bag = self.bag_for_another(content);
         let goes = |(k, (id, _)): (usize, &(RecipeId, u16))| {
             let Some(recipe) = content.recipe(*id).filter(|r| pace(*id, r) > 0) else { return false };
-            (k == 0 && begun) || leaves_room(content, bag, recipe)
+            (k == 0 && begun) || bag.as_ref().is_some_and(|bag| leaves_room(content, bag, recipe))
         };
         let next = self.queue.iter().enumerate().position(goes)?;
-        self.to_front(content, next)?;
+        self.bring_forward(content, next)?;
         let id = self.queue.front()?.0;
         let recipe = content.recipe(id)?;
         if self.working.is_none() {
@@ -246,7 +257,7 @@ impl Who {
     }
 
     /// This job of the queue goes first now. What had left the bag for the one that was begun comes back.
-    fn to_front(&mut self, content: &Content, place: usize) -> Option<()> {
+    fn bring_forward(&mut self, content: &Content, place: usize) -> Option<()> {
         if place > 0 {
             if let Some((_, taken)) = &self.working {
                 self.player.bag.add(content, taken).ok()?;
@@ -482,22 +493,27 @@ impl Players {
     }
 
     /// The jobs that could begin now if somebody brought what the bag lacks for them, in order: the place in the queue
-    /// and what is lacking. Nothing behind a job that can go on by itself. `pace` as for `step`.
-    pub fn lacks(&self, content: &Content, player: PlayerId, pace: &dyn Fn(RecipeId) -> u32) -> Vec<(usize, Amounts)> {
+    /// and what is lacking. Nothing behind a job that can go on by itself; whether there is one. `pace` as for `step`.
+    pub fn lacks(
+        &self,
+        content: &Content,
+        player: PlayerId,
+        pace: &dyn Fn(RecipeId) -> u32,
+    ) -> (Vec<(usize, Amounts)>, bool) {
         let mut all = vec![];
-        let Some(who) = self.all.get(&player).filter(|w| w.player.here) else { return all };
+        let Some(who) = self.all.get(&player).filter(|w| w.player.here) else { return (all, false) };
         for (place, (id, _)) in who.queue.iter().enumerate() {
             let Some(recipe) = content.recipe(*id).filter(|_| pace(*id) > 0) else { continue };
             let bag = &who.player.bag;
             if (place == 0 && who.working.is_some()) || leaves_room(content, bag, recipe) {
-                break;
+                return (all, true);
             }
             let (from_bag, lacking) = bag.share(&recipe.inputs);
             if !lacking.is_empty() && leaves_room_without(content, bag, recipe, &from_bag) {
                 all.push((place, lacking));
             }
         }
-        all
+        (all, false)
     }
 
     /// Begins a job that `lacks` has just named, with what the bag lacks brought from elsewhere. False, and nothing has
@@ -511,7 +527,7 @@ impl Players {
         // The goods of the job that waits come back last, so they can't be what this one was short of.
         let taken = new.player.bag.take(&from_bag);
         if taken.is_err()
-            || new.to_front(content, place).is_none()
+            || new.bring_forward(content, place).is_none()
             || !new.player.bag.fits(content, &stacks(&recipe.outputs))
         {
             return false;

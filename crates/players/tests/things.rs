@@ -235,6 +235,34 @@ fn room_is_looked_at_before_goods_are_taken() {
 }
 
 #[test]
+fn work_that_is_put_off_keeps_its_room() {
+    let c = content();
+    let (log, peg, ore) = (item(&c, "oak_log"), item(&c, "peg"), item(&c, "iron_ore"));
+    let (planks, pegs) = (c.find_recipe("plank").unwrap(), c.find_recipe("peg").unwrap());
+    let mut p = Players::new();
+    let a = p.join("a", TeamId(0), Pos::default(), 4).unwrap();
+    let all_but_one = (u32::from(BAG_SLOTS) - 1) * c.item(ore).unwrap().stack;
+    let needs = c.recipe(pegs).unwrap().inputs.clone();
+    let bring: Vec<Stack> = needs.iter().map(|(i, n)| stack(*i, *n)).collect();
+    p.bag_mut(a).unwrap().add(&c, &[stack(log, 2)]).unwrap();
+    p.craft(&c, a, planks, 1, false).unwrap();
+    assert_eq!(steps(&mut p, &c, 1), []);
+    // The logs are in the work. Now only the other work could go on, but the logs need the last place.
+    p.craft(&c, a, pegs, 1, false).unwrap();
+    p.bag_mut(a).unwrap().add(&c, &bring).unwrap();
+    p.bag_mut(a).unwrap().add(&c, &[stack(ore, all_but_one)]).unwrap();
+    let away = |p: &mut Players, n: u32| {
+        let pace = |_, r: RecipeId, _: &ff_content::Recipe| if r == planks { 0 } else { 100 };
+        (0..n).flat_map(|_| p.step(&c, &BTreeMap::new(), &Slope(0), &(), &pace)).collect::<Vec<_>>()
+    };
+    assert_eq!(away(&mut p, 2000), []);
+    assert_eq!(p.get(a).unwrap().bag.count(needs[0].0), needs[0].1);
+    p.bag_mut(a).unwrap().take(&vec![(ore, all_but_one)]).unwrap();
+    assert_eq!(away(&mut p, 2000).len(), 1);
+    assert!(p.get(a).unwrap().bag.count(peg) > 0 && p.get(a).unwrap().bag.count(log) == 2);
+}
+
+#[test]
 fn a_run_keeps_what_it_was_given() {
     let mut c = content();
     let (log, plank, rope) = (item(&c, "oak_log"), item(&c, "plank"), item(&c, "rope"));

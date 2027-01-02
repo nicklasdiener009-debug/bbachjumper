@@ -93,11 +93,15 @@ fn two_players_never_use_the_same_goods() {
     g.run(60 * 10);
     assert_eq!((has(&g, g.me, "plank") + has(&g, bob, "plank"), g.inside(near, "oak_log")), (3, 1));
     g.assert_balanced();
-    // One more log, and the other one gets theirs.
+    // One more log, brought by whoever was first, and the other one gets theirs.
+    let ada = g.me;
+    if has(&g, bob, "plank") > 0 {
+        g.me = bob;
+    }
     g.conjure(&["oak_log"]);
     g.act(PlayerCommand::Put { entity: near, item: g.item("oak_log"), amount: 1 });
     g.run(60 * 10);
-    assert_eq!((has(&g, g.me, "plank"), has(&g, bob, "plank"), g.inside(near, "oak_log")), (3, 3, 0));
+    assert_eq!((has(&g, ada, "plank"), has(&g, bob, "plank"), g.inside(near, "oak_log")), (3, 3, 0));
     g.assert_balanced();
 }
 
@@ -157,4 +161,58 @@ fn a_sword_is_smithed_from_bag_and_chest() {
     g.act(forge);
     assert_eq!((g.has("steel_bar"), g.inside(near, "steel_bar"), g.w.pieces(g.me).len()), (0, 0, 1));
     g.assert_balanced();
+}
+
+#[test]
+fn a_cart_stop_is_no_chest() {
+    let mut g = Game::new(easy_content(true));
+    let (x, z) = (g.pos().x, g.pos().z);
+    g.conjure(&["braced_frame", "cut_stone", "gear_shaft", "oak_log"]);
+    let stop = g.place("cart_stop", x + 7000, z, 0);
+    g.act(PlayerCommand::Put { entity: stop, item: g.item("oak_log"), amount: 4 });
+    let amount = g.has("oak_log");
+    g.act(PlayerCommand::DropItems { item: g.item("oak_log"), amount });
+    g.act(planks(&g, 1));
+    g.run(60 * 10);
+    assert_eq!((g.has("plank"), g.inside(stop, "oak_log")), (0, 4));
+}
+
+#[test]
+fn jobs_keep_their_order() {
+    let mut g = Game::new(easy_content(true));
+    let near = chest(&mut g, 2500, 7);
+    g.act(planks(&g, 3));
+    g.act(PlayerCommand::CraftByHand { recipe: g.recipe("peg"), times: 1 });
+    // Pegs could be made of the first planks by then, but they come last.
+    for _ in 0..60 * 30 {
+        g.run(1);
+        if g.has("peg") == 0 && g.inside(near, "oak_log") > 1 {
+            assert_eq!(
+                g.w.players().crafting(g.me).next(),
+                Some((g.recipe("plank"), g.w.players().crafting(g.me).next().unwrap().1))
+            );
+        }
+    }
+    assert_eq!((g.has("plank"), g.has("peg"), g.inside(near, "oak_log")), (7, 8, 1));
+    g.assert_balanced();
+}
+
+#[test]
+fn nothing_comes_out_of_a_chest_with_a_weapon_in_hand() {
+    let mut g = Game::new(easy_content(true));
+    let bob = g.join("Bob", 0);
+    let near = chest(&mut g, 2500, 1);
+    g.act(planks(&g, 1));
+    g.act(PlayerCommand::Draw {});
+    // The second log arrives while she stands ready.
+    let ada = g.me;
+    g.me = bob;
+    g.conjure(&["oak_log"]);
+    g.act(PlayerCommand::Put { entity: near, item: g.item("oak_log"), amount: 1 });
+    g.me = ada;
+    g.run(60 * 10);
+    assert_eq!((g.has("plank"), g.inside(near, "oak_log")), (0, 2));
+    g.act(PlayerCommand::Sheathe {});
+    g.run(60 * 10);
+    assert_eq!((g.has("plank"), g.inside(near, "oak_log")), (3, 0));
 }

@@ -377,7 +377,7 @@ impl World {
                 paces.insert((id, recipe), speed);
             }
         }
-        self.work_from_chests(&paces);
+        self.work_from_chests(&paces, &carried);
         // Trees and rocks belong to the land.
         let solids = (&self.woods.cleared(&self.map), &self.building);
         let pace = |player, id: RecipeId, _: &ff_content::Recipe| paces.get(&(player, id)).copied().unwrap_or(100);

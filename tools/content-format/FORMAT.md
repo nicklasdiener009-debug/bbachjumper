@@ -43,7 +43,7 @@ Optional `loudness` (whole, at least 1): how far the machine is heard while it w
 | crafter | `power_w` |
 | generator | `generates_w`, `source` (fuel, water, wind, animal); with fuel also `fuels: [{"item", "duration_ms"}]` for one piece or litre. `generates_w` is the average. With wind also `high: {"from_m", "speed_pct"}`: so much more force from that height on |
 | power_storage | `stores_kj` (kilojoules: 1 kJ gives 1000 W for 1 second), `max_in_w`, `max_out_w` |
-| storage | `slots` or `tank_l`; `gives_for_worth` (a solid item): once a minute the goods in it become this, one for every `keepsake_worth` of their value; `serves` (a table: the hungry and thirsty of its team take servings out of it) |
+| storage | `slots` or `tank_l`; `gives_for_worth` (a solid item): once a minute the goods in it become this, one for every `keepsake_worth` of their value; `serves` (a table: the hungry and thirsty of its team take servings out of it); `for_hands` (a chest: what its team makes by hand in reach of it takes what the bag lacks out of it) |
 | special | nothing (core, market, bell, portal) |
 
 - A port is `{"id", "kind": belt/pipe/shaft, "flow": in/out, "pos_cm": [x,y,z], "facing"}`. x is east, y is up, z is north, measured from the middle of the machine's floor. A recipe needs one belt port per solid and one pipe port per liquid or gas, on each side. A shaft port carries power.

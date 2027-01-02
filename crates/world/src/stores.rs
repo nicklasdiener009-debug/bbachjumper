@@ -6,9 +6,10 @@ use crate::commands::{Who, HAND_REACH_MM};
 use crate::signs::Keeper;
 use crate::World;
 use ff_api::{EntityId, PlayerId, Refusal, SiteChange, SiteId};
+use ff_base::Pos;
 use ff_content::{Amounts, ItemId, RecipeId};
 use ff_players::Bag;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Work that waits for goods looks into the chests so often, in steps.
 const LOOK_STEPS: u64 = 6;
@@ -29,18 +30,26 @@ impl World {
         self.expedition.is_none() && !self.is_guest(id)
     }
 
-    /// Where all of this lies in the chests in reach, the nearest first. `None` when there isn't enough.
-    fn lots(&self, who: Who, wanted: &Amounts) -> Option<Vec<Lot>> {
+    /// The chests somebody may use, the nearest first.
+    fn own_chests(&self, who: Who) -> Vec<EntityId> {
+        if !self.has_chests(who.id) {
+            return vec![];
+        }
+        self.building.chests_near(&self.content, who.team, who.pos, HAND_REACH_MM)
+    }
+
+    /// Where all of this lies in these chests. `None` when there isn't enough.
+    fn lots(&self, chests: &[EntityId], wanted: &Amounts) -> Option<Vec<Lot>> {
         let mut left: BTreeMap<ItemId, u32> = BTreeMap::new();
         for (item, n) in wanted.iter().filter(|(_, n)| *n > 0) {
             let sum = left.entry(*item).or_default();
             *sum = sum.checked_add(*n)?;
         }
         let mut lots = vec![];
-        if left.is_empty() || !self.has_chests(who.id) {
-            return left.is_empty().then_some(lots);
+        if left.is_empty() {
+            return Some(lots);
         }
-        for chest in self.building.chests_near(&self.content, who.team, who.pos, HAND_REACH_MM) {
+        for &chest in chests {
             let Some(site) = self.building.get(chest).map(|b| b.site) else { continue };
             for there in self.factory.takeable(&self.content, chest) {
                 let Some(want) = left.get_mut(&there.item) else { continue };
@@ -73,7 +82,8 @@ impl World {
     pub(crate) fn can_pay(&self, who: Who, cost: &Amounts) -> Result<Paid, Refusal> {
         let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
         let (from_bag, lacking) = bag.share(cost);
-        let from_chests = self.lots(who, &lacking).ok_or(Refusal::NotEnoughItems {})?;
+        let chests = if lacking.is_empty() { vec![] } else { self.own_chests(who) };
+        let from_chests = self.lots(&chests, &lacking).ok_or(Refusal::NotEnoughItems {})?;
         bag.take(&from_bag)?;
         Ok(Paid { bag, from_bag, from_chests })
     }
@@ -90,23 +100,39 @@ impl World {
         self.empty_lots(paid.from_chests);
     }
 
-    /// Before a step of the players: begins the work for which the bag alone has too little.
-    pub(crate) fn work_from_chests(&mut self, paces: &BTreeMap<(PlayerId, RecipeId), u32>) {
-        if self.expedition.is_some() || !self.step.is_multiple_of(LOOK_STEPS) {
+    /// Before a step of the players: begins the work for which the bag alone has too little. Not for those who couldn't
+    /// take anything out of a chest now: armed, fallen, steering a spider or `carried` by something.
+    pub(crate) fn work_from_chests(
+        &mut self,
+        paces: &BTreeMap<(PlayerId, RecipeId), u32>,
+        carried: &BTreeMap<PlayerId, Pos>,
+    ) {
+        if self.expedition.is_some() {
             return;
         }
-        let waiting: Vec<PlayerId> = paces.keys().map(|(id, _)| *id).collect();
-        for id in waiting.into_iter().collect::<std::collections::BTreeSet<_>>() {
+        let working: BTreeSet<PlayerId> = paces.keys().map(|(id, _)| *id).collect();
+        for id in working {
+            let busy = self.fights.is_armed(id) || self.fights.has_fallen(id) || self.steers(id).is_some();
             let Some(p) = self.players.get(id).filter(|p| p.here && !p.put_away) else { continue };
+            if busy || carried.contains_key(&id) {
+                continue;
+            }
             let who = Who { id, team: p.team, pos: p.pos };
             let pace = |recipe| paces.get(&(id, recipe)).copied().unwrap_or(0);
-            for (place, lacking) in self.players.lacks(&self.content, id, &pace) {
-                let Some(lots) = self.lots(who, &lacking) else { continue };
+            let (jobs, overtaken) = self.players.lacks(&self.content, id, &pace);
+            // Now and then, each player in another step; at once when a later job is about to go first.
+            let turn = (self.step + u64::from(id.0)).is_multiple_of(LOOK_STEPS);
+            if jobs.is_empty() || !(turn || overtaken) {
+                continue;
+            }
+            let chests = self.own_chests(who);
+            for (place, lacking) in jobs {
+                let Some(lots) = self.lots(&chests, &lacking) else { continue };
                 // false: what was begun before can't come back into the bag yet
                 if self.players.begin(&self.content, id, place, &pace) {
                     self.empty_lots(lots);
+                    break;
                 }
-                break;
             }
         }
     }
