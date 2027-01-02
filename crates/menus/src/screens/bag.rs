@@ -370,6 +370,17 @@ impl Bag {
         m::thing(kit, &p, middle, grown, &key, fade);
         let y = middle.y + side * 0.5 + 12.0;
         m::words(&p, pos2(x, y), Align::Center, &name, 31.0, m::BONE, Weight::Title, true);
+        // What one of them weighs, and all that are carried.
+        let each = stacks.iter().find(|s| s["item"] == self.item.as_str()).map_or(0.0, |s| num(&s["weight_g"]));
+        if each > 0.0 {
+            let gaps = [("each", weight(kit, each)), ("all", weight(kit, each * have))];
+            let gaps = gaps.each_ref().map(|(k, v)| (*k, v.as_str()));
+            let key = if have > 1.0 { "bag.weight" } else { "bag.weight_one" };
+            let words = kit.words.with(key, &gaps);
+            let r = m::words(&p, pos2(x, y + 28.0), Align::Center, &words, m::LEAST, m::FAINT, Weight::Medium, false);
+            let r = ui.interact(r, ui.scope_id().with("weight"), Sense::hover());
+            kit.speak(&r, &words, true);
+        }
 
         // What is done with it most, and the list of all the rest.
         let fare = list(&self.fare).iter().find(|f| f["item"] == self.item.as_str());
@@ -877,6 +888,12 @@ fn places(
 
 fn slots_of(answer: &Value) -> usize {
     (num(&answer["slots"]) as usize).max(list(&answer["stacks"]).len())
+}
+
+/// Grams, in the unit that reads best.
+fn weight(kit: &Kit, grams: f64) -> String {
+    let (key, n) = if grams < 1000.0 { ("bag.grams", grams) } else { ("bag.kilos", grams / 1000.0) };
+    kit.words.with(key, &[("n", &kit.words.number(n, 1))])
 }
 
 fn total(stacks: &[Value], item: &str) -> f64 {
