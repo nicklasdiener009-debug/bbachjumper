@@ -399,6 +399,7 @@
     "Party": {"silent": "state; no sound yet"},
     "Round": {"silent": "state; no sound yet"},
     "OldMachines": {"silent": "the plan it gives has its own sound"},
+    "Discoveries": {"silent": "what was looked at is only written down"},
     "Abroad": {"silent": "where to cross to; the crossing itself has no sound yet"},
     "Round": {"silent": "state; no sound yet"},
     "Fallen": {"silent": "heard as Event.Felled"},

@@ -417,6 +417,11 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             Reliable,
             vec![40, 1, 2, 1, 1, 4, 6, 40],
         ),
+        (
+            Discoveries { clocks: vec![(ClockId(1), true)], places: vec![(3, -4, 2)] },
+            Reliable,
+            vec![82, 1, 1, 1, 1, 6, 7, 2],
+        ),
         (Abroad { address: "ab".into(), ticket: "c".into() }, Reliable, vec![45, 2, 97, 98, 1, 99]),
         (Said { player: PlayerId(1), name: "a".into(), text: "hi".into() }, Reliable, vec![41, 1, 1, 97, 2, 104, 105]),
         (

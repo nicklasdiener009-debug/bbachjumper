@@ -10,11 +10,14 @@
 //! empty and nothing is locked.
 
 mod apprentices;
+mod blockers;
 #[doc(hidden)]
 pub mod c;
+mod camera;
 mod catalogue;
 mod doings;
 mod feel;
+mod feet;
 mod fights;
 mod flasks;
 mod floating;
@@ -45,7 +48,7 @@ mod work;
 
 pub use ff_animals::{Traits, DECK_MM};
 pub use ff_api::{Calling, Guild, GuildAct};
-pub use ff_building::{Building, Built, Kind as BuiltKind, Shape};
+pub use ff_building::{Building, Built, Foot, Kind as BuiltKind, Shape};
 pub use ff_combat::{base_names, Shown, FINE};
 pub use ff_factory::{
     Beginning, BeltView, Power, Signals, Stands, State as MachineState, Traces, View as MachineView, Why, STRENGTHS,
@@ -1068,6 +1071,16 @@ impl Client {
     /// The old machine the player stands at, and how far the search is in percent.
     pub fn searching(&self) -> Option<((i32, i32), u8)> {
         self.view.searching
+    }
+
+    /// The clocks the own team has looked at closely, each with whether the eye was a small one.
+    pub fn clocks_seen(&self) -> &BTreeSet<(ff_content::ClockId, bool)> {
+        &self.view.clocks_seen
+    }
+
+    /// For each public place the team was at, by x and z: the season it was last there, 0 to 3 from spring.
+    pub fn places_seen(&self) -> &BTreeMap<(i32, i32), u8> {
+        &self.view.places_seen
     }
 
     /// What the own team is raising, in sight. `PlayerCommand::Raise` goes on with it.
