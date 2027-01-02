@@ -168,7 +168,7 @@ namespace FFPerson
 		Mode.bFlying = !W.bOnGround && !Mode.bSwims && !Mode.bRides && !Mode.bClimbs;
 		Mode.bCarries = !Mode.bClimbs && !Mode.bSwims && (W.bCarries || W.What == Does::Carrying);
 		const bool bBusyElse = Mode.bFlying || (Mode.bRides && (Mode.bRows || W.What != Does::Mounting)) || Mode.bSwims;
-		Mode.What = W.What == Does::Carrying || W.What == Does::Climbing || (W.What >= Does::Swinging && W.What != Does::Shrinking) || bBusyElse || (W.bOwn && SeenAtWork(W.What)) ? Does::Nothing : W.What;
+		Mode.What = W.What == Does::Carrying || W.What == Does::Climbing || (W.What >= Does::Swinging && W.What < Does::Shrinking) || bBusyElse || (W.bOwn && SeenAtWork(W.What)) ? Does::Nothing : W.What;
 		if (Mode.bFlying)
 		{
 			if (!bWasInAir)
@@ -378,7 +378,7 @@ namespace FFPerson
 		Extra[Head] = Yawed(-Against * 0.5f) * Extra[Head];
 
 		// Bent low: the hips go down and back over bent knees, the back leans over them, the eyes stay ahead.
-		const bool bLow = W.bCrouches && !Mode.bFlying && !Mode.bRides && !Mode.bClimbs && !Mode.bSwims && Mode.What != Does::Gathering && Mode.What != Does::Stooping;
+		const bool bLow = W.bCrouches && !Mode.bFlying && !Mode.bRides && !Mode.bClimbs && !Mode.bSwims && Mode.What != Does::Gathering && Mode.What != Does::Stooping && Mode.What != Does::Digging && Mode.What != Does::Reaping;
 		Crouched += ((bLow ? 1.f : 0.f) - Crouched) * (bStarted ? Ease(9, Time) : 1);
 		Hang += ((bLow && Mode.What == Does::Nothing && !Mode.bCarries && !W.Fight.bHeld ? 1.f : 0.f) - Hang) * (bStarted ? Ease(9, Time) : 1);
 		const auto Bow = [this](int Bone, float Much) { Extra[Bone] = Quat::Round({1, 0, 0}, Crouched * Much) * Extra[Bone]; };
@@ -1202,6 +1202,17 @@ namespace FFPerson
 			{0.46f, {-0.065f, -0.08f, 0.43f}, {0.3f, 1, 0}, 0.25f}, {0.70f, {-0.015f, -0.095f, 0.45f}, {0.4f, 1, 0}, 0.45f},
 			{1.00f, {-0.08f, -0.06f, 0.42f}, {0.2f, 1, 0}, 0.1f}, {1.35f, {-0.065f, -0.11f, 0.45f}, {-0.2f, 1, 0}, 0.4f},
 			{1.70f, {-0.05f, -0.10f, 0.44f}, {0.2f, 1, 0}, 0.45f}, {2.00f, {-0.06f, -0.08f, 0.43f}, {0.3f, 1, 0}, 0.25f}, {}};
+		// The spade goes in at the same part of its round as in the clip, is levered back and throws what it took to the side.
+		static constexpr Stop Digs[] = {{0.00f, {-0.06f, -0.16f, 0.40f}, {0.00f, -0.40f, 0.92f}}, {0.40f, {-0.06f, -0.08f, 0.36f}, {0.00f, -0.30f, 0.95f}},
+			{0.75f, {-0.04f, -0.26f, 0.48f}, {0.05f, -0.80f, 0.60f}, 0.9f, true}, {1.10f, {-0.05f, -0.22f, 0.36f}, {0.05f, -0.60f, 0.80f}},
+			{1.45f, {-0.08f, -0.14f, 0.42f}, {-0.10f, -0.15f, 0.98f}}, {1.70f, {-0.18f, -0.15f, 0.40f}, {-0.70f, 0.00f, 0.71f}},
+			{2.00f, {-0.06f, -0.16f, 0.40f}, {0.00f, -0.40f, 0.92f}}, {}};
+		// The right hand draws the sickle low from the right to the left; the left one holds the stalks and lays them aside.
+		static constexpr Stop Reaps[] = {{0.00f, {-0.28f, -0.24f, 0.38f}, {0.20f, -0.10f, 0.97f}}, {0.50f, {-0.14f, -0.28f, 0.52f}, {0.55f, -0.20f, 0.81f}, 0.9f, true},
+			{0.75f, {0.00f, -0.27f, 0.45f}, {0.80f, -0.10f, 0.59f}}, {1.15f, {-0.14f, -0.20f, 0.40f}, {0.30f, 0.00f, 0.95f}},
+			{1.60f, {-0.28f, -0.24f, 0.38f}, {0.20f, -0.10f, 0.97f}}, {}};
+		static constexpr Stop Holds_[] = {{0.00f, {-0.10f, -0.27f, 0.50f}, {0, 1, 0}, 0.2f}, {0.35f, {-0.10f, -0.29f, 0.52f}, {0, 1, 0}, 0.95f},
+			{0.80f, {-0.12f, -0.24f, 0.46f}, {0, 1, 0}, 0.95f}, {1.15f, {-0.30f, -0.26f, 0.38f}, {0, 1, 0}, 0.4f}, {1.60f, {-0.10f, -0.27f, 0.50f}, {0, 1, 0}, 0.2f}, {}};
 		const Does Is = W.Fight.bHeld || Mode.bRides || Mode.bSwims || Mode.bCarries || !SeenAtWork(W.What) ? Does::Nothing : W.What;
 		const Vec Eyes = Now[M.KeyBone[Head]].P + EyesAt;
 		const auto Keep = [&](std::vector<Place> (&In)[2])
@@ -1225,17 +1236,24 @@ namespace FFPerson
 			const auto Mine = [](int Side, Vec V) { return Vec{Side == 0 ? -V.X : V.X, V.Y, V.Z}; };
 			const auto Empty = [&](int Side, const Stop& At) { LooseHand(Side, Eyes + Mine(Side, At.At), Inwards - At.Along.X * Inwards, At.Curls); };
 			// Once round in the same time as the clip, however long that is.
-			const float Long = Is == Does::Chopping ? 1.5f : Is == Does::Mining ? 1.7f : Is == Does::Gathering ? 1.8f : 2.f;
+			const float Long = Is == Does::Chopping ? 1.5f : Is == Does::Mining ? 1.7f : Is == Does::Gathering ? 1.8f : Is == Does::Reaping ? 1.6f : 2.f;
 			const float T = Is == Does::Stooping ? float(W.For) : Long * Part(float(std::fmod(W.For / M.Clips[M.ClipOf(Is)].Seconds(), 1.0)));
-			if (Is == Does::Chopping || Is == Does::Mining)
+			if (Is == Does::Chopping || Is == Does::Mining || Is == Does::Digging)
 			{
-				const Stop At = Between(Is == Does::Chopping ? Chops : Mines, T);
+				const Stop At = Between(Is == Does::Chopping ? Chops : Is == Does::Mining ? Mines : Digs, T);
 				const Vec Along = At.Along.Unit();
 				for (int Side = 0; Side < 2; ++Side)
 				{
 					CloseHand(Side);
 					HoldHand(Side, Eyes + At.At - Along * (Side == 0 ? 0.17f : 0.f), Along);
 				}
+			}
+			else if (Is == Does::Reaping)
+			{
+				const Stop At = Between(Reaps, T);
+				CloseHand(1);
+				HoldHand(1, Eyes + At.At, At.Along.Unit());
+				Empty(0, Between(Holds_, T));
 			}
 			else if (Is == Does::Gathering)
 			{

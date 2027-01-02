@@ -210,12 +210,14 @@ struct Standing {
     seen: u64,
 }
 
+/// Their model, and place on the ground, height and turn of each.
+type Legs = (u32, Vec<(Vec3, f32, f32)>);
+
 struct Line {
     path: Path,
     model: u32,
     speed: f32,
-    /// Their model, and place on the ground, height and turn of each.
-    legs: (u32, Vec<(Vec3, f32, f32)>),
+    legs: Legs,
     cycle: Cycle,
     moving: bool,
     /// All of it turns as one, instead of running along.
@@ -264,6 +266,8 @@ pub struct Scene {
     end: f32,
     machines: BTreeMap<u32, Standing>,
     lines: BTreeMap<u32, Line>,
+    /// Under what hangs over uneven land.
+    feet: BTreeMap<u32, Legs>,
     /// By what they lead to and their number there. No line has the number of something with a switch.
     ropes: BTreeMap<(u32, u32), Rope>,
     /// The longer model of each model, if there is one.
@@ -903,8 +907,28 @@ impl Scene {
         }
     }
 
+    /// Puts feet under something: where each stands, and how high it is. They are things of their own, so `id` is that
+    /// of nothing else. The model is made `made` metres high.
+    pub fn feet(&mut self, id: u32, model: u32, made: f32, at: impl IntoIterator<Item = (Vec3, f32)>) {
+        self.remove(id);
+        // No two in a row are turned alike.
+        let quarter = |n: usize| (n % 4) as f32 * std::f32::consts::FRAC_PI_2;
+        let feet: Vec<_> = at.into_iter().enumerate().map(|(n, (at, high))| (at, high / made, quarter(n))).collect();
+        for (key, part) in parts(id, feet.iter().map(|foot| key(Kind::Leg, model, foot.0))) {
+            self.join(key, part);
+        }
+        if !feet.is_empty() {
+            self.feet.insert(id, (model, feet));
+        }
+    }
+
     pub fn remove(&mut self, id: u32) {
         self.take_legs(id);
+        if let Some((model, feet)) = self.feet.remove(&id) {
+            for (key, part) in parts(id, feet.iter().map(|foot| key(Kind::Leg, model, foot.0))) {
+                self.leave(key, part);
+            }
+        }
         self.meet(id, false);
         self.junctions.remove(&id);
         self.pipes.remove(&id);
@@ -1397,7 +1421,8 @@ impl Scene {
             return self.glass(part.id).into_iter().collect();
         }
         if kind == Kind::Leg {
-            let legs = self.lines.get(&part.id).map_or(&[][..], |l| &l.legs.1);
+            let feet = || self.feet.get(&part.id).map_or(&[][..], |f| &f.1);
+            let legs = self.lines.get(&part.id).map_or_else(feet, |l| &l.legs.1);
             let legs = legs.iter().skip(part.first as usize).take(part.count as usize);
             let still = [0.0, 0.0, 0.0, -1.0];
             return legs

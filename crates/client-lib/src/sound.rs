@@ -22,6 +22,9 @@ use std::sync::Arc;
 // What is heard belongs to what is seen.
 const _: () = assert!(ff_drawing::TURNS == ff_sound::TURNS);
 
+// Places are in metres of what is built, 1000 steps of the world, as the ear has them. In a world with a scale the land
+// is so many times larger: distances that belong to the land or to a body are in metres of their own, times its size.
+
 /// Metres. A machine that stops is heard at 40 m.
 const NEAR: f64 = 48.0;
 /// The murmur of a factory comes from farther away.
@@ -76,7 +79,7 @@ const SPIDER_TICKS: f64 = 0.28;
 pub struct Hears {
     /// Since the last call.
     pub seconds: f32,
-    /// The camera: metres, and radians clockwise from north.
+    /// The camera: metres of the land, and radians clockwise from north.
     pub head: Head,
     /// 0 to 1 each. Below 0: as the sky of the world has it.
     pub wind: f32,
@@ -123,6 +126,8 @@ struct Land {
 
 pub struct Listening {
     ear: Ear,
+    /// How many times larger the land is than what is built.
+    scale: f32,
     post: Post,
     known: BTreeMap<EntityId, Known>,
     /// Squares with belts that the ear knows.
@@ -169,6 +174,7 @@ impl Listening {
         speaker.band(Band::new()?);
         let new = Self {
             ear: Ear::new(book)?,
+            scale: 1.0,
             post,
             known: BTreeMap::new(),
             belts: vec![],
@@ -198,13 +204,24 @@ impl Listening {
     }
 
     /// A sound of the menus, or of something that happened at a place, by its own name or that of an
-    /// event, such as `Screen.Map`. `false`: there is no such sound.
+    /// event, such as `Screen.Map`. The place in metres of the land. `false`: there is no such sound.
     pub fn play(&mut self, name: &str, at: Option<Place>, strength: f32) -> bool {
+        self.sound(name, at.map(|at| at.map(|m| m * self.scale)), strength)
+    }
+
+    /// The same, the place in metres of what is built.
+    fn sound(&mut self, name: &str, at: Option<Place>, strength: f32) -> bool {
         if name.contains('.') {
             return self.ear.event(name, 0, at);
         }
         let sound = self.ear.book().find(name);
         sound.inspect(|&s| self.ear.happen(s, at, strength)).is_some()
+    }
+
+    /// The same of something that is `size` times as large as what is built.
+    fn sound_as(&mut self, name: &str, at: Option<Place>, strength: f32, size: f32) -> bool {
+        let sound = self.ear.book().find(name);
+        sound.inspect(|&s| self.ear.happen_as(s, at, strength, size)).is_some()
     }
 
     /// The game events heard by the last [`Listening::hear`] and [`Listening::told`], for tests.
@@ -224,6 +241,13 @@ impl Listening {
         }
     }
 
+    /// The same of something that is `size` times as large as what is built.
+    fn event_as(&mut self, name: &str, which: usize, at: Option<Place>, size: f32) {
+        if self.ear.event_as(name, which, at, size) {
+            self.events.push(name.into());
+        }
+    }
+
     /// What the last update told, once, after [`Listening::hear`]. Built and removed things are
     /// heard from `built` and `gone` there, so their notes add nothing.
     pub fn told(&mut self, client: &Client, notes: &[FfNote], doors: &[FfDoor], built: &[EntityId]) {
@@ -237,7 +261,8 @@ impl Listening {
             if self.now > 1.0 && !built.contains(&e) {
                 if let Some(at) = place(client, e) {
                     let heavy = matches!(structure(client, e), Some("portcullis" | "stone_door"));
-                    self.event("Event.DoorMoved", usize::from(d.shut != 0) + 2 * usize::from(heavy), Some(at));
+                    let which = usize::from(d.shut != 0) + 2 * usize::from(heavy);
+                    self.event_as("Event.DoorMoved", which, Some(at), BUILT);
                 }
             }
         }
@@ -251,11 +276,12 @@ impl Listening {
     pub fn fought(&mut self, client: &Client, blows: &[FfBlow]) {
         let me = client.player().map(|p| p.0);
         for b in blows {
+            let size = body(client, b.who);
             // A strike is heard when it lands on this screen, not when the word on it comes. Then only what was not
             // known yet is added.
             if b.felt != 0 {
                 if b.what == 3 {
-                    self.event("Event.Clashed", 0, Some([b.at.x, b.at.y, b.at.z].map(|v| v as f32)));
+                    self.event_as("Event.Clashed", 0, Some([b.at.x, b.at.y, b.at.z].map(|v| v as f32)), size);
                 }
                 continue;
             }
@@ -297,10 +323,10 @@ impl Listening {
                 // A burst that met somebody sounds like a hit.
                 _ => usize::from(b.what == 10 && b.who > 0),
             };
-            self.event(name, which, at);
+            self.event_as(name, which, at, size);
             if b.what == 3 {
                 // A parry rings on top, so that both know it without looking.
-                self.event("Event.Clashed", 0, at);
+                self.event_as("Event.Clashed", 0, at, size);
             }
         }
     }
@@ -311,6 +337,7 @@ impl Listening {
         let mut armed = BTreeMap::new();
         for s in client.swords() {
             let at = (Some(s.player) != me).then(|| s.feet.map(|mm| (mm / 1000.0) as f32));
+            let size = body(client, s.player.0);
             // A bow is heard when it is drawn; its arrow and the staves are told as events.
             let weapon = weapon(s.gear);
             let winds = matches!(s.doing, SwordDoing::WindsUp { .. });
@@ -325,10 +352,10 @@ impl Listening {
             };
             let phase = if strikes { 2 } else { u8::from(warns) };
             match self.armed.get(&s.player.0).copied() {
-                None if self.now > 1.0 => self.event("PlayerCommand.Draw", 0, at),
+                None if self.now > 1.0 => self.event_as("PlayerCommand.Draw", 0, at, size),
                 Some(before) if before != phase && phase > 0 => {
                     let name = if strikes { swing } else { "fists_warn" };
-                    if self.play(name, at, 1.0) {
+                    if self.sound_as(name, at, 1.0, size) {
                         self.events.push(name.into());
                     }
                 }
@@ -345,7 +372,7 @@ impl Listening {
                 body.map(|o| Some(o.feet.map(|mm| (mm / 1000.0) as f32)))
             };
             if let Some(at) = at {
-                self.event("PlayerCommand.Sheathe", 0, at);
+                self.event_as("PlayerCommand.Sheathe", 0, at, body(client, player));
             }
         }
         self.armed = armed;
@@ -356,10 +383,13 @@ impl Listening {
         let mut said = vec![];
         for h in all {
             self.news(client, h);
-            let Some((name, which, at)) = heard(client, h) else { continue };
+            let Some((name, which, at, size)) = heard(client, h) else { continue };
             // Many at once are one.
             if !said.contains(&name) {
-                self.event(&name, which, at);
+                match size {
+                    Some(size) => self.event_as(&name, which, at, size),
+                    None => self.event(&name, which, at),
+                }
                 said.push(name);
             }
         }
@@ -434,17 +464,19 @@ impl Listening {
         });
         let mut rolling = BTreeMap::new();
         for (key, feet, speed, kind) in own.chain(carts) {
-            let speed = speed.abs() / 1000.0;
+            let kind = client.content().transport(kind).map(|t| t.kind);
+            // A train goes on what is built, the others are as large as the land.
+            let size = if kind == Some(Rail) { BUILT } else { self.scale };
+            let speed = speed.abs() / 1000.0 / f64::from(size);
             if speed < MOVES {
                 continue;
             }
             let at = feet.map(|mm| (mm / 1000.0) as f32);
-            let kind = client.content().transport(kind).map(|t| t.kind);
             let water = client.land().land().water(feet[0] as i32, feet[2] as i32);
             // A horse that swims is a metre and a half deep in it.
             let swims = match kind {
                 Some(Skiff) => true,
-                Some(Mount | Hound) => water.is_some_and(|w| f64::from(w) > feet[1] + 1200.0),
+                Some(Mount | Hound) => water.is_some_and(|w| f64::from(w) > feet[1] + 1200.0 * f64::from(size)),
                 _ => false,
             };
             // Nothing goes before a hand cart.
@@ -457,21 +489,21 @@ impl Listening {
             };
             let (mut hoof, mut wheels) = self.rolling.get(&key).copied().unwrap_or((self.now, self.now));
             if swims && self.now >= hoof {
-                self.play("splash", Some(at), 0.7);
+                self.sound_as("splash", Some(at), 0.7, size);
                 // A stroke of the oars takes the boat as far as one turn of a wheel, see `ff_drawing::moving`.
                 let stroke = if kind == Some(Skiff) { (OARS_EVERY / speed).clamp(0.8, 3.5) } else { STROKE_EVERY };
                 hoof = self.now + stroke;
             }
             if hoofs && self.now >= hoof {
-                self.play("hoof", Some(at), 1.0);
+                self.sound_as("hoof", Some(at), 1.0, size);
                 hoof = self.now + (HOOF_EVERY / speed).clamp(0.14, 0.6);
             }
             if kind == Some(Hound) && self.now >= hoof {
-                self.play("brass_paw", Some(at), 1.0);
+                self.sound_as("brass_paw", Some(at), 1.0, size);
                 hoof = self.now + (HOOF_EVERY / 2.0 / speed).clamp(0.09, 0.35);
             }
             if let Some(name) = rolls.filter(|_| self.now >= wheels) {
-                self.play(name, Some(at), 1.0);
+                self.sound_as(name, Some(at), 1.0, size);
                 wheels = self.now + ROLLS_EVERY;
             }
             rolling.insert(key, (hoof, wheels));
@@ -485,7 +517,7 @@ impl Listening {
         for a in client.apprentices_drawn().filter(|a| a.walks) {
             let due = self.clogs.get(&a.stand).copied().unwrap_or(self.now);
             if self.now >= due {
-                self.play("brass_paw", Some(a.feet.map(|mm| (mm / 1000.0) as f32)), 1.0);
+                self.sound_as("brass_paw", Some(a.feet.map(|mm| (mm / 1000.0) as f32)), 1.0, BUILT);
             }
             next.insert(a.stand, if self.now >= due { self.now + CLOG_EVERY } else { due });
         }
@@ -495,19 +527,19 @@ impl Listening {
     /// Picks and hammers of those who gather or craft.
     fn workers(&mut self, client: &Client) {
         let me = client.me();
-        let mut all: Vec<(u32, BodyNews, Option<Place>)> = vec![(0, me.does, None)];
+        let mut all: Vec<(u32, BodyNews, Option<Place>, f32)> = vec![(0, me.does, None, BUILT)];
         all.extend(client.others().iter().map(|o| {
             let at = o.feet.map(|mm| (mm / 1000.0) as f32);
-            (o.player.0.saturating_add(1), o.does, Some(at))
+            (o.player.0.saturating_add(1), o.does, Some(at), body(client, o.player.0))
         }));
         // The tools of an apprentice are its own, so nobody sees one in its hand.
         let tool = Some(ItemId(0));
         all.extend(client.apprentices_drawn().map(|a| {
             let does = BodyNews { doing: a.act, in_hand: tool, ..BodyNews::nothing(PlayerId(0)) };
-            (APPRENTICES + a.stand.0, does, Some(a.feet.map(|mm| (mm / 1000.0) as f32)))
+            (APPRENTICES + a.stand.0, does, Some(a.feet.map(|mm| (mm / 1000.0) as f32)), BUILT)
         }));
         let mut working = BTreeMap::new();
-        for (key, does, at) in all {
+        for (key, does, at, size) in all {
             let name = match does.doing {
                 Doing::Gathering {} => "PlayerCommand.Mine",
                 Doing::Crafting {} => "PlayerCommand.CraftByHand",
@@ -522,7 +554,7 @@ impl Listening {
                     }
                     _ => 0,
                 };
-                self.event(name, which, at);
+                self.event_as(name, which, at, size);
                 next = self.now + STRIKES_EVERY;
             }
             working.insert(key, (does.doing, next));
@@ -542,7 +574,7 @@ impl Listening {
             o.moving.has(Moving::WALKS) && !o.moving.has(Moving::CROUCHES) && !o.moving.has(Moving::LIES)
         };
         for feet in own.into_iter().chain(client.spiders().iter().filter(runs).map(|o| o.feet)) {
-            self.play("tick", Some(feet.map(|mm| (mm / 1000.0) as f32)), 1.0);
+            self.sound("tick", Some(feet.map(|mm| (mm / 1000.0) as f32)), 1.0);
         }
     }
 
@@ -561,7 +593,7 @@ impl Listening {
         let book = self.ear.book();
         let Some(take) = book.find(&name).and_then(|s| book.sounds[s].takes.first()) else { return };
         let seconds = take.len() as f64 / f64::from(ff_sound::RATE as u32);
-        self.play(&name, Some(at), 1.0);
+        self.sound(&name, Some(at), 1.0);
         self.next_bed = self.now + seconds;
     }
 
@@ -570,12 +602,12 @@ impl Listening {
         if client.noises().is_empty() || self.now < self.next_rumble {
             return;
         }
-        let here = client.me().feet.map(|mm| (mm / 1000.0) as f32);
+        let (here, away) = (client.me().feet.map(|mm| (mm / 1000.0) as f32), RUMBLE_M * self.scale);
         for noise in client.noises() {
             // North is up the z axis, east up the x axis.
             let turn = f32::from(noise.way) * std::f32::consts::TAU / 8.0;
-            let at = [here[0] + RUMBLE_M * turn.sin(), here[1], here[2] + RUMBLE_M * turn.cos()];
-            self.play("noise_rumble", Some(at), f32::from(noise.strength) / 3.0);
+            let at = [here[0] + away * turn.sin(), here[1], here[2] + away * turn.cos()];
+            self.sound("noise_rumble", Some(at), f32::from(noise.strength) / 3.0);
         }
         self.next_rumble = self.now + RUMBLES;
     }
@@ -590,6 +622,9 @@ impl Listening {
         gone: &[EntityId],
         now: &Hears,
     ) {
+        self.scale = client.scale() as f32;
+        self.ear.scale(self.scale);
+        let now = &Hears { head: Head { at: now.head.at.map(|m| m * self.scale), ..now.head }, ..*now };
         let (tick, part) = client.moment();
         // The clock of the picture, so that a hammer is heard when it is seen to land.
         let clock = drawing.map_or(wrapped((tick as f64 + f64::from(part)) * TICK), |d| d.clock().into());
@@ -670,8 +705,8 @@ impl Listening {
         let away = map.blocks().spots.iter().any(|s| s.kind != "cache");
         let region = if away { 0 } else { region(client, now.head.at) };
         let land = match () {
-            () if away => expedition(map.places(), now.head.at),
-            () => at_place(map.places(), now.head.at).unwrap_or(region.into()),
+            () if away => expedition(map.places(), now.head.at, self.scale),
+            () => at_place(map.places(), now.head.at, self.scale).unwrap_or(region.into()),
         };
         self.ear.land(land);
         self.ear.walkers(&walkers(client), now.seconds);
@@ -737,7 +772,7 @@ impl Listening {
                 (old.parts != new.parts, "SiteChange.SetPart", 0),
             ];
             for (_, name, which) in changes.into_iter().filter(|c| c.0) {
-                self.event(name, which, Some(at));
+                self.event_as(name, which, Some(at), BUILT);
             }
         }
         let state = match state(Some(is.kind), m) {
@@ -868,6 +903,15 @@ fn made_of(client: &Client, entity: EntityId) -> usize {
     }
 }
 
+/// The size of what is built, beside which all others are counted.
+const BUILT: f32 = 1.0;
+
+/// How large a player is beside what is built.
+fn body(client: &Client, player: u32) -> f32 {
+    let own = client.player().is_some_and(|p| p.0 == player);
+    client.size_of((!own).then_some(player)).factor as f32
+}
+
 fn metres(p: &ff_base::Pos) -> Place {
     [p.x, p.y, p.z].map(|mm| (f64::from(mm) / 1000.0) as f32)
 }
@@ -932,14 +976,19 @@ fn alarm_of(id: &str) -> usize {
     TOOLS.iter().position(|t| *t == id).unwrap_or(BELL)
 }
 
-/// The name in `events.json` of what happened, which of its sounds, and where.
-fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)> {
+/// The name in `events.json` of what happened, which of its sounds, where, and how large what sounds is beside what is
+/// built. Without a size it follows from the sound, see [`Ear::happen`].
+type Heard = (String, usize, Option<Place>, Option<f32>);
+
+fn heard(client: &Client, h: &Happened) -> Option<Heard> {
     fn variant(of: &impl std::fmt::Debug) -> String {
         let all = format!("{of:?}");
         all.split([' ', '{']).next().unwrap_or_default().into()
     }
     // Announced to everybody, however far: heard from its side.
-    let far = |pos: &Pos| toward(client.me().feet.map(|mm| (mm / 1000.0) as f32), metres(pos), FAR as f32 / 4.0);
+    let far = |pos: &Pos| {
+        toward(client.me().feet.map(|mm| (mm / 1000.0) as f32), metres(pos), FAR as f32 / 4.0 * client.scale() as f32)
+    };
     let mut which = 0;
     let (name, entity) = match h {
         Happened::Event(e) => {
@@ -962,33 +1011,34 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 | Event::Treating { until: 0, .. }
                 | Event::TreatingMate { until: 0, worked: false, .. } => return None,
                 Event::TreatingMate { worked, .. } => {
-                    return Some(("Event.TreatingMate".into(), worked.into(), None));
+                    return Some(("Event.TreatingMate".into(), worked.into(), None, None));
                 }
                 Event::Loosed { by, pos, .. } | Event::ArrowStopped { by, pos } => {
                     let own = matches!(e, Event::Loosed { .. }) && Some(by) == client.player();
-                    return Some((format!("Event.{}", variant(e)), 0, (!own).then(|| metres(&pos))));
+                    let size = Some(body(client, by.0));
+                    return Some((format!("Event.{}", variant(e)), 0, (!own).then(|| metres(&pos)), size));
                 }
                 Event::Felled { pos, .. } => {
                     let tree = client.tool_for_standing(pos).is_none_or(|tool| tool == Gathers::Axe);
                     let which = if client.is_bush(pos) { 2 } else { usize::from(!tree) };
-                    return Some(("Event.Felled".into(), which, Some(metres(&pos))));
+                    return Some(("Event.Felled".into(), which, Some(metres(&pos)), None));
                 }
                 // The own one is heard where one listens, that of others where it lies.
                 Event::SpiderStopped { team, pos, why, .. } => {
                     let waits = matches!(why, SpiderEnd::Spent {} | SpiderEnd::Far {} | SpiderEnd::Hurt {});
                     let at = (team != client.team()).then(|| metres(&pos));
-                    return Some(("Event.SpiderStopped".into(), waits.into(), at));
+                    return Some(("Event.SpiderStopped".into(), waits.into(), at, None));
                 }
                 Event::Falls { pos, rocks, seconds, .. } => {
                     let which = 2 * usize::from(rocks) + usize::from(seconds == 0);
-                    return Some(("Event.Falls".into(), which, Some(metres(&pos))));
+                    return Some(("Event.Falls".into(), which, Some(metres(&pos)), None));
                 }
-                Event::CartRobbed { pos, .. } => return Some(("Event.CartRobbed".into(), 0, Some(far(&pos)))),
+                Event::CartRobbed { pos, .. } => return Some(("Event.CartRobbed".into(), 0, Some(far(&pos)), None)),
                 Event::CallForetold { kind, .. } => {
-                    return Some(("Event.CallForetold".into(), kind.into(), None));
+                    return Some(("Event.CallForetold".into(), kind.into(), None, None));
                 }
                 Event::CallBegan { kind, pos } => {
-                    return Some(("Event.CallBegan".into(), kind.into(), Some(far(&pos))));
+                    return Some(("Event.CallBegan".into(), kind.into(), Some(far(&pos)), None));
                 }
                 Event::FindFell { kind, pos } => {
                     let of = client.content().finds.get(usize::from(kind)).map(|f| f.id.as_str());
@@ -997,13 +1047,13 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                         Some("lost_caravan") => 2,
                         _ => 0,
                     };
-                    return Some(("Event.FindFell".into(), which, Some(far(&pos))));
+                    return Some(("Event.FindFell".into(), which, Some(far(&pos)), None));
                 }
                 Event::FindOpened { team, .. } | Event::CallAnswered { team, .. } => {
-                    return Some((format!("Event.{}", variant(e)), usize::from(team != client.team()), None));
+                    return Some((format!("Event.{}", variant(e)), usize::from(team != client.team()), None, None));
                 }
                 Event::OrderNews { news, .. } => {
-                    return Some(("Event.OrderNews".into(), usize::from(news.saturating_sub(1)), None));
+                    return Some(("Event.OrderNews".into(), usize::from(news.saturating_sub(1)), None, None));
                 }
                 Event::Hound { entity, sign } => {
                     let sign = match sign {
@@ -1014,7 +1064,7 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                     };
                     let v = client.vehicles().iter().find(|v| v.entity == entity);
                     let at = v.map(|v| v.feet.map(|mm| (mm / 1000.0) as f32));
-                    return Some((format!("HoundSign.{sign}"), 0, at));
+                    return Some((format!("HoundSign.{sign}"), 0, at, None));
                 }
                 Event::Raised { pos, sign, .. } => {
                     let sign = match sign {
@@ -1024,7 +1074,7 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                         RaiseSign::Stands {} => "Stands",
                         RaiseSign::Heaved { .. } => "Heaved",
                     };
-                    return Some((format!("RaiseSign.{sign}"), 0, Some(metres(&pos))));
+                    return Some((format!("RaiseSign.{sign}"), 0, Some(metres(&pos)), Some(BUILT)));
                 }
                 Event::Dam { dam, sign, .. } => {
                     let sign = match sign {
@@ -1033,7 +1083,7 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                         DamSign::Broken {} => "Broken",
                         DamSign::Drier { .. } => "Drier",
                     };
-                    return Some((format!("DamSign.{sign}"), 0, place(client, dam)));
+                    return Some((format!("DamSign.{sign}"), 0, place(client, dam), Some(BUILT)));
                 }
                 Event::Apprentice { stand, sign } => {
                     let sign = match sign {
@@ -1041,7 +1091,7 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                         ApprenticeSign::LostSight {} => "LostSight",
                         ApprenticeSign::RunDown {} => "RunDown",
                     };
-                    return Some((format!("ApprenticeSign.{sign}"), 0, place(client, stand)));
+                    return Some((format!("ApprenticeSign.{sign}"), 0, place(client, stand), Some(BUILT)));
                 }
                 Event::Vein { entity, sign } => {
                     let sign = match sign {
@@ -1057,25 +1107,25 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                         VeinSign::Adrift { .. } => "Adrift",
                         VeinSign::Landed { .. } => "Landed",
                     };
-                    return Some((format!("VeinSign.{sign}"), 0, place(client, entity)));
+                    return Some((format!("VeinSign.{sign}"), 0, place(client, entity), Some(BUILT)));
                 }
-                Event::WasFalse { .. } => return Some(("Outcome.WasFalse".into(), 0, None)),
-                Event::WasReal { .. } => return Some(("Outcome.WasReal".into(), 0, None)),
+                Event::WasFalse { .. } => return Some(("Outcome.WasFalse".into(), 0, None, None)),
+                Event::WasReal { .. } => return Some(("Outcome.WasReal".into(), 0, None, None)),
                 Event::PartDropped { pos } => {
-                    return Some(("Event.PartDropped".into(), 0, Some(metres(&pos))));
+                    return Some(("Event.PartDropped".into(), 0, Some(metres(&pos)), Some(BUILT)));
                 }
                 // A boar as it turns to charge, a wolf as it comes, geese that rise, a stag that roars. Hounds bark for as
                 // long as they are out.
                 Event::Noticed { by, pos, .. } if matches!(by.0.wrapping_sub(ff_api::BEASTS), 1 | 3 | 5 | 7) => {
                     let which = (by.0 - ff_api::BEASTS).div_ceil(2) as usize;
-                    return Some(("Event.Noticed".into(), which, Some(metres(&pos))));
+                    return Some(("Event.Noticed".into(), which, Some(metres(&pos)), None));
                 }
                 Event::Noticed { by, .. } if by.0 >= ff_api::BEASTS && by.0 < ff_api::BEASTS + 256 => return None,
-                Event::Noticed { pos, .. } => return Some(("Event.Noticed".into(), 0, Some(metres(&pos)))),
+                Event::Noticed { pos, .. } => return Some(("Event.Noticed".into(), 0, Some(metres(&pos)), None)),
                 Event::HorseDown { entity, .. } | Event::HorseUp { entity } => {
                     let v = client.vehicles().iter().find(|v| v.entity == entity);
                     let at = v.map(|v| v.feet.map(|mm| (mm / 1000.0) as f32));
-                    return Some((format!("Event.{}", variant(e)), 0, at));
+                    return Some((format!("Event.{}", variant(e)), 0, at, None));
                 }
                 Event::WallAttacked { structure } => {
                     which = usize::from(!is_of_wood(client, structure));
@@ -1122,20 +1172,20 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
                 | PlayerCommand::SetSignal { entity, .. }
                 | PlayerCommand::Refit { entity, .. } => ("SiteChange", Some(entity)),
                 PlayerCommand::Replace { entity, .. } => {
-                    return Some(("SiteChange.Relay".into(), 0, place(client, entity)));
+                    return Some(("SiteChange.Relay".into(), 0, place(client, entity), Some(BUILT)));
                 }
                 // The key goes into an own guard as it goes into one of others.
                 PlayerCommand::PlacePart { machine, item }
                     if client.content().find_item("winding_key") == Some(item) =>
                 {
-                    return Some(("Trick.Key".into(), 0, place(client, machine)));
+                    return Some(("Trick.Key".into(), 0, place(client, machine), Some(BUILT)));
                 }
                 PlayerCommand::DigCellar { floor } => ("PlayerCommand", Some(floor)),
                 PlayerCommand::Eat { item } => {
                     let drink = client.content().fare.iter().any(|f| f.item == item && f.drink);
-                    return Some(("PlayerCommand.Eat".into(), drink.into(), None));
+                    return Some(("PlayerCommand.Eat".into(), drink.into(), None, None));
                 }
-                PlayerCommand::DrinkWater {} => return Some(("PlayerCommand.Eat".into(), 1, None)),
+                PlayerCommand::DrinkWater {} => return Some(("PlayerCommand.Eat".into(), 1, None, None)),
                 PlayerCommand::Sell { market, .. } | PlayerCommand::Buy { market, .. } => {
                     ("PlayerCommand", Some(market))
                 }
@@ -1144,7 +1194,7 @@ fn heard(client: &Client, h: &Happened) -> Option<(String, usize, Option<Place>)
             (format!("{kind}.{}", variant(c)), entity)
         }
     };
-    Some((name, which, entity.and_then(|e| place(client, e))))
+    Some((name, which, entity.and_then(|e| place(client, e)), entity.map(|_| BUILT)))
 }
 
 /// As `ff_combat` counts the weapons.
@@ -1184,7 +1234,7 @@ fn blocked(by: Option<GearCode>, who: Option<GearCode>) -> usize {
 }
 
 /// The number in `lands.json` of an extraction map, or of a house in it that one stands at.
-fn expedition(places: &[ff_terrain::Place], head: Place) -> usize {
+fn expedition(places: &[ff_terrain::Place], head: Place, scale: f32) -> usize {
     const HOUSES: [(&str, usize); 7] = [
         ("inn_yard", 9),
         ("toll_bridge", 10),
@@ -1196,7 +1246,7 @@ fn expedition(places: &[ff_terrain::Place], head: Place) -> usize {
     ];
     let near = |p: &ff_terrain::Place| {
         let (x, z) = (p.x as f32 / 1000.0 - head[0], p.z as f32 / 1000.0 - head[2]);
-        x * x + z * z < 30.0 * 30.0
+        x.hypot(z) < 30.0 * scale
     };
     let house = HOUSES.iter().find(|(name, _)| places.iter().any(|p| p.kind == *name && near(p)));
     house.map_or_else(|| extraction(places), |h| h.1)
@@ -1213,7 +1263,7 @@ fn extraction(places: &[ff_terrain::Place]) -> usize {
 }
 
 /// The number in `lands.json` of a place on the big map that one stands at.
-fn at_place(places: &[ff_terrain::Place], head: Place) -> Option<usize> {
+fn at_place(places: &[ff_terrain::Place], head: Place, scale: f32) -> Option<usize> {
     // With how far each reaches, in metres.
     const PLACES: [(&str, f32); 10] = [
         ("town", 70.0),
@@ -1244,7 +1294,7 @@ fn at_place(places: &[ff_terrain::Place], head: Place) -> Option<usize> {
         let sounds = LIKE.iter().find(|(kind, _)| p.kind == *kind).map_or(p.kind.as_str(), |(_, like)| *like);
         let n = PLACES.iter().position(|(kind, _)| sounds == *kind)?;
         let (x, z) = (p.x as f32 / 1000.0 - head[0], p.z as f32 / 1000.0 - head[2]);
-        (x * x + z * z < PLACES[n].1 * PLACES[n].1).then_some(FIRST + n)
+        (x.hypot(z) < PLACES[n].1 * scale).then_some(FIRST + n)
     })
 }
 
@@ -1252,17 +1302,21 @@ fn at_place(places: &[ff_terrain::Place], head: Place) -> Option<usize> {
 fn room(client: &Client) -> Room {
     let feet = client.me().feet;
     let [x, y, z] = feet.map(|mm| mm as i32);
-    let above = Box3 {
-        low: Pos { x: x - 100, y: y + HEAD_MM, z: z - 100 },
-        high: Pos { x: x + 100, y: y + ROOF_MM, z: z + 100 },
+    let (own, scale) = (client.size_of(None).factor, client.scale());
+    let wide = 100 * own;
+    // As high as it looks to whoever stands there: a rock is of the land, a roof is built by people of any size.
+    let above = |high: i32| Box3 {
+        low: Pos { x: x - wide, y: y + HEAD_MM * own, z: z - wide },
+        high: Pos { x: x + wide, y: y + high * ROOF_MM, z: z + wide },
     };
     let mut covered = false;
     let map: &ff_terrain::Map = client.land();
-    (map, client.building()).solids(&above, &mut |_| covered = true);
+    map.solids(&above(scale), &mut |_| covered = true);
+    client.building().solids(&above(own), &mut |_| covered = true);
     let head = feet.map(|mm| (mm / 1000.0) as f32);
-    let mine =
-        map.blocks().spots.iter().any(|s| s.kind != "cache") && matches!(expedition(map.places(), head), 7 | 14 | 15);
-    let rock = mine || at_place(map.places(), head) == Some(CAVE);
+    let mine = map.blocks().spots.iter().any(|s| s.kind != "cache")
+        && matches!(expedition(map.places(), head, scale as f32), 7 | 14 | 15);
+    let rock = mine || at_place(map.places(), head, scale as f32) == Some(CAVE);
     match () {
         () if !covered => Room::Open,
         () if rock => Room::Cave,
@@ -1286,7 +1340,7 @@ pub fn walkers(client: &Client) -> Vec<Walker> {
         let sword = client.swords().iter().find(|s| Some(s.player) == player);
         let armour = sword.map_or(0.0, |s| f32::from(((s.gear.0[2] & 3) as u8).max((s.gear.0[3] & 3) as u8)) / 3.0);
         let size = client.size_of(player.filter(|_| !own).map(|p| p.0)).factor as f32;
-        Walker { key, at, size, ground: ground(client, feet), in_air, armour, own, friend }
+        Walker { key, at, size, ground: ground(client, feet, size as i32), in_air, armour, own, friend }
     };
     // Nobody walks as high above the road as those who sit on a cart.
     let sits = |feet: [f64; 3]| {
@@ -1315,7 +1369,7 @@ pub fn walkers(client: &Client) -> Vec<Walker> {
 
 /// Its place in the list `grounds` of the sounds: the kinds of the land in their order, then
 /// gravel, wood and stone, which are built.
-fn ground(client: &Client, feet: [f64; 3]) -> usize {
+fn ground(client: &Client, feet: [f64; 3], size: i32) -> usize {
     const WATER: usize = 6;
     const WOOD: usize = 13;
     const SNOW: usize = 11;
@@ -1323,9 +1377,9 @@ fn ground(client: &Client, feet: [f64; 3]) -> usize {
     let land = client.land().land();
     let height = land.height(x, z);
     // Before the wood: who swims is far above the bed, too.
-    if client.water(x, z).is_some_and(|w| w > y + 30) {
+    if client.water(x, z).is_some_and(|w| w > y + 30 * size) {
         WATER
-    } else if y > height + 60 {
+    } else if y > height + 60 * size {
         WOOD
     } else {
         let kind = land.ground(x, z) as usize;
@@ -1347,7 +1401,7 @@ fn land(client: &Client, head: Place) -> Land {
     for ring in 0..4 {
         for n in 0..(ring * 8).max(1) {
             let turn = n as f32 / (ring * 8).max(1) as f32 * std::f32::consts::TAU;
-            let away = ring as f32 * AROUND;
+            let away = ring as f32 * AROUND * client.scale() as f32;
             let at = [head[0] + away * turn.sin(), 0.0, head[2] + away * turn.cos()];
             let (x, z) = ((at[0] * 1000.0) as i32, (at[2] * 1000.0) as i32);
             looked += 1.0;
@@ -1406,10 +1460,10 @@ mod tests {
     fn each_extraction_map_and_its_houses_have_their_sound() {
         let at = |kind: &str, x| Place { kind: kind.into(), x, z: 0 };
         let kings = [at("toll_bridge", 0), at("inn_yard", 200_000)];
-        assert_eq!(expedition(&kings, [500.0, 0.0, 0.0]), 8);
-        assert_eq!(expedition(&kings, [201.0, 0.0, 0.0]), 9);
-        assert_eq!(expedition(&[at("great_headframe", 0)], [500.0, 0.0, 0.0]), 7);
-        assert_eq!(expedition(&[at("sunken_abbey", 0)], [0.0; 3]), 6);
+        assert_eq!(expedition(&kings, [500.0, 0.0, 0.0], 1.0), 8);
+        assert_eq!(expedition(&kings, [201.0, 0.0, 0.0], 1.0), 9);
+        assert_eq!(expedition(&[at("great_headframe", 0)], [500.0, 0.0, 0.0], 1.0), 7);
+        assert_eq!(expedition(&[at("sunken_abbey", 0)], [0.0; 3], 1.0), 6);
     }
 
     #[test]
@@ -1450,8 +1504,10 @@ mod tests {
     fn places_of_the_big_map_have_their_sound() {
         let places =
             [Place { kind: "village".into(), x: 100_000, z: 0 }, Place { kind: "visitor_gate".into(), x: 0, z: 0 }];
-        assert_eq!(super::at_place(&places, [130.0, 0.0, 0.0]), Some(17));
-        assert_eq!(super::at_place(&places, [0.0; 3]), Some(25));
-        assert_eq!(super::at_place(&places, [50.0, 0.0, 50.0]), None);
+        assert_eq!(super::at_place(&places, [130.0, 0.0, 0.0], 1.0), Some(17));
+        assert_eq!(super::at_place(&places, [0.0; 3], 1.0), Some(25));
+        assert_eq!(super::at_place(&places, [50.0, 0.0, 50.0], 1.0), None);
+        // Where the land is twelve times as large, it reaches twelve times as far.
+        assert_eq!(super::at_place(&places, [340.0, 0.0, 0.0], 12.0), Some(17));
     }
 }

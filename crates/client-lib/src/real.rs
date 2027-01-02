@@ -10,7 +10,7 @@ use crate::raid;
 use crate::shelf::Shelf;
 use crate::signals;
 use crate::village;
-use crate::{glance, signs, spider};
+use crate::{glance, signs, spider, steps};
 use ff_api::{
     Aim, Barter, BuildKind, EntityId, Filter, GroundAct, GuildAct, PlayerCommand, PlayerId, Refusal, RouteStop, SiteId,
     Stack,
@@ -257,6 +257,10 @@ impl Door for Real<'_> {
             answer["signs"] = signs::in_bag(self.client);
             let content = self.client.content();
             answer["tool"] = json!(self.client.tool_in_hand().and_then(|t| content.item(t)).map(|i| &i.id));
+            // making by hand takes from the chests in reach what the bag lacks
+            let near = self.client.goods_in_reach().into_iter();
+            let near = near.filter_map(|(item, n)| Some((content.item(item)?.id.clone(), json!(n))));
+            answer["near"] = Value::Object(near.collect());
             for recipe in answer["by_hand"].as_array_mut().into_iter().flatten() {
                 if !recipe["bench"].is_null() {
                     recipe["near"] = json!(self.client.bench_near(recipe["recipe"].as_str().unwrap_or_default()));
@@ -273,6 +277,10 @@ impl Door for Real<'_> {
             }
             answer["wound"] = json!(entity(question).is_some_and(|e| self.client.wound().contains(&e)));
             answer["why"] = entity(question).map_or(Value::Null, |e| glance::why(self.client, e));
+            if let Some(e) = entity(question).filter(|_| !answer["now"].is_null()) {
+                answer["shafts"] = steps::force(self.client, e);
+                answer["steps"] = steps::steps(&screens, self.client, e).into();
+            }
             answer["river"] = entity(question).map_or(Value::Null, |e| glance::river(self.client, e));
             fit_to_this_world(&mut answer, self.client, entity(question));
             if answer["machine"] == GATE {
@@ -1808,6 +1816,7 @@ pub(crate) fn standing(client: &Client, entity: EntityId) -> Option<Standing> {
         about: about.map(name).unwrap_or_default(),
         done_pct: f64::from(view.progress.unwrap_or(0)) / 10.0,
         worked: client.worked(entity),
+        force_pct: view.power_pct.into(),
         holds,
         horse: None,
         noise: None,
