@@ -817,8 +817,8 @@ FString AFFHands::Gathering(UFFLinkSubsystem& Game, const FfHands& Hands) const
 	const FString Gets = Name(Hands.gathers);
 	const FString Lacks = Name(Hands.lacks_tool);
 	// Without the right tool only sticks or loose stones come off: say which tool is missing, not only what one gets.
-	return Lacks.IsEmpty() ? FString::Printf(TEXT("%s  gather %s  ·  stand still"), *Press, *Gets)
-		: FString::Printf(TEXT("%s  break off %s  ·  for more you need: %s"), *Press, *Gets, *Lacks);
+	return Lacks.IsEmpty() ? FString::Printf(TEXT("Hold %s  gather %s"), *Press, *Gets)
+		: FString::Printf(TEXT("Hold %s  break off %s  ·  for more you need: %s"), *Press, *Gets, *Lacks);
 }
 
 FString AFFHands::Digging(UFFLinkSubsystem& Game, const FfFrame& Frame) const
@@ -834,7 +834,7 @@ FString AFFHands::Digging(UFFLinkSubsystem& Game, const FfFrame& Frame) const
 	{
 		InBag += Stack.item == Dug ? Stack.amount : 0;
 	}
-	return FString::Printf(TEXT("Gathering %s  ·  %u in the bag  ·  walk to stop"), UTF8_TO_TCHAR(All->items[Dug].name), InBag);
+	return FString::Printf(TEXT("Gathering %s  ·  %u in the bag  ·  let go to stop"), UTF8_TO_TCHAR(All->items[Dug].name), InBag);
 }
 
 void AFFHands::Say(const FString& Text, bool bBad)
