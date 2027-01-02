@@ -309,11 +309,29 @@ impl World {
         }
     }
 
+    /// Whether somebody of this team who stands at `from` is not told of what is at this place: it lies under a
+    /// closed skin of another team, and they are not under it themselves.
+    pub fn hides(&self, team: TeamId, from: Pos, pos: Pos) -> bool {
+        !self.skins.is_empty()
+            && self.weaves.keys().any(|&loom| {
+                self.building.get(loom).is_some_and(|b| b.team != team)
+                    && self.skins.beneath_of(loom, pos)
+                    && !self.skins.beneath_of(loom, from)
+            })
+    }
+
+    /// The closed skins that hide something from somebody of this team at `from`, and what each one hides.
+    pub fn veils(&self, team: TeamId, from: Pos) -> impl Iterator<Item = (EntityId, &BTreeSet<EntityId>)> {
+        self.weaves.iter().filter_map(move |(&loom, w)| {
+            let closed = w.now == Weaving::Woven {};
+            let foreign = self.building.get(loom).is_some_and(|b| b.team != team);
+            (closed && foreign && !self.skins.beneath_of(loom, from)).then_some((loom, &w.cover.hidden))
+        })
+    }
+
     /// Something that a skin hides from this player. Nobody reaches through it.
     pub(crate) fn is_covered(&self, who: Who, entity: EntityId) -> bool {
-        let closed = |w: &Weave| w.now == Weaving::Woven {} && w.cover.hidden.contains(&entity);
-        let foreign = self.building.get(entity).is_some_and(|b| b.team != who.team);
-        foreign && self.weaves.iter().any(|(loom, w)| closed(w) && !self.skins.beneath_of(*loom, who.pos))
+        self.veils(who.team, who.pos).any(|(_, hidden)| hidden.contains(&entity))
     }
 
     /// What the skins of a save expect of the rest of it. Lays those that are closed.
@@ -554,6 +572,26 @@ mod tests {
         assert!(y.w.within_reach(who(&y, on), y.loom).is_err());
         y.pull(y.ada, false).unwrap();
         assert!(!y.w.is_covered(who(&y, on), y.loom));
+    }
+
+    #[test]
+    fn strangers_are_not_told_of_what_lies_under_it() {
+        let mut y = Yard::new();
+        let chest = y.w.building.all().map(|(e, _)| e).find(|e| *e != y.loom).unwrap();
+        let (inside, outside) = (y.land(4000, 0), y.land(20_000, 0));
+        let hidden = |y: &Yard, team, from| y.w.veils(TeamId(team), from).any(|(_, h)| h.contains(&chest));
+        // Until all is woven, everything is still told.
+        y.pull(y.ada, true).unwrap();
+        y.ticks(1);
+        assert!(!y.w.hides(TeamId(1), outside, inside) && !hidden(&y, 1, outside));
+        y.weave();
+        assert!(y.w.hides(TeamId(1), outside, inside) && hidden(&y, 1, outside));
+        // The own team is told, and so is who stands under it. What lies beside it is told to all.
+        assert!(!y.w.hides(TeamId(0), outside, inside) && !hidden(&y, 0, outside));
+        assert!(!y.w.hides(TeamId(1), inside, inside) && !hidden(&y, 1, inside));
+        assert!(!y.w.hides(TeamId(1), outside, outside));
+        y.pull(y.ada, false).unwrap();
+        assert!(!y.w.hides(TeamId(1), outside, inside) && !hidden(&y, 1, outside));
     }
 
     #[test]

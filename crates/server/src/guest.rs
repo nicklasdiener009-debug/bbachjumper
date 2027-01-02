@@ -227,6 +227,8 @@ pub struct Guest {
     yard_sites: BTreeSet<SiteId>,
     /// A yard came or went since the last look at them.
     yards_new: bool,
+    /// The closed skins of others that this client looks at from outside, and what they hide.
+    veiled: Vec<(EntityId, BTreeSet<EntityId>)>,
     mounts: BTreeMap<EntityId, Told>,
     /// The bodies it sees, as they were in the last tick, and in how many more ticks they are told.
     bodies: BTreeMap<PlayerId, (Body, u8)>,
@@ -719,6 +721,7 @@ impl Guest {
             yards: BTreeSet::new(),
             yard_sites: BTreeSet::new(),
             yards_new: false,
+            veiled: Vec::new(),
             mounts: BTreeMap::new(),
             bodies: BTreeMap::new(),
             parcels: BTreeMap::new(),
@@ -853,9 +856,19 @@ impl Guest {
             let marks = t.marks.iter().map(|m| MarkSeen { id: m.id, x: m.x, z: m.z, kind: m.kind }).collect();
             (marks, t.found.iter().copied().collect())
         });
-        let tall = news.skyline(game);
+        // Where the homes are small beside the land, nobody learns from far away where another team lives.
+        let small = world.map().scale() > 1;
+        let shown = |t: &&TallSeen| {
+            let own = world.building().get(t.entity).is_some_and(|b| b.team == self.team);
+            let veiled = || {
+                let from = world.players().get(self.player).map_or(t.pos, |p| p.pos);
+                world.veils(self.team, from).any(|(_, hidden)| hidden.contains(&t.entity))
+            };
+            own || !small && !veiled()
+        };
+        let tall: Vec<TallSeen> = news.skyline(game).iter().filter(shown).cloned().collect();
         if self.skyline_told != tall {
-            self.skyline_told = tall.to_vec();
+            self.skyline_told = tall;
             out.push(ServerMessage::Skyline { list: self.skyline_told.clone() });
         }
         if let Some(ground) = world.team_ground(self.team).filter(|g| self.ground_told.as_ref() != Some(*g)) {
@@ -895,8 +908,10 @@ impl Guest {
         }
     }
 
-    fn sees(&self, me: &Player, team: TeamId, pos: Pos, more: u64) -> bool {
-        me.pos.within(pos, sight(team == self.team) + more)
+    /// Whether this client may be told of something of this team at this place: it is near enough, and no skin of a
+    /// Hedgeweaver hides it. Everything with a place goes through this or through `World::veils`.
+    fn sees(&self, world: &World, me: &Player, team: TeamId, pos: Pos, more: u64) -> bool {
+        me.pos.within(pos, sight(team == self.team) + more) && !world.hides(self.team, me.pos, pos)
     }
 
     /// Everything new for this client after a tick, in the order in which it must arrive.
@@ -1002,7 +1017,7 @@ impl Guest {
         self.look_at_noises(game, &mut out);
         self.look_at_apprentices(game, me, &mut out);
         self.look_at_carts(game, me, news, tick, &mut out);
-        self.look_at_offers(game, &mut out);
+        self.look_at_offers(game, me, &mut out);
         if tick.is_multiple_of(GAME_EVERY_TICKS) {
             let near = self.look_at_game(game, me);
             // One empty list after the last of them went, so that a shot animal is gone at once.
@@ -1014,7 +1029,7 @@ impl Guest {
         self.look_at_doings(game, me, news, &known, &mut out);
         let mut still = self.fights_over;
         let mut told = std::mem::take(&mut self.swords_told);
-        let sees = |team, pos| self.sees(me, team, pos, 0);
+        let sees = |team, pos| self.sees(world, me, team, pos, 0);
         let (swords, armed) = fights::fighters(world, self.player, self.moves.walked(), &mut still, &mut told, sees);
         (self.fights_over, self.swords_told) = (still, told);
         out.extend(self.bodies(game, me, news, tick, &armed));
@@ -1030,9 +1045,9 @@ impl Guest {
             out.push(ServerMessage::Pieces { list: pieces });
         }
         let mut told = std::mem::take(&mut self.gear_told);
-        out.extend(
-            told.look(world, &mut news.gear, (self.player, self.team), tick, |team, pos| self.sees(me, team, pos, 0)),
-        );
+        out.extend(told.look(world, &mut news.gear, (self.player, self.team), tick, |team, pos| {
+            self.sees(world, me, team, pos, 0)
+        }));
         self.gear_told = told;
         let needs = world.needs(self.player);
         if needs != self.needs {
@@ -1100,14 +1115,14 @@ impl Guest {
                 let by = match event {
                     Event::HorseDown { entity, .. } | Event::HorseUp { entity } => {
                         let team = game.world.animals().get(*entity).map(|m| m.team);
-                        return self.sees(me, team.unwrap_or(TeamId(u16::MAX)), *pos, 0);
+                        return self.sees(&game.world, me, team.unwrap_or(TeamId(u16::MAX)), *pos, 0);
                     }
                     Event::Placed { by, .. } | Event::Removed { by, .. } | Event::DoorMoved { by, .. } => {
                         game.world.players().get(*by)
                     }
                     _ => None,
                 };
-                self.sees(me, by.map_or(TeamId(u16::MAX), |p| p.team), *pos, 0)
+                self.sees(&game.world, me, by.map_or(TeamId(u16::MAX), |p| p.team), *pos, 0)
             }
         }
     }
@@ -1138,6 +1153,7 @@ impl Guest {
             if turn && from != me.pos {
                 self.look_from(game, me.pos, &mut placed, &mut removed);
             }
+            self.look_at_veils(game, me, &mut placed, &mut removed);
         } else if news.first_looks < FIRST_LOOKS {
             news.first_looks += 1;
             self.look_from(game, me.pos, &mut placed, &mut removed);
@@ -1162,6 +1178,21 @@ impl Guest {
         let doors = doors.into_iter().filter(|e| building.get(*e).is_some());
         let doors = doors.map(|e| (e, building.shut(e).unwrap_or(true))).collect();
         ServerMessage::buildings(placed, removed).chain(ServerMessage::doors(doors))
+    }
+
+    /// A skin that closes takes what is under it out of sight, and one that opens gives it back.
+    fn look_at_veils(&mut self, game: &Game, me: &Player, placed: &mut Vec<Placed>, removed: &mut Vec<EntityId>) {
+        let now = || game.world.veils(self.team, me.pos).map(|(loom, hidden)| (loom, hidden.len()));
+        if now().eq(self.veiled.iter().map(|(loom, hidden)| (*loom, hidden.len()))) {
+            return;
+        }
+        let now: Vec<(EntityId, BTreeSet<EntityId>)> =
+            game.world.veils(self.team, me.pos).map(|(loom, hidden)| (loom, hidden.clone())).collect();
+        let before = std::mem::replace(&mut self.veiled, now);
+        let changed: BTreeSet<EntityId> = before.iter().chain(&self.veiled).flat_map(|v| v.1.iter().copied()).collect();
+        for entity in changed {
+            self.check(game, me.pos, entity, placed, removed);
+        }
     }
 
     /// Looks around from a new place. Pieces of land where nothing can have changed since the
@@ -1203,7 +1234,8 @@ impl Guest {
         let yard = built.is_some_and(|b| is_yard(game, b, self.team));
         let reach = |b: &Built| sight(b.team == self.team) + if known { MARGIN_MM } else { 0 };
         let distance = building.distance(game.world.content(), entity, from);
-        let visible = built.filter(|b| yard || distance.is_some_and(|d| d <= reach(b)));
+        let veiled = game.world.veils(self.team, from).any(|(_, hidden)| hidden.contains(&entity));
+        let visible = built.filter(|b| !veiled && (yard || distance.is_some_and(|d| d <= reach(b))));
         match visible {
             Some(b) if !known => {
                 let own = (!yard && b.team == self.team && has_factory_part(&b.shape)).then_some(b.site);
@@ -1288,7 +1320,8 @@ impl Guest {
             .into_iter()
             .filter(|a| {
                 let more = if self.game_told.contains(&a.id) { MARGIN_MM } else { 0 };
-                Pos::new(a.x, 0, a.z).within(here, SIGHT_MM + more)
+                let at = Pos::new(a.x, map.height(a.x, a.z) + a.up, a.z);
+                Pos::new(a.x, 0, a.z).within(here, SIGHT_MM + more) && !world.hides(self.team, me.pos, at)
             })
             .collect();
         near.sort_by_key(|a| (Pos::new(a.x, 0, a.z).distance2(here), a.id));
@@ -1311,7 +1344,9 @@ impl Guest {
         for (entity, m) in world.animals().all() {
             let old = before.remove(&entity);
             // Everybody knows where the own horses are, to find them again.
-            if m.team != self.team && !self.sees(me, m.team, m.pos, if old.is_some() { MARGIN_MM } else { 0 }) {
+            if m.team != self.team
+                && !self.sees(&game.world, me, m.team, m.pos, if old.is_some() { MARGIN_MM } else { 0 })
+            {
                 before.extend(old.map(|o| (entity, o)));
                 continue;
             }
@@ -1364,7 +1399,7 @@ impl Guest {
         let found = game.world.heaps(self.player).map(|(entity, pos, items)| (entity, GUARD_TEAM, pos, items));
         for (entity, team, pos, items) in own.chain(found) {
             let old = before.remove(&entity);
-            if !self.sees(me, team, pos, if old.is_some() { MARGIN_MM } else { 0 }) {
+            if !self.sees(&game.world, me, team, pos, if old.is_some() { MARGIN_MM } else { 0 }) {
                 before.extend(old.map(|o| (entity, o)));
                 continue;
             }
@@ -1387,7 +1422,7 @@ impl Guest {
         let mut before = std::mem::take(&mut self.outlines);
         for (&entity, o) in outlines.iter().filter(|(_, o)| o.team == self.team) {
             let old = before.remove(&entity);
-            if !self.sees(me, o.team, o.pos, if old.is_some() { MARGIN_MM } else { 0 }) {
+            if !self.sees(&game.world, me, o.team, o.pos, if old.is_some() { MARGIN_MM } else { 0 }) {
                 before.extend(old.map(|o| (entity, o)));
                 continue;
             }
@@ -1442,7 +1477,10 @@ impl Guest {
         let all = game.world.apprentice_views();
         let seen = |a: &ApprenticeView| {
             let ours = a.team == self.team;
-            if !ours && !self.sees(me, a.team, a.from, 0) && !self.sees(me, a.team, a.to, 0) {
+            // Neither end of its way may lie under the skin of another team.
+            let hidden = [a.from, a.to].iter().any(|&at| game.world.hides(self.team, me.pos, at));
+            let near = || [a.from, a.to].iter().any(|&at| self.sees(&game.world, me, a.team, at, 0));
+            if !ours && (hidden || !near()) {
                 return None;
             }
             Some(ApprenticeSeen {
@@ -1482,8 +1520,9 @@ impl Guest {
             return;
         }
         let touched: BTreeSet<EntityId> = self.dams.1.iter().flat_map(|w| w.by.iter().map(|t| t.dam)).collect();
-        let seen =
-            |d: &&ff_world::DamView| d.team == self.team || touched.contains(&d.dam) || self.sees(me, d.team, d.pos, 0);
+        let seen = |d: &&ff_world::DamView| {
+            d.team == self.team || touched.contains(&d.dam) || self.sees(&game.world, me, d.team, d.pos, 0)
+        };
         let dams: Vec<DamSeen> = all
             .iter()
             .filter(seen)
@@ -1529,7 +1568,7 @@ impl Guest {
         }
         for &(entity, team, pos) in news.strangers(self.team) {
             let more = if self.carts.contains_key(&entity) { MARGIN_MM } else { 0 };
-            if !self.sees(me, team, pos, more) {
+            if !self.sees(&game.world, me, team, pos, more) {
                 gone.extend(self.carts.remove(&entity).map(|_| entity));
                 continue;
             }
@@ -1544,7 +1583,13 @@ impl Guest {
         let kind = game.world.wagon_kind();
         let mut wagons = game.world.wagons();
         wagons.retain(|w| {
-            self.sees(me, GUARD_TEAM, w.pos, if self.carts.contains_key(&w.entity) { MARGIN_MM } else { 0 })
+            self.sees(
+                &game.world,
+                me,
+                GUARD_TEAM,
+                w.pos,
+                if self.carts.contains_key(&w.entity) { MARGIN_MM } else { 0 },
+            )
         });
         let home = game.world.round().is_none();
         let there = |id: &EntityId| home || wagons.iter().any(|w| w.entity == *id);
@@ -1561,10 +1606,17 @@ impl Guest {
     }
 
     /// What all teams offer to barter. There are few of them.
-    fn look_at_offers(&mut self, game: &Game, out: &mut Vec<ServerMessage>) {
-        let now: Vec<OfferSeen> = game
-            .world
+    fn look_at_offers(&mut self, game: &Game, me: &Player, out: &mut Vec<ServerMessage>) {
+        let world = &game.world;
+        // Where the homes are small beside the land, the offer of another team is known to who comes by its yard:
+        // from farther it would say where they live.
+        let small = world.map().scale() > 1;
+        let now: Vec<OfferSeen> = world
             .trade_offers()
+            .filter(|(yard, o, pos)| {
+                let veiled = || world.veils(self.team, me.pos).any(|(_, hidden)| hidden.contains(yard));
+                o.team == self.team || !veiled() && (!small || self.sees(world, me, o.team, *pos, 0))
+            })
             .map(|(yard, o, pos)| OfferSeen { yard, team: o.team, pos, barter: o.barter })
             .collect();
         if now != self.offers {
@@ -1594,7 +1646,7 @@ impl Guest {
         let mut before = std::mem::take(&mut self.doings);
         let mut new = Vec::new();
         for (player, p) in game.world.bodies() {
-            if player != self.player && !self.sees(me, p.team, p.pos, 0) {
+            if player != self.player && !self.sees(&game.world, me, p.team, p.pos, 0) {
                 continue;
             }
             let (is, old) = (news.doings.of(player), before.remove(&player));
@@ -1630,7 +1682,7 @@ impl Guest {
         // Through the eyes of a clockwork spider one sees the own body, too.
         let steers = game.world.steers(self.player);
         let other = |id| id != self.player || steers.is_some();
-        let near = game.world.bodies().filter(|(id, p)| other(*id) && self.sees(me, p.team, p.pos, 0));
+        let near = game.world.bodies().filter(|(id, p)| other(*id) && self.sees(&game.world, me, p.team, p.pos, 0));
         let body = |(player, p): (PlayerId, &Player)| {
             let mut moving = if p.input.right == 0 && p.input.forward == 0 {
                 Moving::STANDS
@@ -1657,7 +1709,8 @@ impl Guest {
                 (true, _) => OWN_SIGHT_MM,
                 (false, creeps) => SPIDER_SIGHT_MM / if creeps { 2 } else { 1 },
             };
-            !(s.owner == self.player && s.steered) && me.pos.within(s.pos, far)
+            let mine = s.owner == self.player && s.steered;
+            !mine && me.pos.within(s.pos, far) && !game.world.hides(self.team, me.pos, s.pos)
         });
         let spider = |(player, s): (PlayerId, &Spider)| {
             let moving = match (s.lies(), s.right == 0 && s.forward == 0) {
@@ -1669,7 +1722,7 @@ impl Guest {
             Body { player, team: s.team, pos: s.pos, turn: s.turn, moving, look_up: 0 }
         };
         // The guards of an expedition are bodies like those of players, also while they only stand.
-        let guards = game.world.guards().filter(|(_, pos, _)| self.sees(me, GUARD_TEAM, *pos, 0));
+        let guards = game.world.guards().filter(|(_, pos, _)| self.sees(&game.world, me, GUARD_TEAM, *pos, 0));
         let guard = |(player, pos, turn): (PlayerId, Pos, u16)| Body {
             player,
             team: GUARD_TEAM,
@@ -2318,7 +2371,7 @@ mod tests {
                 let before = known.clone();
                 let mut in_sight = BTreeSet::from([guest.player]);
                 let me = game.world.players().get(guest.player).unwrap();
-                let near = game.world.bodies().filter(|(_, p)| guest.sees(me, p.team, p.pos, 0));
+                let near = game.world.bodies().filter(|(_, p)| guest.sees(&game.world, me, p.team, p.pos, 0));
                 in_sight.extend(near.map(|(id, _)| id));
                 let news_of_bodies = heard_of.entry(guest.player).or_default();
                 news_of_bodies.retain(|p, _| in_sight.contains(p));
