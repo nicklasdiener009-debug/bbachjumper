@@ -1,7 +1,8 @@
 [
   {"id": "team_most_players", "value": 4, "unit": "count", "min": 1, "max": 16},
   {"id": "away_body_seconds", "value": 300, "unit": "seconds", "min": 60, "max": 3600, "note": "So long the body of somebody who left stands at home for all to see. Then it is put away until they come back to the same place."},
-  {"id": "felled_bonus_pct", "value": 50, "unit": "percent", "min": 0, "max": 500, "note": "Whoever fells a tree or breaks a rock gets so much on top of what they took from it before, for the walk to the next one."},
+  {"id": "felled_bonus_pct", "value": 50, "unit": "percent", "min": 0, "max": 500, "note": "Breaking a rock or picking a bush bare brings so much on top of what was taken before. A felled tree holds so much in its trunk."},
+  {"id": "trunk_load", "value": 2, "unit": "count", "min": 1, "max": 20, "note": "So many pieces somebody tall saws off a trunk at a time. Somebody small takes one. The trunk holds the same for both."},
   {"id": "felled_back_minutes", "value": 90, "unit": "minutes", "min": 5, "max": 10000, "note": "So long a felled tree or broken rock is gone. It comes back only where nobody stands and nothing was built."},
   {"id": "hour_reach_mm", "value": 5000, "unit": "mm", "min": 1000, "max": 50000, "note": "So near the foundations of the great clock the leading team can turn the world's hour: an early night, or a storm."},
   {"id": "hour_bell_seconds", "value": 120, "unit": "seconds", "min": 30, "max": 250, "note": "So long before it begins everybody hears the bell."},

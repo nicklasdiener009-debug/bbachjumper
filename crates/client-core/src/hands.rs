@@ -17,7 +17,6 @@ use ff_hands::{
     REACH,
 };
 use ff_protocol::Doing;
-use ff_terrain::ThingKind;
 use std::collections::{BTreeMap, BTreeSet};
 use std::f64::consts::TAU;
 use std::path::{Path, PathBuf};
@@ -828,7 +827,7 @@ pub(crate) fn enters(low: Pos, high: Pos, eye: [f64; 3], way: [f64; 3], far: f64
     (enters <= leaves).then_some(enters)
 }
 
-fn unit(direction: [f64; 3]) -> [f64; 3] {
+pub(crate) fn unit(direction: [f64; 3]) -> [f64; 3] {
     let long = direction.iter().map(|d| d * d).sum::<f64>().sqrt();
     direction.map(|d| d / long)
 }
@@ -1072,8 +1071,8 @@ fn used(
     if view.at_great_clock(eye, direction) {
         return (if view.hour.rests { Use::HourRests } else { Use::TurnHour }, None);
     }
-    if let Some(at) = tree_at(view, eye, direction, look) {
-        let reach = view.walker.pos.within(at, HAND_REACH_MM);
+    if let Some(at) = crate::trees::tree_at(view, eye, direction, look) {
+        let reach = view.reaches_tree(at);
         return (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Chop { at }));
     }
     let Some(deposit) = ore else {
@@ -1510,64 +1509,6 @@ fn find_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Opti
         .filter(|(off, _)| *off < 700.0)
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, at)| at)
-}
-
-/// Half the width and the height in mm in which a bush is aimed at; drawn by `world/unreal/undergrowth.py`.
-fn bush_size(name: &str) -> (i32, i32) {
-    match name {
-        "hazel" => (800, 2100),
-        "bramble" => (800, 700),
-        _ => (600, 1300),
-    }
-}
-
-/// Keeps this thing when the look meets it before `end`, and before the one that was kept.
-fn meet_one(
-    view: &View,
-    eye: [f64; 3],
-    way: [f64; 3],
-    end: f64,
-    (kind, foot, solid): (&ThingKind, Pos, &Box3),
-    first: &mut Option<(f64, Pos)>,
-) {
-    if view.content.felled(&kind.name).is_none() || view.felled.contains(&(foot.x, foot.y, foot.z)) {
-        return;
-    }
-    let (low, high) = ([solid.low.x, solid.low.y, solid.low.z], [solid.high.x, solid.high.y, solid.high.z]);
-    let (mut near, mut leave) = (0.0_f64, end);
-    for axis in 0..3 {
-        let [a, b] = [low[axis], high[axis]].map(|side| (f64::from(side) - eye[axis]) / way[axis]);
-        // A look along a side divides by nothing: min and max pass over what is no number.
-        near = near.max(a.min(b));
-        leave = leave.min(a.max(b));
-    }
-    if near <= leave && first.is_none_or(|f| near < f.0) {
-        *first = Some((near, foot));
-    }
-}
-
-/// The foot of the tree or bush within reach that the look meets first, before the land behind it.
-fn tree_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Option<Pos> {
-    // A little more than arm's reach, so that one a step too far is still told as a tree.
-    let far = HAND_REACH_MM as i32 + 2000;
-    let feet = view.walker.pos;
-    let area = Box3 { low: feet.plus(Pos::new(-far, -far, -far)), high: feet.plus(Pos::new(far, far, far)) };
-    let end = look.hit.map_or(REACH, |h| h.distance);
-    let way = unit(direction);
-    let mut first: Option<(f64, Pos)> = None;
-    view.land.land().standing(&area, &mut |kind, foot, solid| {
-        meet_one(view, eye, way, end, (kind, foot, solid), &mut first);
-    });
-    // A bush stops nobody and so has no box: it is aimed at where most of its leaves are. Its boughs hang over what
-    // stands beside it, so a tree or rock that the look meets comes first.
-    if first.is_none() {
-        view.land.land().growing(&area, &mut |kind, foot| {
-            let (half, high) = bush_size(&kind.name);
-            let solid = Box3 { low: foot.plus(Pos::new(-half, 0, -half)), high: foot.plus(Pos::new(half, high, half)) };
-            meet_one(view, eye, way, end, (kind, foot, &solid), &mut first);
-        });
-    }
-    first.map(|f| f.1)
 }
 
 fn ore_at(view: &View, hit: &Hit) -> Option<DepositId> {

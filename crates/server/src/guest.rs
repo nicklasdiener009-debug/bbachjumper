@@ -462,14 +462,15 @@ struct FallenTold {
     /// The square of the land they were in then, and `World::felled_changes`.
     at: Option<(i32, i32, u64)>,
     /// The feet, by x, y and z.
-    told: BTreeSet<(i32, i32, i32)>,
+    /// Their feet, and whether their trunks lie there.
+    told: BTreeMap<(i32, i32, i32), bool>,
 }
 
 impl FallenTold {
     /// So wide are the squares: only on the way from one into the next the reach moves.
     const SQUARE_MM: i32 = 64_000;
 
-    /// Looks only when a tree fell or came back, or the player is in another square.
+    /// Looks only when a tree fell, came back or was sawn up, or the player is in another square.
     fn news(&mut self, world: &World, me: Pos) -> Option<ServerMessage> {
         let [x, z] = [me.x, me.z].map(|v| v.div_euclid(Self::SQUARE_MM));
         let now = Some((x, z, world.felled_changes()));
@@ -480,12 +481,15 @@ impl FallenTold {
         let half = Self::SQUARE_MM / 2;
         let middle = Pos::new(x * Self::SQUARE_MM + half, me.y, z * Self::SQUARE_MM + half);
         let near: BTreeMap<_, _> =
-            world.felled_around(middle, FALLEN_MM).map(|(at, turn)| ((at.x, at.y, at.z), turn)).collect();
+            world
+            .felled_around(middle, FALLEN_MM)
+            .map(|(at, turn)| ((at.x, at.y, at.z), (turn, world.trunk_lies(at))))
+            .collect();
         let up: Vec<_> =
-            self.told.iter().filter(|foot| !near.contains_key(foot)).take(MOST_FALLEN / 2).copied().collect();
+            self.told.keys().filter(|foot| !near.contains_key(foot)).take(MOST_FALLEN / 2).copied().collect();
         let new: Vec<_> = near
             .iter()
-            .filter(|(foot, _)| !self.told.contains(foot))
+            .filter(|(foot, (_, lies))| self.told.get(foot) != Some(lies))
             .take(MOST_FALLEN / 2)
             .map(|(f, t)| (*f, *t))
             .collect();
@@ -496,10 +500,10 @@ impl FallenTold {
             return None;
         }
         up.iter().for_each(|foot| _ = self.told.remove(foot));
-        self.told.extend(new.iter().map(|(foot, _)| *foot));
+        self.told.extend(new.iter().map(|(foot, (_, lies))| (*foot, *lies)));
         let pos = |(x, y, z): (i32, i32, i32)| Pos::new(x, y, z);
         Some(ServerMessage::Fallen {
-            list: new.into_iter().map(|(foot, turn)| Fallen { at: pos(foot), turn }).collect(),
+            list: new.into_iter().map(|(foot, (turn, lies))| Fallen { at: pos(foot), turn, lies }).collect(),
             up: up.into_iter().map(pos).collect(),
         })
     }

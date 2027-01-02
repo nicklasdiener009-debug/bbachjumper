@@ -498,6 +498,8 @@ pub struct View {
     pub fallen: BTreeMap<(i32, i32, i32), u8>,
     /// Their feet.
     pub felled: Felled,
+    /// The feet of those whose trunks lie there and can be sawn up.
+    pub trunks: Felled,
     /// Rocks that come down near by, or lie there since a moment ago.
     pub rockfalls: Vec<Rockfall>,
     /// Grass that burns or is burnt near by, by the number of the square of 8 m: the tick at which it goes out.
@@ -618,6 +620,7 @@ impl View {
             hour: Default::default(),
             rockfalls: vec![],
             felled: Felled::new(),
+            trunks: Felled::new(),
             wall_stores: Vec::new(),
             cellars: BTreeMap::new(),
             spider: None,
@@ -698,6 +701,7 @@ impl View {
         self.burnt.clear();
         self.hour = Default::default();
         self.felled.clear();
+        self.trunks.clear();
     }
 
     pub fn end(&mut self, why: End, words: String) {
@@ -1037,7 +1041,7 @@ impl View {
         self.wheels.values().any(takes).then_some(()).ok_or(Refusal::NotPossibleHere {})
     }
 
-    fn size(&self, kind: &BuildKind) -> Result<Pos, Refusal> {
+    pub(crate) fn size(&self, kind: &BuildKind) -> Result<Pos, Refusal> {
         let c = &self.content;
         let size = match *kind {
             BuildKind::Machine { id } => c.machine(id).map(|m| m.size),
@@ -1066,12 +1070,12 @@ impl View {
                 }
                 let bodies = self.bodies();
                 let site = land.site_at(pos.x, pos.z);
-                let plan = self.building.plan_block(content, land, &bodies, self.team, site, kind, *pos, turn.get());
+                let plan = self.building.plan_block(content, &self.cleared(), &bodies, self.team, site, kind, *pos, turn.get());
                 let plan = match (plan, kind) {
                     // Onto a belt: what it shows and costs is the junction.
                     (Err(Refusal::Blocked {}), BuildKind::Junction { id }) => {
                         let (on, new) = ((self.team, site), EntityId(u32::MAX));
-                        self.building.plan_onto_belt(content, land, &bodies, on, *id, *pos, turn.get(), new)?.block
+                        self.building.plan_onto_belt(content, &self.cleared(), &bodies, on, *id, *pos, turn.get(), new)?.block
                     }
                     (plan, _) => plan?,
                 };
@@ -1087,7 +1091,7 @@ impl View {
             }
             PlayerCommand::PlaceLine { kind, from, to, via } => {
                 self.may(|u| u.transports.contains(kind))?;
-                let plan = self.building.plan_line(content, land, self.team, *kind, *from, *to, via)?;
+                let plan = self.building.plan_line(content, &self.cleared(), self.team, *kind, *from, *to, via)?;
                 let near = |end: &PortRef| {
                     let port = self.building.port(content, *end);
                     port.is_some_and(|p| p.pos.within(self.walker.pos, self.build_reach()))
@@ -1586,7 +1590,7 @@ impl View {
     }
 
     fn may_build(&self, section: &Section, gone: &BTreeSet<EntityId>) -> Result<(), Refusal> {
-        let (content, land, me) = (&*self.content, &*self.land, self.walker.pos);
+        let (content, me) = (&*self.content, self.walker.pos);
         for part in &section.parts {
             self.may_have(&part.kind)?;
         }
@@ -1601,7 +1605,7 @@ impl View {
         let all: Vec<usize> = (0..section.parts.len()).collect();
         for (i, p) in section.parts.iter().enumerate() {
             let stands = |carried| {
-                self.building.may_stand_without(content, land, &bodies, &p.kind, p.pos, p.turn, carried, gone)
+                self.building.may_stand_without(content, &self.cleared(), &bodies, &p.kind, p.pos, p.turn, carried, gone)
             };
             // Looking for what carries it takes longer.
             stands(false).or_else(|why| match why {
@@ -1615,7 +1619,7 @@ impl View {
         }
         section.runs.iter().try_for_each(|r| {
             let ends = [r.from, r.to].map(standing);
-            self.building.way_free_without(land, &r.points, ends, gone)
+            self.building.way_free_without(&self.cleared(), &r.points, ends, gone)
         })
     }
 
@@ -1631,7 +1635,7 @@ impl View {
         let ours = |e: &EntityId| self.building.get(*e).is_some_and(|b| b.team == self.team);
         self.may(|u| u.transports.contains(&kind)).is_ok()
             && ends.iter().flatten().all(ours)
-            && self.building.line_fits(&self.content, &*self.land, kind, points, ends, gone).is_ok()
+            && self.building.line_fits(&self.content, &self.cleared(), kind, points, ends, gone).is_ok()
     }
 
     /// The price of a line of this way. For ghosts of lines that can't be built or aren't
@@ -1657,7 +1661,7 @@ impl View {
         let PlayerCommand::Place { kind: BuildKind::Junction { id }, pos, turn } = command else { return None };
         let on = (self.team, self.land.site_at(pos.x, pos.z));
         let (bodies, new) = (self.bodies(), EntityId(u32::MAX));
-        let split = self.building.plan_onto_belt(&self.content, &*self.land, &bodies, on, *id, *pos, turn.get(), new);
+        let split = self.building.plan_onto_belt(&self.content, &self.cleared(), &bodies, on, *id, *pos, turn.get(), new);
         split.ok().map(|s| s.belt)
     }
 
@@ -2016,7 +2020,7 @@ impl View {
                 }
             }
             PlayerCommand::Chop { at } => {
-                if !self.walker.pos.within(*at, HAND_REACH_MM) {
+                if !self.reaches_tree(*at) {
                     return Err(Refusal::TooFar {});
                 }
             }

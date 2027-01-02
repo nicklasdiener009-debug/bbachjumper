@@ -81,6 +81,35 @@ fn a_tree_falls_for_everybody_after_its_last_piece() {
 }
 
 #[test]
+fn a_felled_tree_leaves_its_load_in_the_trunk_until_somebody_saws_it() {
+    let (mut g, map, at) = land();
+    g.walk(at.x, at.z - 2000);
+    g.act(PlayerCommand::Chop { at });
+    for _ in 0..60 * 10 {
+        g.run(1);
+        if g.w.felled_around(at, 1000).count() > 0 {
+            break;
+        }
+    }
+    // Four pieces by blows, and no trunk goes into the bag with the fall.
+    assert_eq!(g.has("oak_log"), 4);
+    assert!(g.w.trunk_lies(at));
+    g.act(PlayerCommand::StopGathering {});
+    // The trunk is still there after a save, and reached along its length.
+    let again = loaded(&g.w, &g.w.sections()).unwrap();
+    assert_eq!(again.sections(), g.w.sections());
+    assert!(again.trunk_lies(at));
+    let end = map.land().trunk(at, again.felled_around(at, 1000).next().unwrap().1).unwrap().to;
+    g.walk(end.x + 1500, end.z);
+    g.act(PlayerCommand::Chop { at });
+    g.run(60 * 3);
+    assert_eq!(g.has("oak_log"), 6, "half as many again were in the trunk");
+    assert!(!g.w.trunk_lies(at));
+    assert_eq!(g.attempt(PlayerCommand::Chop { at }), Err(Refusal::NoSuchThing {}));
+    g.assert_balanced();
+}
+
+#[test]
 fn what_is_built_has_no_tree_in_it() {
     let (mut g, _, at) = land();
     g.conjure(&["plank", "peg", "limestone"]);

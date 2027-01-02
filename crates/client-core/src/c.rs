@@ -436,6 +436,8 @@ c_structs! {
         pub steep: FfPos,
         pub steep_mm: i32,
         pub steep_most_mm: i32,
+        pub leans: u32,
+        pub leans_at: FfPos,
     }
 
     #[derive(Clone, Copy)]
@@ -743,6 +745,8 @@ impl Default for Look {
             steep: FfPos::default(),
             steep_mm: 0,
             steep_most_mm: 0,
+            leans: 0,
+            leans_at: FfPos::default(),
         };
         Self { points: vec![], cost: vec![], marked: vec![], pieces: Pieces::default(), feet: vec![], face }
     }
@@ -796,6 +800,11 @@ impl Look {
             (f.steep, f.steep_mm, f.steep_most_mm) = ((&s.at).into(), s.rises_mm, s.most_mm);
         }
         (f.feet, f.foot_count) = (new.feet.as_ptr(), new.feet.len());
+        (f.leans, f.leans_at) = match client.leaning(plan) {
+            Some(crate::trees::Leans::Through(at)) => (1, (&at).into()),
+            Some(crate::trees::Leans::Beside(at)) => (2, (&at).into()),
+            None => (0, FfPos::default()),
+        };
         (f.points, f.point_count) = (new.points.as_ptr(), new.points.len());
         (f.cost, f.cost_count) = (new.cost.as_ptr(), new.cost.len());
         (f.marked, f.marked_count) = (new.marked.as_ptr(), new.marked.len());

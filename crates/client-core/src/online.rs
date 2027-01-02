@@ -868,10 +868,16 @@ impl Online {
                 for p in up {
                     view.fallen.remove(&(p.x, p.y, p.z));
                     view.felled.remove(&(p.x, p.y, p.z));
+                    view.trunks.remove(&(p.x, p.y, p.z));
                 }
                 for f in list {
                     view.fallen.insert((f.at.x, f.at.y, f.at.z), f.turn);
                     view.felled.insert((f.at.x, f.at.y, f.at.z));
+                    if f.lies {
+                        view.trunks.insert((f.at.x, f.at.y, f.at.z));
+                    } else {
+                        view.trunks.remove(&(f.at.x, f.at.y, f.at.z));
+                    }
                 }
             }
             ServerMessage::Hour { hour } => view.hour = hour,

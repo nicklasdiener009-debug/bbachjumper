@@ -37,6 +37,7 @@ mod speed;
 mod swords;
 mod texts;
 mod times;
+mod trees;
 pub mod tunnel;
 mod view;
 mod voices;
@@ -66,6 +67,7 @@ pub use gear::Kit;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Roped};
 pub use sizes::SizeSeen;
+pub use trees::Leans;
 pub use view::{
     Alarm, AlarmKind, Animal, Cart, Happened, KnownGround, Me, Note, Other, Outline, OwnRod, Parcel, Party, Point,
     Rockfall, RoundNews, Said, State, TeamMap, Vehicle, POINT_US,

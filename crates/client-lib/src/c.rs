@@ -860,6 +860,7 @@ pub unsafe extern "C" fn ff_empty_chests(client: *mut FfClient, at: *mut FfPos, 
 pub struct FfFallen {
     at: FfPos,
     turn: f32,
+    lies: u32,
 }
 
 /// # Safety
@@ -872,7 +873,8 @@ pub unsafe extern "C" fn ff_fallen(client: *mut FfClient, list: *mut FfFallen, r
             let fallen = c.client.fallen();
             for (i, ((x, y, z), turn)) in fallen.iter().take(if list.is_null() { 0 } else { room }).enumerate() {
                 let at = FfPos::from(&ff_base::Pos::new(*x, *y, *z));
-                list.add(i).write(FfFallen { at, turn: f32::from(*turn) / 256.0 });
+                let lies = c.client.trunk_lies((*x, *y, *z)).into();
+                list.add(i).write(FfFallen { at, turn: f32::from(*turn) / 256.0, lies });
             }
             fallen.len()
         })

@@ -433,11 +433,13 @@ wire_struct! {
 }
 
 wire_struct! {
-    /// A felled tree or broken rock by its foot, and where it fell to: 0 north, 64 east.
+    /// A felled tree or broken rock by its foot, and where it fell to: 0 north, 64 east. `lies`: its trunk is still
+    /// there and can be sawn up. Told again when that changes.
     #[derive(Copy)]
     pub struct Fallen {
         pub at: Pos,
         pub turn: u8,
+        pub lies: bool,
     }
 }
 
