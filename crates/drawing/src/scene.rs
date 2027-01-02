@@ -81,7 +81,7 @@ const LOW: f32 = 0.4;
 
 /// A signal arm shows the same four states, so that nobody depends on colour.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[repr(u32)]
+#[repr(u8)]
 pub enum State {
     #[default]
     Running = 0,
@@ -198,8 +198,8 @@ struct Standing {
     state: State,
     /// See [`Sign`], 0 while nobody told.
     sign: u8,
-    /// How full it is, while it may turn.
-    fill: Option<f32>,
+    /// How full it is while it may turn, in steps of [`LEVELS`] from 1 on: one byte, for there are many machines. 0: not told.
+    fill: u8,
     cycle: Cycle,
     switched: f32,
     /// When it began to build itself, and until when it does.
@@ -557,7 +557,7 @@ impl Scene {
 
     /// How full something is that turns meanwhile, 0 to 1: a wheel with its force, an engine with its wood.
     pub fn fill(&mut self, id: u32, full: f32) {
-        let full = Some((full.clamp(0.0, 1.0) * LEVELS).round() / LEVELS);
+        let full = 1 + (full.clamp(0.0, 1.0) * LEVELS).round() as u8;
         let Some(m) = self.machines.get_mut(&id).filter(|m| m.fill != full) else { return };
         m.fill = full;
         self.data_changed(id, false);
@@ -719,7 +719,7 @@ impl Scene {
             is,
             state,
             sign: 0,
-            fill: None,
+            fill: 0,
             cycle,
             switched: -1.0,
             settles: 0.0,
@@ -1437,7 +1437,8 @@ impl Scene {
         let state = self.own.get(&part.id).map_or(plain, |&n| OWN + f32::from(n));
         // What works smokes while it works, whatever its model calls that.
         let state = if effect.is_some() && m.sign > 0 { plain } else { state };
-        let more = m.fill.map_or(0.0, |f| FILLED[0] + FILLED[1] * f) + SIGNS * f32::from(m.sign);
+        let more = m.fill.checked_sub(1).map_or(0.0, |f| FILLED[0] + FILLED[1] * f32::from(f) / LEVELS)
+            + SIGNS * f32::from(m.sign);
         let state = if effect.is_none() { state + more } else { state };
         Some(Row {
             at: m.is.at + from.turned(m.is.turn) + Vec3::up(m.raised.unwrap_or(0.0)),

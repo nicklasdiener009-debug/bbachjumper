@@ -192,6 +192,7 @@
     "PickUpFind": {"silent": "heard as GotItems"},
     "Raise": {"silent": "heard as the sign: RaiseSign.*"},
     "Chop": {"silent": "heard as PlayerCommand.Mine, from whoever gathers"},
+    "StopGathering": {"silent": "the tool simply falls silent"},
     "CraftByHand": "tool_hammer",
     "GiveForUnlock": "part_set",
     "GiveForStage": "part_set",
@@ -525,7 +526,9 @@
     "Refused": "menu_no",
     "Report": "menu_over",
     "Want": {"silent": "heard as Want.*"},
-    "Quick": {"silent": "heard as Want.Slot"}
+    "Quick": {"silent": "heard as Want.Slot"},
+    "Bag": "menu_open",
+    "Follow": "menu_press"
   },
   "Want": {
     "Act": "menu_press",

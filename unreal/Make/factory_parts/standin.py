@@ -236,7 +236,7 @@ def gate(size, ports, level):
 WORKS = {
     "hearth": "fire smoke", "kiln": "fire smoke", "crucible": "fire smoke sparks", "boiling_vat": "fire steam",
     "still": "fire steam", "blast_works": "fire smoke sparks", "coal_engine": "fire smoke steam",
-    "oil_engine": "smoke", "great_engine": "smoke steam",
+    "wood_engine": "fire smoke", "oil_engine": "smoke", "great_engine": "smoke steam",
     "shaping_bench": "sparks", "masters_hall": "sparks",
     "mill": "dust", "horse_mill": "dust", "joiner_bench": "dust", "cooperage": "dust", "grand_workshop": "dust",
     "carving_shop": "dust", "mine_head_1": "dust", "mine_head_2": "dust", "mine_head_3": "dust",
