@@ -52,8 +52,8 @@ pub use ff_api::{Calling, Guild, GuildAct};
 pub use ff_building::{Building, Built, Foot, Kind as BuiltKind, Shape};
 pub use ff_combat::{base_names, make_of, plies_of, worn_as, Plies, Shown, CLOTHS, FINE};
 pub use ff_factory::{
-    Beginning, BeltView, Drive, Joined, Network, Power, Signals, Stands, State as MachineState, Strength, Traces,
-    View as MachineView, Why, STRENGTHS,
+    Beginning, BeltView, Counted, Drive, Joined, Network, Power, Signals, Stands, State as MachineState, Strength,
+    Traces, View as MachineView, Why, STRENGTHS,
 };
 pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Rope, Run, Section, Setting, Tie, Unread,
@@ -1645,6 +1645,11 @@ impl Client {
     /// belongs to another team.
     pub fn machine(&self, entity: EntityId) -> Option<MachineView> {
         self.factory(entity)?.0.view(&self.view.content, entity)
+    }
+
+    /// What a machine or junction of the own team made, sent on and received in the last five minutes.
+    pub fn counted(&self, entity: EntityId) -> Option<ff_factory::Counted> {
+        self.factory(entity)?.0.counted(entity)
     }
 
     /// The limits set on a store of the own team: see `PlayerCommand::SetStoreLimit`.
