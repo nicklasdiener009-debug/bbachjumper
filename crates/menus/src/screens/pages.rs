@@ -87,17 +87,18 @@ pub fn next(action: &'static str) -> Next {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::screens::pad;
 
     /// A controller reaches every page and action of the engine: by a button, or from here.
     #[test]
     fn a_controller_reaches_everything_with_a_key() {
         let engine = include_str!("../../../../unreal/Source/FFPlayer/Private/FFKeys.cpp");
         let player = include_str!("../../../../unreal/Source/FFPlayer/Private/FFPlayerController.cpp");
-        let has_button = ["bag", "menu", "build_menu", "map"];
+        let has_button = |action| ["bag", "menu"].contains(&action) || pad::USUAL.iter().any(|(a, _)| *a == action);
         let pages = engine.lines().filter(|l| l.contains("TEXT(\"") && l.matches("TEXT(").count() == 2);
         for line in pages {
             let action = line.split('"').nth(1).unwrap();
-            assert!(has_button.contains(&action) || ALL.contains(&action), "no way to {action} with a controller");
+            assert!(has_button(action) || ALL.contains(&action), "no way to {action} with a controller");
         }
         for action in ["call_horse", "use_skill", "go_home", "photo"] {
             assert!(ALL.contains(&action), "no way to {action} with a controller");
