@@ -197,7 +197,8 @@ impl World {
         let far = self.number("expedition_exit_heard_mm", 45_000);
         // Whoever breaks off and begins again, or begins beside a mate, calls nobody else: two come to one place.
         let coming = self.expedition.iter().flat_map(|e| e.alarm.minds.values());
-        let coming = coming.filter(|m| m.until > self.step && m.lead.is_some_and(|to| flat(to, at) <= self.far(SAME_EXIT_MM)));
+        let coming =
+            coming.filter(|m| m.until > self.step && m.lead.is_some_and(|to| flat(to, at) <= self.far(SAME_EXIT_MM)));
         let more = MOST_TO_EXIT.saturating_sub(coming.count());
         self.alert(at, at, far, more, true);
     }
