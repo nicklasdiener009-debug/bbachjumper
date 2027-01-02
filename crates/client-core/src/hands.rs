@@ -1427,7 +1427,8 @@ fn judged(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
         let start = section.runs.first().and_then(|r| r.points.first()).map_or((Pos::default(), 0), |p| (*p, 0));
         let first = section.parts.first().map_or(start, |p| (p.pos, p.turn));
         let ghost = Ghost::Section { section: section.clone(), pos: first.0, turn: first.1 };
-        return Planned { ghost, ready: true, turns_back: false, allowed, cost, goes: vec![] };
+        let goes = blocked(view, &p.commands, &allowed);
+        return Planned { ghost, ready: true, turns_back: false, allowed, cost, goes };
     }
     // Floors and walls of an area hold each other up, and the far ones are built on the way.
     let many = Some(&p.commands).filter(|c| c.len() > 1).and_then(|c| section_of(view, c, &Setting::default()));
@@ -1480,7 +1481,9 @@ fn blocked(view: &View, commands: &[PlayerCommand], allowed: &Result<(), Refusal
     if *allowed != Err(Refusal::Blocked {}) {
         return vec![];
     }
-    let all: BTreeSet<EntityId> = commands.iter().flat_map(|c| view.in_the_way(c)).collect();
+    // Of a row only the pieces that find no room: a junction that fits lights no belt it cuts.
+    let refused = commands.iter().filter(|c| view.can(c).err() == Some(Refusal::Blocked {}));
+    let all: BTreeSet<EntityId> = refused.flat_map(|c| view.in_the_way(c)).collect();
     all.into_iter().collect()
 }
 
