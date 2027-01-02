@@ -30,7 +30,7 @@ class RegionMap(ctypes.Structure):
 
 class Tile(ctypes.Structure):
     _fields_ = [("heights", ctypes.c_void_p), ("kinds", ctypes.c_void_p), ("levels", ctypes.c_void_p), ("dry", ctypes.c_float),
-                ("trees", ctypes.c_void_p), ("tree_count", ctypes.c_size_t), ("north", ctypes.c_double), ("east", ctypes.c_double), ("where", RegionMap), ("lodes", ctypes.c_void_p), ("lode_count", ctypes.c_size_t)]
+                ("trees", ctypes.c_void_p), ("tree_count", ctypes.c_size_t), ("north", ctypes.c_double), ("east", ctypes.c_double), ("where", RegionMap), ("lodes", ctypes.c_void_p), ("lode_count", ctypes.c_size_t), ("bushes", ctypes.c_bool)]
 
 
 class Skin(ctypes.Structure):
@@ -73,6 +73,9 @@ class Land:
         self.reach = [self.lib.ff_reach(k) for k in range(3)]
         self.square = [self.lib.ff_square(k) for k in range(3)]
         self.things = dict(self._things())
+        self.lib.ff_planted.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int] + [ctypes.c_float] * 4 + [ctypes.c_void_p]
+        # Bushes to pick, by the number of the plant in FFGrowth.h.
+        self.bushes = {k: a for name, a in self.things.items() if (k := self.lib.ff_picked(name.encode())) >= 0}
         self.lib.ff_ore.restype = ctypes.POINTER(Skin)
         assert self.lib.ff_lode() == LODE.itemsize
         self.lib.ff_ore.argtypes = [ctypes.c_char_p]
@@ -118,7 +121,7 @@ class Land:
                           if -13 < n - north < SIDE + 13 and -13 < e - east < SIDE + 13], LODE)
         address = lambda a: a.ctypes.data
         t = Tile(address(heights), address(kinds), address(levels), DRY + 1, address(trees), len(trees), north, east,
-                 RegionMap(address(self.where), 512, self.corner, 16.0), address(lodes), len(lodes))
+                 RegionMap(address(self.where), 512, self.corner, 16.0), address(lodes), len(lodes), any(len(a) for a in self.bushes.values()))
         cover = np.zeros((POINTS, POINTS, self.lib.ff_point()), "f4")
         self.lib.ff_cover(ctypes.byref(t), cover.ctypes.data_as(ctypes.c_void_p))
         self.known[row, column] = (t, cover, (heights, kinds, levels, trees, lodes))      # what the table points at stays alive
@@ -171,4 +174,11 @@ class Land:
                     a["at"] = a["at"] / 100 + [t.north, t.east, 0]
                     far = np.hypot(a["at"][:, 0] - n, a["at"][:, 1] - e)
                     out.append(a[far < reach * near])
+        for k, a in self.bushes.items():
+            a = a[np.hypot(a[:, 0] - n, a[:, 1] - e) < self.reach[2] * near]
+            for one, (north, east, _, yaw, size) in zip(some := np.zeros(len(a), SPROUT), a):
+                t, cover, _ = self.tile(int((north - self.corner) // SIDE), int((east - self.corner) // SIDE))
+                self.lib.ff_planted(ctypes.byref(t), cover.ctypes.data, k, north - t.north, east - t.east, yaw / 360, size, one.ctypes.data)
+                one["at"] = one["at"] / 100 + [t.north, t.east, 0]
+            out.append(some)
         return np.concatenate(out)

@@ -691,6 +691,9 @@ SHAPES = {
     "butterfly": ["butterfly_1", "butterfly_2"], "dragonfly": ["dragonfly"], "firefly": ["firefly"],
 }
 
+# The bushes of the map (pack.BUSHES) as long as there is something to pick; picked bare they look as above.
+FULL = {f"{kind}_full": [name.replace("_", "_full_") for name in SHAPES[kind]] for kind in ("hazel", "bramble", "shrub")}
+
 
 def main(to):
     """Returns {shape: triangles}."""

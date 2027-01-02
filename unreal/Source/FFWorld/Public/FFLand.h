@@ -59,6 +59,15 @@ private:
 		TArray<uint8> Kinds;
 		/// Trees that shed, in metres from the tile's own corner.
 		TArray<FFCover::Tree> Trees;
+		/// Bushes that players pick: which plant of FFGrowth.h, metres from the tile's own corner, the turn from 0 to 1,
+		/// the size, and the foot in cm on the map, x and z.
+		struct FBush
+		{
+			int32 Plant;
+			float North, East, Turn, Size;
+			FIntPoint Foot;
+		};
+		TArray<FBush> Bushes;
 	};
 	/// A tile with what its neighbours add: enough to say what lies and grows on it.
 	struct FWhole
@@ -180,6 +189,9 @@ private:
 	TArray<FGroupKey> Order;
 	FIntPoint OrderedFor = FIntPoint(MIN_int32, MIN_int32);
 	TArray<FName> Sorts;
+	/// For each of them the plant of FFGrowth.h if it is a bush that players pick, else -1; and whether there are any.
+	TArray<int32> Bushes;
+	bool HasBushes = false;
 	int32 NextTile = 0, NextOre = 0;
 	/// Those of them that players have taken down.
 	FFFFelled Felled;

@@ -85,6 +85,7 @@ pub struct Look {
     pub pieces: crate::pieces::Pieces,
     pub tools: crate::tool_look::Tools,
     backdrop: OnceCell<TextureHandle>,
+    private_world: OnceCell<TextureHandle>,
 }
 
 /// Pictures of models on one sheet, read when the first of them is seen, or before by `Look::read_ahead`.
@@ -144,6 +145,7 @@ impl Look {
             pieces: Default::default(),
             tools: Default::default(),
             backdrop: OnceCell::new(),
+            private_world: OnceCell::new(),
         }
     }
 
@@ -178,6 +180,14 @@ impl Look {
                 return;
             }
         }
+    }
+
+    /// The picture of a private world: a model of a home under a glass bell, made by `assets/source/models/fine/bell.py`.
+    pub fn private_world(&self, ctx: &Context) -> &TextureHandle {
+        self.private_world.get_or_init(|| {
+            let picture = read_webp(include_bytes!("../art/private_world.webp"));
+            ctx.load_texture("private world", picture, TextureOptions::LINEAR)
+        })
     }
 
     /// The picture behind the start screen: one of the great machines, rendered from the game's own models.
