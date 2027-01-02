@@ -1,8 +1,11 @@
 #include "FFSkins.h"
 
 #include "Components/StaticMeshComponent.h"
+#include "Engine/GameInstance.h"
 #include "Engine/StaticMesh.h"
-#include "GameFramework/Actor.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInterface.h"
 #include "MeshDescription.h"
 #include "StaticMeshAttributes.h"
 
@@ -79,7 +82,48 @@ UStaticMeshComponent* Build(AActor& Owner, const FFSkinShape::Shape& Shape, UMat
 }
 }
 
-void FFFSkins::Drop(uint32 Loom)
+AFFSkins::AFFSkins()
+{
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	RootComponent->SetMobility(EComponentMobility::Movable);
+}
+
+void AFFSkins::BeginPlay()
+{
+	Super::BeginPlay();
+	Material = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Made/Factory/M_Skin.M_Skin"), nullptr, LOAD_NoWarn);
+	UFFLinkSubsystem* Link = GetGameInstance()->GetSubsystem<UFFLinkSubsystem>();
+	if (!Material)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("No skin for Hedgeweavers: run unreal/make.py models assets"));
+	}
+	else if (Link)
+	{
+		Listening = Link->OnFrame.AddUObject(this, &AFFSkins::OnFrame);
+	}
+}
+
+void AFFSkins::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (UFFLinkSubsystem* Link = GetGameInstance() ? GetGameInstance()->GetSubsystem<UFFLinkSubsystem>() : nullptr)
+	{
+		Link->OnFrame.Remove(Listening);
+	}
+	Super::EndPlay(Reason);
+}
+
+void AFFSkins::OnFrame(const FfFrame&)
+{
+	FVector Eye = FVector::ZeroVector;
+	FRotator Way;
+	if (const APlayerController* Player = GetWorld()->GetFirstPlayerController())
+	{
+		Player->GetPlayerViewPoint(Eye, Way);
+	}
+	Show(*GetGameInstance()->GetSubsystem<UFFLinkSubsystem>(), Eye, GetWorld()->GetTimeSeconds());
+}
+
+void AFFSkins::Drop(uint32 Loom)
 {
 	if (FView* View = Views.Find(Loom); View && View->Drawn.IsValid())
 	{
@@ -88,7 +132,7 @@ void FFFSkins::Drop(uint32 Loom)
 	Views.Remove(Loom);
 }
 
-void FFFSkins::Show(AActor& Owner, const UFFLinkSubsystem& Link, UMaterialInterface* Material, const FVector& Eye, double Now)
+void AFFSkins::Show(const UFFLinkSubsystem& Link, const FVector& Eye, double Now)
 {
 	// Numbers of looms mean nothing in another game.
 	const bool bOther = Game != Link.Client();
@@ -108,7 +152,7 @@ void FFFSkins::Show(AActor& Owner, const UFFLinkSubsystem& Link, UMaterialInterf
 		}
 		Gone.Reset();
 	}
-	if (!Link.Client() || !Material)
+	if (!Link.Client())
 	{
 		return;
 	}
@@ -171,7 +215,7 @@ void FFFSkins::Show(AActor& Owner, const UFFLinkSubsystem& Link, UMaterialInterf
 		{
 			continue;
 		}
-		UStaticMeshComponent* Part = Build(Owner, Shape, Material);
+		UStaticMeshComponent* Part = Build(*this, Shape, Material);
 		Part->SetWorldLocationAndRotation(FFPlace::Vector(FFPlace::FromMillimetres(Head.low_x, Base, Head.low_z)), FQuat::Identity);
 		Part->SetWorldScale3D(FVector(FFPlace::Built()));
 		View.Drawn = Part;
