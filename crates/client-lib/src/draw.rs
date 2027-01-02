@@ -127,14 +127,19 @@ struct Known {
     solid: Option<Box3>,
     /// The maker's mark that stands by it.
     crest: Option<u8>,
-    /// How often it has been improved, as far as that was asked.
-    tier: Option<u8>,
+    /// How often it has been improved and what is fitted to it (a bit for each of `FITTED_MARKS`),
+    /// as far as that was asked.
+    rank: Option<(u8, u8)>,
 }
 
 /// A sign is drawn as a thing of its own, under the number of its machine with this bit.
 const SIGN: u32 = 1 << 31;
 /// So is the post with a brass band for each time it was improved.
 const RANK: u32 = 1 << 30;
+/// And what hangs on that post for what is fitted, each kind with its own number in bits 26 and 27.
+const FITTED: u32 = 1 << 29;
+/// A tool, a drive, a mount, and the parts for speed, which share one mark.
+const FITTED_MARKS: [&str; 4] = ["part_mark_tool", "part_mark_drive", "part_mark_mount", "part_mark_speed"];
 /// A machine's tier is asked again at every this many looks at the states, a few machines each time.
 const RANKED_EVERY: u64 = 8;
 /// Numbers in the scene for what belongs to the land: far above any that a world gives out.
@@ -562,8 +567,8 @@ impl Drawing {
             self.scene.remove(entity.0 | SIGN);
         }
         known.solid.into_iter().for_each(|place| self.feet.changed(entity, place));
-        if known.tier.is_some_and(|t| t > 0) {
-            self.scene.remove(entity.0 | RANK);
+        if known.rank.is_some_and(|r| r != (0, 0)) {
+            self.unrank(entity);
         }
         for square in known.squares {
             if let Some(here) = self.blocks.get_mut(&square) {
@@ -643,7 +648,7 @@ impl Drawing {
         }
         self.known.insert(
             entity,
-            Known { shape: shape.clone(), drawn: model.is_some(), squares, solid, crest: None, tier: None },
+            Known { shape: shape.clone(), drawn: model.is_some(), squares, solid, crest: None, rank: None },
         );
         self.sign(client, entity);
     }
@@ -821,38 +826,53 @@ impl Drawing {
         }
     }
 
-    /// Puts a post by each improved machine, outside the corner beside that of the maker's mark.
+    /// Puts a post by each improved or fitted machine, outside the corner beside that of the maker's
+    /// mark, and hangs on it what is fitted.
     fn ranks(&mut self, client: &Client, near: &Near, round: u64) {
         for m in &near.machines {
-            let content = client.content();
-            let Some(of) = self.machine(m.entity).and_then(|id| content.machine(id)) else { continue };
             let Some(known) = self.known.get(&EntityId(m.entity)) else { continue };
             let turn = u64::from(m.entity) % RANKED_EVERY == round % RANKED_EVERY;
-            if of.tiers.is_empty() || (known.tier.is_some() && !turn) {
+            if known.rank.is_some() && !turn {
                 continue;
             }
             let Some(view) = client.machine(EntityId(m.entity)) else { continue };
-            self.rank(client, EntityId(m.entity), view.tier);
+            let filled = |from: usize, to: usize| view.parts[from..to].iter().any(Option::is_some);
+            let slots = [filled(0, 1), filled(1, 2), filled(2, 3), filled(3, view.parts.len())];
+            let fitted = (0..4).filter(|&k| slots[k]).fold(0, |all, k| all | 1 << k);
+            self.rank(client, EntityId(m.entity), view.tier, fitted);
         }
     }
 
-    fn rank(&mut self, client: &Client, entity: EntityId, tier: u8) {
+    fn unrank(&mut self, entity: EntityId) {
+        self.scene.remove(entity.0 | RANK);
+        for kind in 0..FITTED_MARKS.len() as u32 {
+            self.scene.remove(entity.0 | FITTED | kind << 26);
+        }
+    }
+
+    fn rank(&mut self, client: &Client, entity: EntityId, tier: u8, fitted: u8) {
         let Some(known) = self.known.get_mut(&entity) else { return };
-        if known.tier == Some(tier) {
+        if known.rank == Some((tier, fitted)) {
             return;
         }
-        if known.tier.replace(tier).is_some_and(|t| t > 0) {
-            self.scene.remove(entity.0 | RANK);
+        if known.rank.replace((tier, fitted)).is_some_and(|r| r != (0, 0)) {
+            self.unrank(entity);
         }
-        if tier == 0 {
+        if (tier, fitted) == (0, 0) {
             return;
         }
-        // There are posts for three bands, which is as far as any machine goes.
-        let model = self.scene.model(&format!("tier_mark_{}", tier.min(3)));
-        let (Some(model), Some(solid)) = (model, client.building().solid(entity)) else { return };
+        let Some(solid) = client.building().solid(entity) else { return };
         let (low, high) = (self.built.of(&solid.low), self.built.of(&solid.high));
         let at = Vec3::new(high.x + 0.15, low.y, low.z - 0.15);
-        self.scene.build_structure(entity.0 | RANK, model, at, std::f32::consts::FRAC_PI_4);
+        // There are posts for three bands, which is as far as any machine goes.
+        let post = format!("tier_mark_{}", tier.min(3));
+        let marks = (0..FITTED_MARKS.len()).filter(|k| fitted & 1 << k != 0);
+        let marks = marks.map(|k| (entity.0 | FITTED | (k as u32) << 26, FITTED_MARKS[k]));
+        for (id, name) in std::iter::once((entity.0 | RANK, post.as_str())).chain(marks) {
+            if let Some(model) = self.scene.model(name) {
+                self.scene.build_structure(id, model, at, std::f32::consts::FRAC_PI_4);
+            }
+        }
     }
 
     /// A shaft turns while an engine on it runs, or while a machine works that needs one.
