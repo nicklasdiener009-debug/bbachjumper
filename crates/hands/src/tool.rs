@@ -874,7 +874,9 @@ impl Tool {
             PlayerCommand::PlaceLine { kind, from: a, to: b, via }
         });
         let ghost = Ghost::Line { kind, points, from: Some(start), to: caught };
-        let bend = bend.map(|at| (at, nearest_end(scene, from, &self.clicked, end.pos, lift)));
+        // At an opening the end is the opening: nothing to move.
+        let bend = bend
+            .map(|at| (at, caught.is_none().then(|| nearest_end(scene, from, &self.clicked, end.pos, lift)).flatten()));
         Some(Proposal { folded: !clean, bend, ..Proposal::new(ghost, commands.into_iter().collect()) })
     }
 

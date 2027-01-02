@@ -1184,6 +1184,9 @@ impl Default for Building {
 
 impl Solids for Building {
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
+        self.blocks_in(area, |_, b| each(b));
+    }
+    fn walking(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         self.walked_in(area, |_, b| each(b));
     }
     fn belts(&self, area: &Box3, each: &mut dyn FnMut(&Box3, [i32; 2])) {
@@ -1223,7 +1226,7 @@ impl Building {
 impl Solids for OfTeam<'_> {
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         let own = |e| self.building.get(e).is_some_and(|b| b.team == self.team);
-        self.building.walked_in(area, |e, b| {
+        self.building.blocks_in(area, |e, b| {
             if own(e) {
                 each(b);
             }

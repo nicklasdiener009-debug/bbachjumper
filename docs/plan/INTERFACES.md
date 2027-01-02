@@ -284,7 +284,7 @@ A line leaves `open` once and never changes again. A known id with other content
 
 **Feet and steep places.** `FfLook` has grown at its end: `feet` are those that a block or section would get on uneven land (place on the ground and height), and with `FF_TOO_STEEP` `steep`, `steep_mm` and `steep_most_mm` tell the worst place of the land, how far it lies above (or, negative, below) the underside, and how far it may. Older headers just do not see them. What stands gets its feet as rows of the kind `Leg` in `FfDraw`, with the models `machine_foot` and `machine_post`.
 
-**Impossible corners.** With `FF_TURNS_BACK`, `FfLook` tells the corner that can't be built (`bend_at`) and, when there is one within 3 m of the aimed end, the nearest end that works (`bend` 2, `bend_end`).
+**Impossible corners.** With `FF_TURNS_BACK`, `FfLook` tells the corner that can't be built (`bend_at`) and, when there is one within 2 m of the aimed end, the nearest end that works (`bend` 2, `bend_end`).
 
 **Clockwork hound.** Protocol 178. A hound is a mount of the transport kind `hound`, so `Mounts` and `Rides` carry it and `Take`, `Put` and `Remove` work on it; `Mount.hound` tells its keeper, whether it stays, follows or fetches, what is left of its spring in percent, and whether it growls; other teams get no keeper and only 0 or 100 for the spring. `Heel` (100) lets it follow, stay, or winds it up; `CallHorse` sets it down from the bag, sends it to fetch, or calls it back. The event `Hound` (119) tells its team of growls, goods brought, winding and running down. Save section 68. C interface version 5: `FfVehicle` ends with `hound, wound, growls, minder`, and `FF_USE_HEEL`, `FF_USE_STAY`, `FF_USE_WIND` are new.
 

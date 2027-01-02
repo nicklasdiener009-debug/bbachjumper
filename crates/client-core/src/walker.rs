@@ -76,6 +76,13 @@ impl Solids for Around<'_> {
             }
         });
     }
+    fn walking(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
+        (&self.land, self.building).walking(area, &mut |b| {
+            if !b.overlaps(&self.body) {
+                each(b);
+            }
+        });
+    }
     fn ladders(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         (&self.land, self.building).ladders(area, each);
     }

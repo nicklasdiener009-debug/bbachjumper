@@ -187,7 +187,7 @@ fn ways(a: Pos, b: Pos) -> Vec<Vec<Pos>> {
 }
 
 /// How far around the aimed end another one is looked for, in steps of the grid.
-const AROUND: i32 = 6;
+const AROUND: i32 = 4;
 
 /// The nearest place around `end` where the line can end without running back over itself.
 pub fn nearest_end(scene: &Scene, from: End, clicked: &[Pos], end: Pos, lift: bool) -> Option<Pos> {

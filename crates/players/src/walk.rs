@@ -249,7 +249,7 @@ impl Near<'_> {
         let high = Pos::new(side, self.frame.tall + 4 * stair, side);
         self.solids.clear();
         let area = Box3 { low: pos.plus(low), high: pos.plus(high) };
-        solids.solids(&area, &mut |b| self.solids.push(*b));
+        solids.walking(&area, &mut |b| self.solids.push(*b));
         self.belts.clear();
         solids.belts(&area, &mut |b, moves| self.belts.push((*b, moves)));
     }
