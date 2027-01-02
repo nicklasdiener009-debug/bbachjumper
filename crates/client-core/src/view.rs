@@ -536,6 +536,7 @@ pub struct View {
     /// The bedroll this player wakes beside, and all of the own team.
     pub waking: (Option<EntityId>, Vec<(EntityId, Pos)>),
     pub deals: Vec<ff_protocol::DealSeen>,
+    pub works: Vec<ff_protocol::WorkSeen>,
     /// Who struck this player down the last time.
     pub fell_by: Option<PlayerId>,
     pub notes: Vec<Note>,
@@ -643,6 +644,7 @@ impl View {
             raid_sight: None,
             waking: Default::default(),
             deals: Vec::new(),
+            works: Vec::new(),
             fell_by: None,
             notes: vec![],
             asked: BTreeMap::new(),
@@ -677,6 +679,7 @@ impl View {
         (self.waking, self.fell_by) = Default::default();
         (self.ground, self.rod) = Default::default();
         self.deals.clear();
+        self.works.clear();
         self.talk.alarms.clear();
         self.learned += 1;
     }
@@ -2031,7 +2034,8 @@ impl View {
             PlayerCommand::Arrange { entity: None, .. } => {}
             PlayerCommand::Put { entity, item, amount }
             | PlayerCommand::Sell { market: entity, item, amount }
-            | PlayerCommand::DeliverOrder { market: entity, item, amount } => {
+            | PlayerCommand::DeliverOrder { market: entity, item, amount }
+            | PlayerCommand::GiveForWork { market: entity, item, amount, .. } => {
                 self.touch(*entity, HAND_REACH_MM)?;
                 self.hold(*item, *amount)?;
             }

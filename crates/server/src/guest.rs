@@ -276,6 +276,7 @@ pub struct Guest {
     waking: (Option<EntityId>, Vec<(EntityId, Pos)>),
     /// What it was last told about trading face to face.
     deals: Vec<DealSeen>,
+    works: Vec<ff_protocol::WorkSeen>,
     unlocks: usize,
     told: Option<TeamNews>,
     /// The finds, as it was told.
@@ -436,6 +437,11 @@ fn deals_for(world: &World, player: PlayerId) -> Vec<DealSeen> {
         they_agreed: d.they_agreed,
     })
     .collect()
+}
+
+fn works_seen(world: &World) -> Vec<ff_protocol::WorkSeen> {
+    let all = world.works_view().into_iter().take(ff_protocol::MOST_WORKS);
+    all.map(|w| ff_protocol::WorkSeen { work: w.work, stage: w.stage, stages: w.stages, goods: w.goods }).collect()
 }
 
 /// How the last raid hour went, but not while one goes on: what is in a sack may still come back.
@@ -786,6 +792,7 @@ impl Guest {
             raid_sight: None,
             waking: Default::default(),
             deals: Vec::new(),
+            works: Vec::new(),
             unlocks: 0,
             told: None,
             old_machines: old_machines(None, None),
@@ -1019,6 +1026,11 @@ impl Guest {
         if self.deals != deals {
             self.deals.clone_from(&deals);
             out.push(ServerMessage::Deals { list: deals });
+        }
+        let works = works_seen(world);
+        if self.works != works {
+            self.works.clone_from(&works);
+            out.push(ServerMessage::Works { list: works });
         }
         out.extend(ServerMessage::answers(std::mem::take(&mut self.answers)));
         let events = news.events.iter().filter(|(to, event)| self.may_know(game, me, to, event));

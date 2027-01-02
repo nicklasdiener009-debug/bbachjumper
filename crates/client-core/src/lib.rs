@@ -556,6 +556,11 @@ impl Client {
         &self.view.deals
     }
 
+    /// The public works as the server last told them.
+    pub fn works(&self) -> &[ff_protocol::WorkSeen] {
+        &self.view.works
+    }
+
     pub fn waking(&self) -> &(Option<EntityId>, Vec<(EntityId, Pos)>) {
         &self.view.waking
     }

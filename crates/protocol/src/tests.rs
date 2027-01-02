@@ -597,6 +597,11 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             vec![74, 1, 2, 1, 2, 66, 111, 1, 1, 3, 4, 0, 5, 1, 0],
         ),
         (
+            Works { list: vec![crate::WorkSeen { work: 1, stage: 1, stages: 2, goods: vec![(ItemId(3), 48, 12, 7)] }] },
+            Reliable,
+            vec![84, 1, 1, 1, 2, 1, 3, 48, 12, 7],
+        ),
+        (
             Fallen { list: vec![crate::Fallen { at: Pos::new(1, -1, 2), turn: 64 }], up: vec![Pos::new(-1, 0, 1)] },
             Reliable,
             vec![59, 1, 2, 1, 4, 64, 1, 1, 0, 2],

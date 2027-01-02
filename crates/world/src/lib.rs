@@ -93,6 +93,7 @@ mod ways;
 mod wharf;
 mod wild;
 mod woods;
+mod works;
 mod wounds;
 
 pub use arrows::Arrow;
@@ -149,6 +150,7 @@ use std::sync::Arc;
 pub use traces::TeamTraces;
 pub use village::{VillageGood, VillageView, Villages};
 pub use wharf::Book;
+pub use works::WorkView;
 pub use wounds::{Gait, Wounds, BLEEDS, BLEEDS_HEAVILY, BROKEN, SPLINTED};
 
 /// What a loaded world can't be: damaged, or made with something that no longer exists.
@@ -206,6 +208,9 @@ pub struct World {
     hour: hour::Hour,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
+    /// What villages want built, from `ff-economy`; and how far each is.
+    works: ff_economy::works::Works,
+    built: works::State,
     crests: BTreeMap<TeamId, u8>,
     /// What each team works towards, see `team_aim`.
     aims: BTreeMap<TeamId, Aim>,
@@ -274,6 +279,7 @@ impl World {
         let sites = Sites::new(&map);
         let hours = RaidHours::new(&content)?;
         let wild = wild::wild(&content, &map, seed);
+        let works = works::new(&content);
         let market = market::new(&content, &map);
         let sparring = sparring::sparring(&map);
         Ok(Self {
@@ -302,6 +308,8 @@ impl World {
             outlines: BTreeMap::new(),
             deals: Default::default(),
             market,
+            works,
+            built: Default::default(),
             crests: BTreeMap::new(),
             aims: BTreeMap::new(),
             finds: Finds::default(),
