@@ -54,7 +54,9 @@ impl World {
 
     /// How much the clocks of this team help here, in percent.
     pub(crate) fn clock_help(&self, team: TeamId, bonus: Bonus, at: Pos) -> u16 {
-        self.progress.help(&self.content, team, bonus, at)
+        // The clocks and how far they help are in millimetres of the land.
+        let on_land = Pos::new(at.x / self.scale(), at.y, at.z / self.scale());
+        self.progress.help(&self.content, team, bonus, on_land)
     }
 
     /// Once every second, in the tick after it for the sites the players compare in this one: this comes after the
@@ -100,7 +102,8 @@ impl World {
     fn aid_machine(&mut self, entity: EntityId, fields: [Option<MachineId>; 2]) {
         self.set_beside(entity, fields);
         let Some(site) = self.building.get(entity).map(|b| b.site) else { return };
-        if let Some(had) = self.factory.water(&self.content, entity) {
+        // Of a hand crank the same number says who holds it: no river changes that.
+        if let Some(had) = self.factory.water(&self.content, entity).filter(|_| !self.is_crank(entity)) {
             let percent = self.water_at(entity);
             if had != percent {
                 self.change(site, SiteChange::Flow { entity, percent });

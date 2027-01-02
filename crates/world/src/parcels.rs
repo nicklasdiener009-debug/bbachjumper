@@ -101,7 +101,10 @@ impl World {
         if self.parcel_stacks(who.team, stack) > u64::from(BAG_SLOTS) {
             return Err(Refusal::NoRoom {});
         }
-        let near = self.parcels.iter().filter(|(_, p)| p.team == who.team && p.pos.within(who.pos, HAND_REACH_MM));
+        let near = self
+            .parcels
+            .iter()
+            .filter(|(_, p)| p.team == who.team && p.pos.within(who.pos, self.arm(who.id, HAND_REACH_MM)));
         let near = near.min_by_key(|(id, p)| (p.pos.distance(who.pos), **id)).map(|(id, _)| *id);
         let (id, next) = match near {
             Some(id) => (id, self.next_entity),
@@ -142,7 +145,7 @@ impl World {
         if parcel.team != who.team {
             return Err(Refusal::NotYours {});
         }
-        if self.parcel_distance(parcel.pos, who.pos) > HAND_REACH_MM {
+        if self.parcel_distance(parcel.pos, who.pos) > self.arm(who.id, HAND_REACH_MM) {
             return Err(Refusal::TooFar {});
         }
         if stack.amount == 0 {
@@ -177,7 +180,7 @@ impl World {
     /// it, so that nothing can bury one.
     fn parcel_distance(&self, parcel: Pos, from: Pos) -> u64 {
         let mut far = parcel.distance(from);
-        self.building.solids(&body(parcel), &mut |b| far = far.min(b.distance(from)));
+        self.building.solids(&body(parcel, 1), &mut |b| far = far.min(b.distance(from)));
         far
     }
 
@@ -189,7 +192,7 @@ impl World {
             if floor >= pos.y {
                 continue;
             }
-            let Box3 { low, high } = body(pos);
+            let Box3 { low, high } = body(pos, 1);
             let below = Box3 { low: Pos { y: floor, ..low }, high: Pos { y: pos.y, ..high } };
             (&self.woods.cleared(&self.map), &self.building).solids(&below, &mut |b| {
                 // What it is inside of has been built over it, and doesn't hold it.

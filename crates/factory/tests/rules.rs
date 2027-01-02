@@ -346,13 +346,44 @@ fn fuel_burns_only_while_somebody_draws_power() {
     assert_eq!(l.put(1, "iron_ore", 1), Err(Refusal::NotPossibleHere {}));
     l.run(2000);
     assert_eq!((l.count(1, "barley"), l.pct(1)), (3, 100));
-    // Ten bars take 5 runs of 80 ticks; a barley lasts 120 ticks.
+    // Ten bars take 5 runs of 80 ticks. A barley lasts 120 ticks at full force, and the hearth asks
+    // for 5 of 24 kW: a quarter, in steps of a twentieth.
     l.put(2, "iron_ore", 15).unwrap();
     l.run(2000);
     let burnt = l.f.flows()[&l.item("barley")].burnt;
-    assert_eq!(l.count(2, "iron_bar"), if burnt == 3 { 8 } else { 10 }, "{burnt} burnt");
-    assert!(burnt == 3 || burnt == 4, "{burnt}");
+    assert_eq!((l.count(2, "iron_bar"), burnt), (10, 1));
     assert_conserved(&l.f, "at the end");
+}
+
+fn shaft_of(c: &Content, machine: &str) -> u8 {
+    let m = c.machine(c.find_machine(machine).unwrap()).unwrap();
+    m.ports.iter().position(|p| p.kind == PortKind::Shaft).unwrap() as u8
+}
+
+/// What the river gives costs nothing, so it goes first, and the fire burns for the rest.
+#[test]
+fn water_gives_before_the_fire() {
+    let burnt = |watts: u32, wheel: bool| {
+        let mut l = Lab::new();
+        l.c.recipes.iter_mut().for_each(|r| r.power_w = Some(watts));
+        l.machine(1, "wood_engine");
+        l.machine(2, "hearth");
+        l.recipe(2, "iron_bar").unwrap();
+        let shaft = shaft_of(&l.c, "wood_engine");
+        l.shaft(3, (1, shaft), (2, 2)).unwrap();
+        if wheel {
+            l.machine(4, "water_wheel");
+            l.shaft(5, (4, shaft_of(&l.c, "water_wheel")), (2, 3)).unwrap();
+        }
+        l.put(1, "oak_log", 50).unwrap();
+        l.put(2, "iron_ore", 100).unwrap();
+        l.run(30 * 80);
+        assert_eq!(l.pct(2), 100);
+        l.f.flows().get(&l.item("oak_log")).map_or(0, |f| f.burnt)
+    };
+    // 120 seconds, and a log burns 8 at full force.
+    assert_eq!((burnt(15_000, false), burnt(7_500, false)), (15, 8));
+    assert_eq!((burnt(15_000, true), burnt(47_500, true)), (0, 8));
 }
 
 #[test]
@@ -767,7 +798,7 @@ fn a_better_generator_burns_faster() {
         l.machine(2, "hearth");
         l.recipe(2, "iron_bar").unwrap();
         l.shaft(3, (1, 1), (2, 2)).unwrap();
-        l.c.recipes.iter_mut().for_each(|r| r.power_w = Some(26_000));
+        l.c.recipes.iter_mut().for_each(|r| r.power_w = Some(30_000));
         l.change(SiteChange::SetRecipe { entity: EntityId(2), recipe: None });
         l.recipe(2, "iron_bar").unwrap();
         if upgraded {
@@ -784,7 +815,7 @@ fn a_better_generator_burns_faster() {
         (pct, l.f.flows()[&barley].burnt)
     };
     let (plain, better) = (burnt(false), burnt(true));
-    assert_eq!((plain.0, better.0), (76, 100));
+    assert_eq!((plain.0, better.0), (80, 100));
     // Barley lasts 120 ticks, and then 120 / 1.4.
     assert_eq!((plain.1, better.1), (10, 14));
 }
@@ -798,6 +829,8 @@ fn quick_fuel_burns_to_the_drop() {
     l.c.items[usize::from(oil.0)].form = Form::Solid;
     let ticks = l.c.machines[engine].fuels.iter().find(|f| f.item == oil).unwrap().ticks;
     l.c.machines[engine].fuels.retain(|f| f.item == oil);
+    // At its best it gives just what the hearth asks for, so it burns as fast as it can.
+    l.c.machines[engine].generates_w = 1_500;
     let tiers = l.c.machines[engine].tiers.clone();
     l.machine(1, "oil_engine");
     l.machine(2, "hearth");
@@ -969,6 +1002,7 @@ fn an_engine_leaves_something_behind() {
     // Without its water, which would need pipes and a pump here.
     let great = l.c.find_machine("great_engine").unwrap();
     l.c.machines[usize::from(great.0)].needs.clear();
+    l.c.machines[usize::from(great.0)].generates_w = 5_000;
     l.f = ff_factory::Factory::new(&l.c, 1);
     l.machine(1, "great_engine");
     l.machine(2, "hearth");
@@ -1005,6 +1039,7 @@ fn an_engine_full_of_leftovers_stops() {
     let mut l = Lab::new();
     let great = l.c.find_machine("great_engine").unwrap();
     l.c.machines[usize::from(great.0)].needs.clear();
+    l.c.machines[usize::from(great.0)].generates_w = 5_000;
     let (cake, clinker) = (l.item("blackfire_cake"), l.item("clinker"));
     l.c.items[usize::from(clinker.0)].stack = 2;
     l.f = ff_factory::Factory::new(&l.c, 1);
@@ -1069,4 +1104,82 @@ fn a_blocked_line_fills_every_piece_and_the_posts_hold_nothing() {
     l.change(SiteChange::Remove { entity: EntityId(2) });
     assert_eq!(on_the_line(&l)[..9], [11; 9]);
     assert_conserved(&l.f, "with an open end");
+}
+
+/// The second the pin breaks in, to the tick: 15 seconds of too little hold, the 16th does not.
+#[test]
+fn a_pin_holds_for_15_seconds_and_no_longer() {
+    let mut l = benches(5);
+    l.online(0, true);
+    l.run(15 * 20);
+    assert_eq!(l.state(200), State::Slowed);
+    l.run(20);
+    assert_eq!(l.state(200), State::PinBroken);
+}
+
+/// When the last piece of fuel is burnt there is no supply at all, and that strains nothing.
+#[test]
+fn the_last_piece_of_fuel_breaks_no_pin() {
+    let mut l = Lab::new();
+    l.online(0, true);
+    l.machine(1, "horse_mill");
+    l.machine(2, "hearth");
+    l.recipe(2, "iron_bar").unwrap();
+    l.put(2, "iron_ore", 90).unwrap();
+    l.shaft(3, (1, 1), (2, 2)).unwrap();
+    l.put(1, "barley", 1).unwrap();
+    assert_eq!(l.breaks_after(2, 1000), None);
+    assert_eq!((l.state(2), l.state(1)), (State::NoPower, State::NoFuel));
+}
+
+/// Made, left and arrived are three counts. What leaves a mine arrives a belt's length later.
+#[test]
+fn made_left_and_arrived_are_counted_apart() {
+    let mut l = Lab::new();
+    l.machine(1, "water_wheel");
+    l.extractor(2, "mine_head_1", "iron_ore", 100).unwrap();
+    l.machine(3, "chest");
+    l.shaft(4, (1, 0), (2, 1)).unwrap();
+    l.belt(5, (2, 0), (3, 0), 20).unwrap();
+    l.run(20 * 20);
+    let (mine, chest) = (l.f.counted(EntityId(2)).unwrap(), l.f.counted(EntityId(3)).unwrap());
+    let (made, left) = (mine.made.unwrap(), mine.left);
+    assert!(left > 0 && made >= left && chest.arrived < left, "made {made}, left {left}, arrived {}", chest.arrived);
+    assert_eq!((chest.made, mine.whole, chest.arrived), (None, false, l.count(3, "iron_ore")));
+    l.run(6 * 60 * 20);
+    assert!(l.f.counted(EntityId(2)).unwrap().whole);
+    assert_eq!(l.loaded().counted(EntityId(3)).unwrap().arrived, 0, "counting starts anew after loading");
+}
+
+/// A store takes no more of a good than its limit says, from hands and belts alike, and keeps
+/// what it has. The limit is saved.
+#[test]
+fn a_store_takes_no_more_than_its_limit() {
+    let mut l = Lab::new();
+    l.machine(1, "chest");
+    l.machine(2, "chest");
+    let (ore, nail) = (l.item("iron_ore"), l.item("nail"));
+    let limit = |item, most| SiteChange::SetStoreLimit { entity: EntityId(2), item, most };
+    l.put(1, "iron_ore", 30).unwrap();
+    l.change(limit(Some(ore), Some(5)));
+    l.change(limit(None, Some(0)));
+    assert_eq!(l.put(2, "nail", 1), Err(Refusal::NoRoom {}), "nothing else");
+    assert_eq!(l.put(2, "iron_ore", 6), Err(Refusal::NoRoom {}));
+    l.belt(3, (1, 1), (2, 0), 20).unwrap();
+    l.run(40 * 20);
+    assert_eq!(l.count(2, "iron_ore"), 5);
+    assert_eq!(l.loaded().limits(EntityId(2)), [(None, 0), (Some(ore), 5)]);
+    // A wider limit wakes what waits on the belt.
+    l.change(limit(Some(ore), Some(8)));
+    l.run(40 * 20);
+    assert_eq!(l.count(2, "iron_ore"), 8);
+    l.change(limit(Some(ore), Some(2)));
+    assert_eq!(l.count(2, "iron_ore"), 8, "what is in it stays");
+    l.change(limit(None, None));
+    l.put(2, "nail", 1).unwrap();
+    assert_eq!(l.try_change(limit(Some(nail), None)), Err(Refusal::Invalid {}), "there is none");
+    assert_eq!(
+        l.try_change(SiteChange::SetStoreLimit { entity: EntityId(3), item: None, most: Some(1) }),
+        Err(Refusal::NotPossibleHere {})
+    );
 }

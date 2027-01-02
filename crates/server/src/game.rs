@@ -2,6 +2,7 @@
 //! carried out. Both change only by logged entries, so a crash never takes one without
 //! the other: a command that was carried out is known by its number ever after.
 
+use crate::invite::{Invite, Rights};
 use ff_api::{Command, PlayerCommand, PlayerId, Refusal, ServerCommand, TeamId, TripId};
 use ff_base::{hash32, wire_enum, wire_struct, Section, StateHash, Wire};
 use ff_content::{Content, ItemId};
@@ -17,6 +18,16 @@ use std::sync::Arc;
 const PEOPLE: u32 = 100;
 /// Only new rounds carry this section. Legacy replays must keep their original hashes.
 const DESTINATION: u32 = 31;
+
+/// Only a private home carries this section, so every other world keeps its hashes.
+const PRIVATE: u32 = 82;
+/// The invitations of a private home and the rights of those who came by one. Only there when there are some.
+const INVITED: u32 = 89;
+/// As many invitations may wait at once.
+const MOST_INVITES: usize = 32;
+/// Which land a private home was begun on: the hash of its map pack. Only private homes carry it, as other worlds have
+/// always gone on whatever the land became.
+const LAND: u32 = 90;
 
 /// Of the layout of this section. How to raise it: `tests/saves/README.md`.
 const PEOPLE_VERSION: u16 = 1;
@@ -47,6 +58,12 @@ wire_enum! {
         /// This token opens the name from now on. The server has checked that it may: at home the name was
         /// vacated and the code was right, and a round goes by what home says.
         7 Key { name: String, token: [u8; 32] },
+        /// The owner of a private home invites one person. A new invitation for a name replaces the last one.
+        8 Invite { name: String, code: JoinCode, rights: u8, until: u64 },
+        /// The owner takes an invitation back.
+        9 Revoke { name: String },
+        /// The owner changes what somebody may do.
+        10 Rights { name: String, rights: u8 },
     }
 }
 
@@ -135,6 +152,15 @@ pub(crate) fn destination(sections: &[Section]) -> Result<Option<StateHash>, Str
 pub struct Game {
     pub world: World,
     pub(crate) destination: Option<StateHash>,
+    /// The home of one team for good: no other team is founded here, and nobody raids it or from it.
+    private: bool,
+    /// The land that a private home was begun on, and whether the map of now is another.
+    land: Option<StateHash>,
+    land_changed: bool,
+    /// Of a private home, by the name of who is invited.
+    invites: BTreeMap<String, Invite>,
+    /// Of those who came by an invitation, or whose rights the owner changed. Everybody else has all.
+    rights: BTreeMap<String, u8>,
     /// By name: a name is used once in a world.
     people: BTreeMap<String, Person>,
     /// Of every team that has been founded.
@@ -145,6 +171,11 @@ impl Game {
     pub fn new(content: Arc<Content>, map: Arc<Map>, seed: u64) -> Result<Self, String> {
         Ok(Self {
             destination: None,
+            private: false,
+            land: None,
+            land_changed: false,
+            invites: BTreeMap::new(),
+            rights: BTreeMap::new(),
             world: World::new(content, map, seed)?,
             people: BTreeMap::new(),
             codes: BTreeMap::new(),
@@ -160,13 +191,46 @@ impl Game {
             let at = sections.iter().position(|s| s.id == DESTINATION).ok_or("missing destination")?;
             sections.remove(at);
         }
+        let private = sections.iter().position(|s| s.id == PRIVATE).map(|at| sections.remove(at));
+        if private.as_ref().is_some_and(|s| s.version != 1 || s.instance != 0 || !s.bytes.is_empty()) {
+            return Err("unknown kind of private home".into());
+        }
+        let invited = sections.iter().position(|s| s.id == INVITED).map(|at| sections.remove(at));
+        let (invites, rights) = match invited {
+            Some(s) if s.version != 1 || s.instance != 0 => return Err("unknown kind of invitations".into()),
+            Some(s) => Wire::from_bytes(&s.bytes).map_err(|e| format!("invitations: {e}"))?,
+            None => Default::default(),
+        };
+        let land = sections.iter().position(|s| s.id == LAND).map(|at| sections.remove(at));
+        let land = match land {
+            Some(s) if s.version != 1 || s.instance != 0 => return Err("unknown kind of land".into()),
+            Some(s) => Some(StateHash(s.bytes.as_slice().try_into().map_err(|_| "unknown kind of land")?)),
+            None => None,
+        };
+        let land_changed = land.is_some_and(|land| land != StateHash::of(&map.to_pack()));
         let at = sections.iter().position(|s| s.id == PEOPLE).ok_or("the list of people is missing")?;
         let list = sections.remove(at);
         if list.version != PEOPLE_VERSION {
             return Err(format!("the list of people has the unknown version {}", list.version));
         }
         let (people, codes) = Wire::from_bytes(&list.bytes).map_err(|e| format!("people: {e}"))?;
-        Ok(Self { destination, world: World::from_sections(content, map, &sections)?, people, codes })
+        let world = World::from_sections(content, map, &sections)?;
+        Ok(Self { destination, private: private.is_some(), land, land_changed, invites, rights, world, people, codes })
+    }
+
+    /// Only before anything is played here.
+    pub fn make_private(&mut self) {
+        self.private = true;
+        self.land = Some(StateHash::of(&self.world.map().to_pack()));
+    }
+
+    /// The map of now is not the one that this private home was begun on.
+    pub fn land_changed(&self) -> bool {
+        self.land_changed
+    }
+
+    pub fn is_private(&self) -> bool {
+        self.private
     }
 
     /// Does this name belong to somebody with another token?
@@ -187,13 +251,81 @@ impl Game {
         Some(self.world.players().get(self.people.get(name)?.player)?.team)
     }
 
+    pub(crate) fn invites(&self) -> impl Iterator<Item = (&String, &Invite)> {
+        self.invites.iter()
+    }
+
+    /// May a new invitation for this name be written down? Not for who comes in by their token already.
+    pub(crate) fn may_invite(&self, name: &str) -> bool {
+        self.private
+            && ff_players::good_name(name)
+            && crate::names::decent(name)
+            && !self.has_key(name)
+            && (self.invites.len() < MOST_INVITES || self.invites.contains_key(name))
+    }
+
+    pub(crate) fn rights_of(&self, name: &str) -> Rights {
+        self.rights.get(name).map_or(Rights::ALL, |r| Rights(*r))
+    }
+
+    pub(crate) fn rights_of_player(&self, player: PlayerId) -> Rights {
+        let name = self.people.iter().find(|(_, p)| p.player == player).map(|(name, _)| name.as_str());
+        name.map_or(Rights::ALL, |name| self.rights_of(name))
+    }
+
+    /// Somebody who came without a key of their own, by invitation if there is one.
+    fn use_invitation(&mut self, name: &str) {
+        if let Some(invite) = self.invites.remove(name) {
+            self.rights.insert(name.to_owned(), invite.rights);
+        }
+    }
+
     /// May this player come in? Asked before anything is noted, so that strangers don't
     /// fill the log. `code` is what they gave, `None` where every team is open to all.
-    pub fn may_join(&self, name: &str, team: TeamId, token: &[u8; 32], code: Option<&JoinCode>) -> Result<(), No> {
+    /// `now` is the time in seconds since 1970, by which invitations end.
+    pub fn may_join(
+        &self,
+        name: &str,
+        team: TeamId,
+        token: &[u8; 32],
+        code: Option<&JoinCode>,
+        now: u64,
+    ) -> Result<(), No> {
         if self.is_somebody_else(name, token) {
-            return Err(No::NotYou);
+            // A private home doesn't tell a stranger who plays here.
+            return Err(match code {
+                Some(code) if self.private && !code.is_empty() => No::WrongCode,
+                _ if self.private => No::NeedsCode,
+                _ => No::NotYou,
+            });
         }
         if self.has_key(name) {
+            return Ok(());
+        }
+        // A private home that somebody has begun: a new key comes by an invitation, and by nothing else.
+        if self.private && !self.codes.is_empty() {
+            let code = code.ok_or(No::NeedsCode)?;
+            if code.is_empty() {
+                return Err(No::NeedsCode);
+            }
+            let invited = self.invites.get(name).is_some_and(|i| &i.code == code && now < i.until);
+            if !invited {
+                return Err(No::WrongCode);
+            }
+            if !self.people.contains_key(name) {
+                if !ff_players::good_name(name) || !crate::names::decent(name) {
+                    return Err(No::BadName);
+                }
+                if team.0 != 0 {
+                    return Err(No::UnknownTeam);
+                }
+                if self.members(team) >= self.world.most_players() {
+                    return Err(No::TeamFull);
+                }
+                if self.people.len() >= MOST_PEOPLE {
+                    return Err(No::TooManyPlayers);
+                }
+            }
             return Ok(());
         }
         if self.people.contains_key(name) {
@@ -283,6 +415,7 @@ impl Game {
                 }
                 done
             }
+            Entry::Visit { .. } if self.private => Err(Refusal::NotPossibleHere {}),
             Entry::Visit { raid, name, trip, goods, token, run } => {
                 let visit =
                     ServerCommand::VisitRaid { raid: *raid, name: name.clone(), trip: *trip, goods: goods.clone() };
@@ -298,6 +431,7 @@ impl Game {
                 }
                 // Whoever is known stays in their team, whatever they ask for.
                 let team = self.team_of(name).unwrap_or(*team);
+                let comes_anew = !self.has_key(name);
                 let join = ServerCommand::Join { name: name.clone(), team };
                 let player = self.world.apply(&Command::Server { command: join })?.ok_or(Refusal::Invalid {})?;
                 let new = Person { player, token: *token, run: *run, done_by: *run, done: 0, answers: vec![] };
@@ -306,11 +440,16 @@ impl Game {
                 if let Some(code) = code {
                     self.codes.entry(team).or_insert_with(|| code.clone());
                 }
+                if comes_anew {
+                    self.use_invitation(name);
+                }
                 Ok(())
             }
             Entry::Vacate { name, code } => {
                 let team = self.team_of(name);
                 self.people.get_mut(name).ok_or(Refusal::Invalid {})?.token = NOBODY;
+                self.invites.remove(name);
+                self.rights.remove(name);
                 if let Some(old) = team.and_then(|team| self.codes.get_mut(&team)) {
                     *old = code.clone();
                 }
@@ -318,6 +457,23 @@ impl Game {
             }
             Entry::Key { name, token } => {
                 self.people.get_mut(name).ok_or(Refusal::Invalid {})?.token = *token;
+                self.use_invitation(name);
+                Ok(())
+            }
+            Entry::Invite { name, code, rights, until } => {
+                if !self.may_invite(name) {
+                    return Err(Refusal::Invalid {});
+                }
+                let invite = Invite { code: code.clone(), rights: *rights, until: *until };
+                self.invites.insert(name.clone(), invite);
+                Ok(())
+            }
+            Entry::Revoke { name } => self.invites.remove(name).map(|_| ()).ok_or(Refusal::Invalid {}),
+            Entry::Rights { name, rights } => {
+                if !self.private || !self.people.contains_key(name) {
+                    return Err(Refusal::Invalid {});
+                }
+                self.rights.insert(name.clone(), *rights);
                 Ok(())
             }
             Entry::Move { player, command } => self.act(*player, command),
@@ -338,6 +494,13 @@ impl Game {
     }
 
     fn act(&mut self, player: PlayerId, command: &PlayerCommand) -> Result<(), Refusal> {
+        // Whoever wants to be raided and to raid plays in a shared world.
+        if self.private && matches!(command, PlayerCommand::SignUp { .. } | PlayerCommand::Cross { .. }) {
+            return Err(Refusal::NotPossibleHere {});
+        }
+        if self.private && !self.rights_of_player(player).allow(command) {
+            return Err(Refusal::NotYours {});
+        }
         self.world.apply(&Command::Player { player, command: command.clone() }).map(|_| ())
     }
 }
@@ -379,6 +542,16 @@ impl State for Game {
         self.codes.put(&mut bytes);
         if let Some(hash) = self.destination {
             all.push(Section { id: DESTINATION, instance: 0, version: 1, bytes: hash.0.to_vec() });
+        }
+        if self.private {
+            all.push(Section { id: PRIVATE, instance: 0, version: 1, bytes: vec![] });
+        }
+        if let Some(land) = self.land {
+            all.push(Section { id: LAND, instance: 0, version: 1, bytes: land.0.to_vec() });
+        }
+        if !self.invites.is_empty() || !self.rights.is_empty() {
+            let invited = (self.invites.clone(), self.rights.clone());
+            all.push(Section { id: INVITED, instance: 0, version: 1, bytes: invited.to_bytes() });
         }
         all.push(Section { id: PEOPLE, instance: 0, version: PEOPLE_VERSION, bytes });
         all

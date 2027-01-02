@@ -17,7 +17,9 @@ use crate::{LoadError, World};
 use ff_api::{Audience, Axis, Event, GearCode, PlayerId, Refusal};
 use ff_base::{wire_struct, Bad, Pos, Reader, Wire, STEPS_PER_SECOND};
 use ff_combat::maths::{self, MM};
-use ff_combat::{wound, Field, Fight, Fighter, Gear, Input, Rules, Tuned, What, FISTS, MOST_FIGHTERS, PARTS_OF_BODY};
+use ff_combat::{
+    wound, Field, Fight, Fighter, Gear, Input, Reach, Rules, Tuned, What, FISTS, MOST_FIGHTERS, PARTS_OF_BODY,
+};
 use ff_content::{Ability, Content, ItemId, Sum, Treatment, When};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -116,6 +118,8 @@ pub(crate) struct Body {
 #[derive(Clone)]
 pub struct Fights {
     pub(crate) rules: Rules,
+    /// Steps of a place in one millimetre of who fights. Not part of the state.
+    pub(crate) scale: i32,
     /// The step of the world at which the clock of all fights stood at 0.
     began: u64,
     pub(crate) groups: Vec<Group>,
@@ -140,9 +144,10 @@ pub struct Fights {
 }
 
 impl Fights {
-    pub(crate) fn new(content: &Content) -> Result<Self, LoadError> {
+    pub(crate) fn new(content: &Content, scale: i32) -> Result<Self, LoadError> {
         Ok(Self {
             rules: Field::rules(Rules::new(content)?),
+            scale,
             began: 0,
             groups: vec![],
             wishes: BTreeMap::new(),
@@ -232,6 +237,7 @@ impl Fights {
             .flat_map(|(g, group)| group.who.iter().enumerate().map(move |(i, id)| (*id, (g, i))))
             .collect();
         // who holds everybody near them in a fight: a drawn sword, or a blow whose end is still open
+        let far = self.scale as u32;
         let holds = |id: PlayerId| {
             draws == Some(id)
                 || place.get(&id).is_some_and(|&(g, i)| {
@@ -250,8 +256,8 @@ impl Fights {
             while let Some(&(id, pos)) = who.get(next) {
                 next += 1;
                 let joins = |(other, at): &(&PlayerId, &Pos)| {
-                    within(pos, **at, NEAR_MM)
-                        && within(middle, **at, WIDE_MM)
+                    within(pos, **at, NEAR_MM * far)
+                        && within(middle, **at, WIDE_MM * far)
                         && (armed.contains(&id) || armed.contains(other))
                 };
                 let room = MOST_FIGHTERS - who.len();
@@ -263,11 +269,12 @@ impl Fights {
             let ids: Vec<PlayerId> = who.iter().map(|(id, _)| *id).collect();
             // the same people as before, and still near the middle: nothing changes
             let same = place.get(first).map(|(g, _)| *g).filter(|g| old[*g].who == ids);
-            if let Some(g) = same.filter(|g| who.iter().all(|(_, at)| within(old[*g].field.middle, *at, FAR_MM))) {
+            if let Some(g) = same.filter(|g| who.iter().all(|(_, at)| within(old[*g].field.middle, *at, FAR_MM * far)))
+            {
                 groups.push(Err(g));
                 continue;
             }
-            let field = Field { middle };
+            let field = Field::around(middle, self.scale);
             let clock = (step - self.began) as u32;
             // whoever is new comes from a fight of their own
             let alone = |id: PlayerId| {
@@ -545,10 +552,11 @@ impl Fights {
     }
 
     /// Bytes may come from a damaged file: they are checked and never cause a panic. `step` is the world's.
-    pub(crate) fn read(content: &Content, step: u64, r: &mut Reader) -> Result<Self, Bad> {
+    pub(crate) fn read(content: &Content, scale: i32, step: u64, r: &mut Reader) -> Result<Self, Bad> {
         let rules = Field::rules(Rules::new(content).map_err(|_| Bad::Value)?);
         let mut new = Self {
             rules,
+            scale,
             began: Wire::get(r)?,
             groups: vec![],
             wishes: <_>::default(),
@@ -564,7 +572,7 @@ impl Fights {
         };
         let mut seen = BTreeSet::new();
         for _ in 0..r.length()? {
-            let field = Field { middle: Wire::get(r)? };
+            let field = Field { middle: Wire::get(r)?, scale };
             let group = Group { field, who: Wire::get(r)?, fight: Wire::get(r)? };
             let good = !group.who.is_empty()
                 && group.who.is_sorted()
@@ -595,7 +603,7 @@ impl Fights {
         self.groups.iter().all(|g| {
             g.who.iter().zip(&g.fight.fighters).all(|(id, f)| {
                 let there = at(*id).filter(|p| g.field.holds(*p));
-                there.is_some_and(|p| f.bare || within(g.field.stands(f).0, p, 3000))
+                there.is_some_and(|p| f.bare || within(g.field.stands(f).0, p, 3000 * self.scale as u32))
             })
         })
     }
@@ -620,6 +628,11 @@ fn within(a: Pos, b: Pos, mm: u32) -> bool {
 const FALLS: i32 = 1500 * 65536 / STEPS_PER_SECOND as i32;
 
 impl World {
+    /// A fight of its own around this place.
+    pub(crate) fn field_at(&self, middle: Pos) -> Field {
+        Field::around(middle, self.scale())
+    }
+
     /// Everybody whose body stands here can be in a fight. Who rides can't, for now.
     fn look_around(&mut self, draws: Option<PlayerId>) {
         let riders: BTreeSet<PlayerId> = self.animals.carried().collect();
@@ -639,7 +652,7 @@ impl World {
         if self.fights.is_armed(who.id) {
             return Err(Refusal::Busy {});
         }
-        let wet = self.players.get(who.id).is_some_and(|p| ff_players::swims(p.pos, &*self.map));
+        let wet = self.players.get(who.id).is_some_and(|p| ff_players::swims(p.pos, self.scale(), &*self.map));
         // a drawn weapon starts a fall anew, so it can't be drawn on the way down
         let falls = self.players.motion(who.id).is_some_and(|m| m.up < -FALLS);
         if wet || falls || self.animals.carries(who.id) {
@@ -816,7 +829,8 @@ impl World {
         for g in &mut self.fights.groups {
             for (i, id) in g.who.iter().enumerate() {
                 let f = &g.fight.fighters[i];
-                let swims = !f.bare && !is_guard(*id) && ff_players::swims(g.field.stands(f).0, &*self.map);
+                let swims =
+                    !f.bare && !is_guard(*id) && ff_players::swims(g.field.stands(f).0, g.field.scale, &*self.map);
                 if swims && g.fight.sheathe(i) {
                     self.fights.wishes.remove(id);
                 }
@@ -858,7 +872,8 @@ impl World {
                 // somebody who is gone holds the sword and does nothing, see `let_go`
                 let input = wishes.get(id).copied().unwrap_or_default().input(began);
                 // who swims has no hand free for a weapon, see `put_away_in_water`
-                let swims = !f.bare && !is_guard(*id) && ff_players::swims(g.field.stands(f).0, &*self.map);
+                let swims =
+                    !f.bare && !is_guard(*id) && ff_players::swims(g.field.stands(f).0, g.field.scale, &*self.map);
                 if swims {
                     input.calmed(f.phase)
                 } else {
@@ -867,16 +882,18 @@ impl World {
             })
             .collect();
         let who = &g.who;
-        let wounds = |a: usize, b: usize| self.takes_life(who[a], who[b]);
+        let armed: Vec<bool> = g.fight.fighters.iter().map(|f| !f.bare).collect();
+        let reach = |a: usize, b: usize| self.reach_of((who[a], armed[a]), (who[b], armed[b]));
         let solids = (&self.woods.cleared(&self.map), &self.building);
-        let water = ff_players::Afloat(&*self.map);
+        let water = ff_players::Afloat(&*self.map, g.field.scale);
         let falls: Vec<i64> = g.fight.fighters.iter().map(|f| f.fall).collect();
         let still: Vec<bool> = g.fight.fighters.iter().map(|f| f.dodge <= 0).collect();
-        let events = g.field.step(&mut g.fight, &self.fights.rules, &water, &solids, &wounds, &input);
+        let events = g.field.step(&mut g.fight, &self.fights.rules, &water, &solids, &reach, &input);
         let dodges = g.who.iter().zip(&g.fight.fighters).zip(still).filter(|((_, f), still)| *still && f.dodge > 0);
         blows.dodged.extend(dodges.map(|((id, _), _)| *id));
         for ((id, f), fall) in g.who.iter().zip(&g.fight.fighters).zip(falls).filter(|((_, f), _)| !f.bare) {
-            if f.alive && fall > 0 && f.fall == 0 && !ff_players::swims(g.field.stands(f).0, &*self.map) {
+            if f.alive && fall > 0 && f.fall == 0 && !ff_players::swims(g.field.stands(f).0, g.field.scale, &*self.map)
+            {
                 blows.landed.push((*id, u32::try_from(fall / MM).unwrap_or(0)));
             }
         }
@@ -956,6 +973,29 @@ impl World {
         }
     }
 
+    /// The one rule for whatever somebody does to somebody else: blades, arrows, spells, flasks and what gear does all ask
+    /// here before they wound, push, stagger or break off anything.
+    pub(crate) fn reach(&self, by: PlayerId, who: PlayerId) -> Reach {
+        self.reach_of((by, self.fights.is_armed(by)), (who, self.fights.is_armed(who)))
+    }
+
+    /// The same where it is known already who has a weapon in the hand.
+    fn reach_of(&self, (by, draws): (PlayerId, bool), (who, answers): (PlayerId, bool)) -> Reach {
+        if self.takes_life(by, who) {
+            return Reach::Wounds;
+        }
+        // Where nothing is at stake only those touch each other who all have a weapon in the hand. Whoever builds, gathers
+        // or walks by has no part in it. The guard to practise with stands there to be struck.
+        let practice = self.round().is_none() && !is_watch(by) && !is_watch(who);
+        let ready = |id: PlayerId, armed: bool| armed || is_guard(id) && !is_stray(id);
+        let both = ready(by, draws) && ready(who, answers) && !(is_guard(by) && is_guard(who));
+        if by != who && practice && both {
+            Reach::Pushes
+        } else {
+            Reach::Nothing
+        }
+    }
+
     /// Does a blade of `by` take life from `who`? Outside of raids and expeditions no player takes any
     /// from another at home, except where the content says so. The strays of the night do.
     pub(crate) fn takes_life(&self, by: PlayerId, who: PlayerId) -> bool {
@@ -981,7 +1021,7 @@ impl World {
         let place = self.fights.place(who);
         let mut struck = match place {
             Some((g, i)) => self.fights.groups[g].fight.fighters[i],
-            None => self.fights.newcomer(who, body, &Field { middle: body.pos }),
+            None => self.fights.newcomer(who, body, &self.field_at(body.pos)),
         };
         let pct = self.number("spike_wound_pct", 20) as i64 * i64::from(trap_pct) / 100;
         // a blow takes ten times its damage from a life of a thousand times the number

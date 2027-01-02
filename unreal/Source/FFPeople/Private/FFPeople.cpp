@@ -1,5 +1,6 @@
 #include "FFPeople.h"
 
+#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -13,6 +14,7 @@
 #include "FFLinkSubsystem.h"
 #include "FFLook.h"
 #include "FFVillagers.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
@@ -42,6 +44,12 @@ namespace
 	constexpr double ApprenticeTall = 0.9;
 	bool IsApprentice(uint32 Player) { return Player >= FF_APPRENTICES && Player < Villagers; }
 	constexpr double Peopled = 90.0; // metres
+	/// What the Smith and the Millwright have each: with hair, with the cap and for under a helmet, the same for under armour,
+	/// then the armour, and what fills its gaps.
+	constexpr const TCHAR* GuildNames[] = {TEXT(""), TEXT("_cap"), TEXT("_helm"), TEXT("_field"), TEXT("_cap_field"), TEXT("_helm_field"),
+		TEXT("_padded_head"), TEXT("_padded_body"), TEXT("_padded_limbs"), TEXT("_riveted_head"), TEXT("_riveted_body"), TEXT("_riveted_limbs"),
+		TEXT("_plate_head"), TEXT("_plate_body"), TEXT("_plate_limbs"), TEXT("_liner_body"), TEXT("_liner_limbs"), TEXT("_liner_team")};
+	constexpr int32 GuildParts = UE_ARRAY_COUNT(GuildNames), GuildField = 3, GuildArmour = 6, GuildLiner = 15, GuildTeam = 17;
 
 	template <class T> T* Asset(const TCHAR* Name)
 	{
@@ -155,6 +163,13 @@ bool AFFPeople::Load()
 		OtherFaces.Add(Asset<USkeletalMesh>(Name));
 	}
 	check(OtherFaces.Num() == FFLook::Faces - 1);
+	for (const TCHAR* Who : {TEXT("smith"), TEXT("wright")})
+	{
+		for (const TCHAR* Name : GuildNames)
+		{
+			Guild.Add(Asset<USkeletalMesh>(*FString::Printf(TEXT("SK_guild_%s%s"), Who, Name)));
+		}
+	}
 	for (const TCHAR* Name : {TEXT("SK_villager"), TEXT("SK_villager_soft"), TEXT("SK_villager_old")})
 	{
 		VillageBodies.Add(Asset<USkeletalMesh>(Name));
@@ -205,7 +220,7 @@ bool AFFPeople::Load()
 		{
 			// On a ladder the hands hold the rungs a little under the eyes: of somebody who looks level they are lifted into the picture.
 			// A swing goes from behind the head to the feet, so what counts is where the blow lands: a little below the middle.
-			New->Below[I] = I >= uint32(Does::Opening) ? ActBelow(Does(I)) : Does(I) == Does::Climbing ? 52.f : Does(I) == Does::Chopping ? 59.f : Does(I) == Does::Mining ? 66.f : FMath::RadiansToDegrees(New->Moves.Below(Does(I)));
+			New->Below[I] = I >= uint32(Does::Opening) && I <= uint32(Does::Shrinking) ? ActBelow(Does(I)) : Does(I) == Does::Climbing ? 52.f : Does(I) == Does::Chopping ? 59.f : Does(I) == Does::Mining || Does(I) == Does::Digging ? 66.f : Does(I) == Does::Reaping ? 62.f : FMath::RadiansToDegrees(New->Moves.Below(Does(I)));
 		}
 		Arms = NewBody(Mesh);
 		ArmsTool = NewTool();
@@ -408,11 +423,11 @@ void AFFPeople::Paint(UMeshComponent* On, const UObject* Mesh, uint32 Metal, uin
 		const FString Name = Slots[Slot].ToString();
 		const auto Is = [&Name](const TCHAR* Start) { return Name.StartsWith(Start); };
 		// The longsword has its edges apart. Shafts are of wood or cast iron, and all fittings are cast.
-		const bool bMail = Is(TEXT("mail"));
-		const uint32 Which = bMail || Is(TEXT("steel")) || Is(TEXT("edge")) || Is(TEXT("plate")) ? Metal
+		const bool bMail = Is(TEXT("mail")) || Is(TEXT("links"));
+		const uint32 Which = bMail || Is(TEXT("steel")) || Is(TEXT("edge")) || Is(TEXT("plate")) || Is(TEXT("pewter")) ? Metal
 			: Is(TEXT("wood")) || Is(TEXT("iron_cast")) ? Handle
-			: Is(TEXT("leather")) || Is(TEXT("quilt")) || Is(TEXT("hide_dark")) ? Cloth : 0;
-		const bool bBlack = Is(TEXT("black")), bPlate = Is(TEXT("plate"));
+			: Is(TEXT("leather")) || Is(TEXT("quilt")) || Is(TEXT("hide_dark")) || Is(TEXT("felt")) ? Cloth : 0;
+		const bool bBlack = Is(TEXT("black")) || Is(TEXT("gunmetal")), bPlate = Is(TEXT("plate")) || Is(TEXT("pewter"));
 		const bool bBare = bScratched && Which == 0 && (bBlack || bPlate || Is(TEXT("steel"))); // as the mesh has it
 		if ((Which == 0 && !bBare) || Which > UE_ARRAY_COUNT(All))
 		{
@@ -503,9 +518,18 @@ void AFFPeople::Dress(FPerson& One, const FfBody& Is, const FFPerson::Fighting* 
 	const uint32 Tint = FFVillage::Dyes + FMath::Min(Look.Tint, FFVillage::Hairs - 1);
 	// The body of the worker has a cap with brown hair of its own, also from afar.
 	const bool bOwnCap = !Look.bBare && !Look.Face && !Look.Tint;
+	// The Smith and the Millwright have their own of everything. Without their models they look like anybody else.
+	const auto OfGuild = [this, &Look](int32 Which) -> USkeletalMesh*
+	{
+		const int32 At = (Look.Figure - 1) * GuildParts + Which;
+		return Look.Figure > 0 && Guild.IsValidIndex(At) ? Guild[At].Get() : nullptr;
+	};
+	// Armour goes over clothes that are made for it, which also fill what has none.
+	const bool bField = Tier(1) || Tier(2);
+	USkeletalMesh* const Figure = OfGuild((bField ? GuildField : 0) + (Tier(0) ? 2 : Look.bBare ? 0 : 1));
 	for (int32 Part = 0; Part < 3; ++Part)
 	{
-		if (Part == 0 && !Tier(0) && !bOwnCap)
+		if (!Figure && Part == 0 && !Tier(0) && !bOwnCap)
 		{
 			// No braid through a breastplate.
 			const Cut Hair = Hairs[FMath::Min(Look.Hair, FFLook::Hairs - 1)];
@@ -514,15 +538,23 @@ void AFFPeople::Dress(FPerson& One, const FfBody& Is, const FFPerson::Fighting* 
 		}
 		USkeletalMeshComponent* Piece = Worn[One.Body * 3 + Part];
 		USkeletalMesh* Mesh = Tier(Part) ? Armour[(Tier(Part) - 1) * 3 + Part].Get() : nullptr;
+		if (Figure)
+		{
+			Mesh = Tier(Part) ? OfGuild(GuildArmour + (Tier(Part) - 1) * 3 + Part) : bField && Part ? OfGuild(GuildLiner + Part - 1) : nullptr;
+		}
+		if (!Tier(Part))
+		{
+			ShowPlates(Piece, nullptr, 0); // it may have been worn armour
+		}
 		Put(Piece, Mesh);
-		if (Mesh)
+		if (Mesh && Tier(Part))
 		{
 			PaintShell(Piece, Mesh, Tier(Part), Wears->Shell[Part], Wears->Plates[Part]);
 			ShowPlates(Piece, Mesh, Wears->Plates[Part]);
 		}
 	}
 	USkeletalMeshComponent* Cloth = Sashes[One.Body];
-	USkeletalMesh* Sash = Tier(1) ? HipCloth.Get() : Kerchief.Get();
+	USkeletalMesh* Sash = Figure && bField ? OfGuild(GuildTeam) : Tier(1) ? HipCloth.Get() : Kerchief.Get();
 	const bool bAnew = One.Team != Is.team || Cloth->GetSkeletalMeshAsset() != Sash;
 	Put(Cloth, Sash);
 	if (bAnew && Sash)
@@ -534,8 +566,19 @@ void AFFPeople::Dress(FPerson& One, const FfBody& Is, const FFPerson::Fighting* 
 		}
 	}
 	// A helmet of iron closes over the chin.
-	const bool bChin = Look.Beard && FFLook::Bearded(Look.Face) && Tier(0) < 2;
+	const bool bChin = !Figure && Look.Beard && FFLook::Bearded(Look.Face) && Tier(0) < 2;
 	Wear(Beards[One.Body], bChin ? int32(Chins[Look.Beard - 1]) : INDEX_NONE, Tint);
+	if (Figure)
+	{
+		// Close by and far off the same: Unreal has simpler ones of it.
+		USkeletalMeshComponent* Body = Bodies[One.Body];
+		if (Body->GetSkeletalMeshAsset() != Figure)
+		{
+			Body->SetSkeletalMeshAsset(Figure);
+		}
+		Tone(Body, Is.look);
+		return;
+	}
 	Undress(One, Is.look, Tier(0) || !bOwnCap);
 }
 
@@ -741,13 +784,15 @@ void AFFPeople::Remember(const FfFrame& Frame)
 		}
 		const bool bAcross = Is.turn & 1;
 		// The poses count x to the north, y up and z to the east.
-		const double Half[3] = {(bAcross ? Size->X : Size->Z) / 2000.0, 0.0, (bAcross ? Size->Z : Size->X) / 2000.0};
-		const double At[3] = {Is.pos.z / 1000.0, Is.pos.y / 1000.0, Is.pos.x / 1000.0};
+		const double M = FFPerson::Metre() / 1000.0;
+		const double Half[3] = {(bAcross ? Size->X : Size->Z) * M / 2.0, 0.0, (bAcross ? Size->Z : Size->X) * M / 2.0};
+		const FVector Foot = FFPlace::Vector(Is.pos) / 100.0;
+		const double At[3] = {Foot.X, Foot.Z, Foot.Y};
 		FInside::FThing& Thing = In->Things.FindOrAdd(Is.entity);
 		for (int32 K = 0; K < 3; ++K)
 		{
 			Thing.Low[K] = At[K] - Half[K];
-			Thing.High[K] = K == 1 ? At[K] + Size->Y / 1000.0 : At[K] + Half[K];
+			Thing.High[K] = K == 1 ? At[K] + Size->Y * M : At[K] + Half[K];
 		}
 	}
 }
@@ -881,7 +926,7 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 	static_assert(UE_ARRAY_COUNT(Looks) == UE_ARRAY_COUNT(Doings));
 	for (int32 I = 0; I < int32(UE_ARRAY_COUNT(Looks)); ++I)
 	{
-		const double X = Lineup->X + (I - 4.5) * 1.1, Z = Lineup->Y + 5.0;
+		const double X = Lineup->X + (I - 4.5) * 1.1 / FFPerson::Metre(), Z = Lineup->Y + 5.0 / FFPerson::Metre();
 		FfBody Body = {};
 		Body.player = FF_APPRENTICES - 1 - uint32(I); // the highest of players: above are the apprentices and the villagers
 		Body.team = uint32(I / 5);
@@ -900,6 +945,92 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 	}
 }
 
+/// Only with -FFRoutes=eight, taps or sizes, for films: two players go that way across the view of somebody who looks north.
+void AFFPeople::AddSelf(const FfFrame& Frame, TArray<FfBody>& To) const
+{
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
+	const UCameraComponent* Camera = Pawn && Player->GetViewTarget() == Pawn ? Pawn->FindComponentByClass<UCameraComponent>() : nullptr;
+	const FfMe& Me = Frame.me;
+	if (!Camera || !Camera->ComponentHasTag(TEXT("FFBehind")) || Me.player < 0)
+	{
+		return;
+	}
+	FfBody Own = {};
+	Own.player = uint32(Me.player);
+	Own.turn = Me.turn;
+	Own.moving = Frame.moving;
+	Own.team = Frame.team->team;
+	Own.feet = Me.feet;
+	Own.look_up = Me.look_up;
+	Own.doing = Me.doing;
+	Own.doing_since = Me.doing_since;
+	Own.at = Me.at;
+	Own.in_hand = Me.in_hand;
+	FMemory::Memcpy(Own.worn, Me.worn, sizeof(Own.worn));
+	Own.look = Me.look;
+	Own.arm_at = Me.arm_at;
+	Own.arm_carries = Me.arm_carries;
+	Own.plates = Me.plates;
+	Own.arm = Me.arm;
+	Own.arm_does = Me.arm_does;
+	Own.body = Me.body;
+	Own.body_before = Me.body_before;
+	Own.body_changed = Me.body_changed;
+	To.Add(Own);
+}
+
+void AFFPeople::AddWalkers(const UFFLinkSubsystem& Link, const FfFrame& Frame, TArray<FfBody>& To)
+{
+	static const std::vector<FFPerson::Leg>* const Way = []() -> const std::vector<FFPerson::Leg>*
+	{
+		FString Name;
+		FParse::Value(FCommandLine::Get(), TEXT("FFRoutes="), Name);
+		return Name == TEXT("eight") ? &FFPerson::Eight : Name == TEXT("taps") ? &FFPerson::Taps : Name == TEXT("sizes") ? &FFPerson::Sizes : nullptr;
+	}();
+	if (!Way || Frame.me.player < 0)
+	{
+		return;
+	}
+	const double Now = FFPerson::Now(Frame);
+	if (In->WalkSince < 0.0)
+	{
+		In->WalkSince = Now;
+		In->WalkFrom = FFPlace::Vector(Frame.me.feet) / 100.0;
+	}
+	for (int32 I = 0; I < int32(UE_ARRAY_COUNT(In->Walkers)); ++I)
+	{
+		FFPerson::Walker& Is = In->Walkers[I];
+		// The second one a moment later, or both would look like one.
+		Is.Go(*Way, Now - In->WalkSince - 0.35 * I);
+		const double Small = Way == &FFPerson::Sizes ? 0.4 : 1.0;
+		const double North = In->WalkFrom.X + (6.0 + 2.6 * I) * Small + Is.X, East = In->WalkFrom.Y - 6.0 * Small + Is.Z;
+		FfBody Body = {};
+		Body.player = FF_APPRENTICES - 20 - uint32(I);
+		Body.team = uint32(I);
+		Body.feet.x = East / FFPerson::Metre();
+		Body.feet.z = North / FFPerson::Metre();
+		Body.feet.y = Link.Library().height(Link.Client(), FFPerson::Steps(East), FFPerson::Steps(North)) / 1000.0;
+		Body.turn = FFPlace::Turn(90.0 - FMath::RadiansToDegrees(double(Is.Yaw)));
+		Body.moving = Is.bMoves ? FF_WALKS : 0;
+		Body.in_hand = -1;
+		const double Bites = In->WalkSince + 0.35 * I + Is.Ate;
+		if (Is.Ate >= 0.0 && Now - Bites < FFPerson::Takes(FFPerson::Does::Shrinking))
+		{
+			Body.doing = FFPerson::LastTold; // shrinking
+			Body.doing_since = uint64(Bites * 20.0);
+			Body.in_hand = Link.Library().find(Link.Client(), FF_ITEM, "millcap_bite");
+		}
+		for (int32& Piece : Body.worn)
+		{
+			Piece = -1;
+		}
+		Body.look = FFLook::Packed(I == 0 ? FFLook::Choices{0, 0, 0, 0, 0, 0, 0, false} : FFLook::Choices{1, 2, 1, 1, 4, 2, 0, true});
+		FFPerson::SetSize(Body, Is.Size);
+		To.Add(Body);
+	}
+}
+
 /// The people of the villages and the town near the eyes. Nobody else knows them.
 void AFFPeople::AddVillagers(const UFFLinkSubsystem& Link, const FfFrame& Frame, const FVector& From, TArray<FfBody>& To) const
 {
@@ -909,7 +1040,7 @@ void AFFPeople::AddVillagers(const UFFLinkSubsystem& Link, const FfFrame& Frame,
 	for (int32 Place = 0; Place < In->Places.Num(); ++Place)
 	{
 		const FfSettlement& Is = In->Places[Place];
-		const double East = Is.x / 1000.0, North = Is.z / 1000.0;
+		const double East = Is.x / 1000.0 * FFPerson::Metre(), North = Is.z / 1000.0 * FFPerson::Metre();
 		const FFVillage::Kinds Kind = FFVillage::Kinds(FMath::Min(Is.town, 2u));
 		// Unreal: X north, Y east, in centimetres.
 		if (FMath::Square(From.X / 100.0 - North) + FMath::Square(From.Y / 100.0 - East) > Peopled * Peopled)
@@ -922,13 +1053,13 @@ void AFFPeople::AddVillagers(const UFFLinkSubsystem& Link, const FfFrame& Frame,
 			const auto Way = [&Link, East, North](const FFVillage::Point& A, const FFVillage::Point& B)
 			{
 				int32 Points[64];
-				const auto Mm = [](double Metres) { return FMath::RoundToInt32(Metres * 1000.0); };
+				const auto Mm = [](double Metres) { return FFPerson::Steps(Metres); };
 				const size_t Count = Link.Library().way(Link.Client(), Mm(East + A.East), Mm(North + A.North), Mm(East + B.East), Mm(North + B.North), Points, 32);
 				std::vector<FFVillage::Point> Path;
 				// More corners than fit: no way, rather than half of one.
 				for (size_t I = 0; Count <= 32 && I < Count; ++I)
 				{
-					Path.push_back({Points[2 * I] / 1000.0 - East, Points[2 * I + 1] / 1000.0 - North});
+					Path.push_back({Points[2 * I] / 1000.0 * FFPerson::Metre() - East, Points[2 * I + 1] / 1000.0 * FFPerson::Metre() - North});
 				}
 				return Path;
 			};
@@ -944,9 +1075,9 @@ void AFFPeople::AddVillagers(const UFFLinkSubsystem& Link, const FfFrame& Frame,
 			Beside.Then = Time;
 			Beside.Talks = Now.bTalks ? FFVillage::Talks(uint32(Place + 1), FFVillage::Count(Kind), Index, Time) : 0;
 			const double X = East + Now.East + Beside.Way.East, Z = North + Now.North + Beside.Way.North;
-			Body.feet.x = float(X);
-			Body.feet.z = float(Z);
-			Body.feet.y = float(Link.Library().height(Link.Client(), FMath::RoundToInt32(X * 1000.0), FMath::RoundToInt32(Z * 1000.0)) / 1000.0);
+			Body.feet.x = X / FFPerson::Metre();
+			Body.feet.z = Z / FFPerson::Metre();
+			Body.feet.y = Link.Library().height(Link.Client(), FFPerson::Steps(X), FFPerson::Steps(Z)) / 1000.0;
 			Body.turn = uint32(FMath::Fmod(Now.Heading / (2.0 * UE_DOUBLE_PI) + 2.0, 1.0) * 65536.0);
 			// Nobody crouches in a long skirt: those do something with their hands instead.
 			const bool bSkirt = FFVillage::ClothesOf(uint32(Place + 1), uint32(Index)).Hips == int(FFVillage::Folk::Kirtle);
@@ -985,6 +1116,8 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 	TArray<FfBody> Everybody(Frame.bodies, int32(Frame.body_count));
 	AddVillagers(Link, Frame, From, Everybody);
 	AddLineup(Link, Frame, Everybody);
+	AddWalkers(Link, Frame, Everybody);
+	AddSelf(Frame, Everybody);
 	double GleamAway = SeenTo;
 	bool bGleams = false;
 	for (const FfBody& Is : Everybody)
@@ -995,13 +1128,15 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		const FfPoint& Feet = Ride ? (*Ride)->feet : Is.feet;
 		const FVector At = FFPlace::Vector(Feet);
 		(Ride ? One.Rode : One.Stood) = At;
-		const double Away = FVector::Dist(At, From);
+		const double Size = FFPerson::SizeOf(Is);
+		// Who is small looks as somebody does who is so much farther away.
+		const double Away = FVector::Dist(At, From) / Size;
 		// One light for the nearest carrier: a raid has only one key part out at a time.
 		if (Away < GleamAway && FFPerson::Of(Is, Frame).bCarries)
 		{
 			GleamAway = Away;
 			bGleams = true;
-			Gleam->SetWorldLocation(At + FVector(0.0, 0.0, 125.0));
+			Gleam->SetWorldLocation(At + FVector(0.0, 0.0, 125.0 * Size));
 		}
 		if (Hidden.Contains(Is.player) || Away > SeenTo)
 		{
@@ -1024,7 +1159,7 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			}
 			One.Tall = One.Wears ? One.Wears->Tall : IsApprentice(Is.player) ? ApprenticeTall : 1.0;
 			One.Wide = One.Wears ? One.Tall * One.Wears->Wide : One.Tall;
-			Bodies[One.Body]->SetWorldScale3D(FVector(One.Wide, One.Wide, One.Tall));
+			One.Space = {};
 		}
 		USkeletalMeshComponent* Body = Bodies[One.Body];
 		if (!One.Wears && Is.player < FF_APPRENTICES)
@@ -1034,9 +1169,14 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			if (One.Wide != Built)
 			{
 				One.Wide = bNew ? Built : FMath::FInterpConstantTo(One.Wide, Built, double(Time), 0.15);
-				Body->SetWorldScale3D(FVector(One.Wide, One.Wide, One.Tall));
 			}
 		}
+		if (const FVector Scale(One.Wide * Size, One.Wide * Size, One.Tall * Size); Body->GetRelativeScale3D() != Scale)
+		{
+			Body->SetWorldScale3D(Scale);
+		}
+		const double Here[3] = {At.X / 100.0, At.Z / 100.0, At.Y / 100.0};
+		One.Space.Be(Here, One.Wide * Size, One.Tall * Size);
 		UStaticMeshComponent* Tool = Tools[One.Body];
 		const double Yaw = FFPlace::Yaw(Ride ? (*Ride)->heading : Is.turn);
 
@@ -1072,7 +1212,12 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		// To the nearest picture, not always to the one after.
 		if (bNew || One.Waited >= Every - Time * 0.5f)
 		{
-			const Work Now = FFPerson::Of(Is, Frame);
+			Work Now = FFPerson::Of(Is, Frame);
+			if (char Name[64] = {}; Now.What == Does::Gathering && Now.InHand >= 0)
+			{
+				Link.Library().name(Link.Client(), FF_ITEM, Now.InHand, Name, sizeof(Name));
+				Now.What = FFPerson::ByTool(Now.What, Name);
+			}
 			// Whoever wasn't seen for a while, or got on or off, is there at once.
 			const float Until = bNew || One.Waited > 0.25f || One.bRode != (Ride != nullptr) ? 0.f : Every;
 			const FFPerson::Fighting Fight = Sword ? One.Stop.Step(FFPerson::Held(*Sword), One.Waited) : FFPerson::Fighting{};
@@ -1081,25 +1226,26 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			Seen What;
 			// Unreal's X, Z and Y are x, y and z of the poses.
 			// Who is smaller takes smaller steps: the pose is worked out in a world as much larger.
-			const double Metre = 100.0 * One.Wide, High = 100.0 * One.Tall;
-			What.X = At.X / Metre;
-			What.Y = At.Z / High;
-			What.Z = At.Y / Metre;
+			const FFPerson::BodySpace& Space = One.Space;
+			const double Wide = 100.0 * Space.Size[0], High = 100.0 * Space.Size[1];
+			What.X = Space.To(0, Here[0]);
+			What.Y = Space.To(1, Here[1]);
+			What.Z = Space.To(2, Here[2]);
 			if (One.Wears)
 			{
 				What.Talks = In->Beside.FindOrAdd(Is.player).Talks;
 				FVector Watcher = From;
 				for (size_t I = 0; I < Frame.body_count; ++I)
 				{
-					const FVector Theirs = FFPlace::Vector(Frame.bodies[I].feet) + FVector(0.0, 0.0, 165.0);
+					const FVector Theirs = FFPlace::Vector(Frame.bodies[I].feet) + FVector(0.0, 0.0, 165.0 * FFPerson::SizeOf(Frame.bodies[I]));
 					Watcher = FVector::Dist(Theirs, At) < FVector::Dist(Watcher, At) ? Theirs : Watcher;
 				}
 				// A little farther on the way out, or they would look away and back at the border.
 				One.bMeets = FVector::Dist2D(Watcher, At) < (One.bMeets ? 650.0 : 500.0) && FMath::Abs(Watcher.Z - At.Z) < 400.0;
 				What.bMeets = One.bMeets;
-				What.EyesX = Watcher.X / Metre;
-				What.EyesY = Watcher.Z / High;
-				What.EyesZ = Watcher.Y / Metre;
+				What.EyesX = Space.To(0, Watcher.X / 100.0);
+				What.EyesY = Space.To(1, Watcher.Z / 100.0);
+				What.EyesZ = Space.To(2, Watcher.Y / 100.0);
 			}
 			What.Yaw = Wrap(float(FMath::DegreesToRadians(90.0 - Yaw)));
 			What.Seconds = One.Waited;
@@ -1111,9 +1257,9 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			What.What = Sword && Now.What != Does::Unsheathing ? Does::Nothing : Now.What;
 			What.Fight = Fight;
 			const FVector Came = (Ride ? One.Stood : One.Rode) - At;
-			What.FromX = Came.Y / Metre;
+			What.FromX = Came.Y / Wide;
 			What.FromY = Came.Z / High;
-			What.FromZ = Came.X / Metre;
+			What.FromZ = Came.X / Wide;
 			// This pose is reached so much later, and then the blow has to be there.
 			What.For = Now.For + Until;
 			What.Gesture = Now.Gesture;
@@ -1121,7 +1267,8 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			// The driver of a steam wagon stands on its deck.
 			if (Ride && In->Wagons.Contains((*Ride)->id))
 			{
-				What.Y += WagonDeck / One.Tall;
+				What.Y += WagonDeck * FFPerson::Metre() / Space.Size[1];
+				What.bBraces = true; // knees soft, as on anything that moves underfoot
 			}
 			What.bRows = Ride && In->Skiffs.Contains((*Ride)->id);
 			if (const FFFHorses::FSkiff* Skiff = What.bRows ? Link.Horses.Skiffs.Find((*Ride)->entity) : nullptr)
@@ -1131,20 +1278,21 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 			What.bWithTool = Now.InHand >= 0;
 			What.bCarries = Now.bCarries || (Ride && !What.bRows && !In->Mounts.Contains((*Ride)->id)); // hands on the cart
 			const float* Seat = Ride ? Link.Horses.Seats.Find((*Ride)->entity) : nullptr;
-			What.Seat = Ride && In->Mounts.Contains((*Ride)->id) ? (Seat ? *Seat : Saddle) : 0.f;
+			What.Seat = Ride && In->Mounts.Contains((*Ride)->id) ? float((Seat ? *Seat : Saddle) / Size) : 0.f;
 			if (const FInside::FThing* Thing = In->Things.Find(Now.At))
 			{
 				What.bHasThing = true;
 				for (int32 K = 0; K < 3; ++K)
 				{
-					What.Low[K] = Thing->Low[K];
-					What.High[K] = Thing->High[K];
+					What.Low[K] = Space.To(K, Thing->Low[K]);
+					What.High[K] = Space.To(K, Thing->High[K]);
 				}
-				What.RungsFrom = Thing->Low[1];
+				What.RungsFrom = What.Low[1];
 			}
-			const auto Land = [&Link, Mm = One.Wide * 1000.0, High = One.Tall * 1000.0](double North, double East)
+			const auto Land = [&Link, Space](double North, double East)
 			{
-				return float(Link.Library().height(Link.Client(), FMath::RoundToInt32(East * Mm), FMath::RoundToInt32(North * Mm)) / High);
+				const int32 High = Link.Library().height(Link.Client(), FFPerson::Steps(Space.Back(2, East)), FFPerson::Steps(Space.Back(0, North)));
+				return float(Space.To(1, High / 1000.0 * FFPerson::Metre()));
 			};
 			// On a floor or stairs the land says nothing about where the feet stand.
 			const bool bOnLand = What.bSwims || (Away < SimplerFrom[1] && FMath::Abs(Land(What.X, What.Z) - What.Y) < 0.06);
@@ -1192,19 +1340,38 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		}
 		const Stand& Shows = One.Shown.Now;
 		// Whoever is struck down tips over backwards, and gets up again the same way; who reels only leans.
-		One.Down = FMath::FInterpConstantTo(One.Down, Sword && Sword->doing == FF_LIES ? 1.f : 0.f, Time, 1.8f);
-		One.Back = FMath::FInterpTo(One.Back, Sword && Sword->doing == FF_REELS ? 1.f : 0.f, Time, 8.f);
+		One.Down = FMath::FInterpConstantTo(One.Down, Sword && (Sword->doing == FF_LIES || FFPerson::Grips::Lies(Sword->doing)) ? 1.f : 0.f, Time, Sword && Sword->doing == FFPerson::Grips::Rises ? 1.f / FFPerson::Grips::Rise : 1.8f);
+		One.Back = FMath::FInterpTo(One.Back, Sword && (Sword->doing == FF_REELS || Sword->doing == FFPerson::Grips::IsCarried) ? 1.f : 0.f, Time, 8.f);
+		// A roll is once round the own length.
+		const bool bRolls = Sword && Sword->doing == FFPerson::Grips::RollsAway;
+		const double Rolled = bRolls ? 2.0 * UE_DOUBLE_PI * FMath::SmoothStep(0.f, FFPerson::Grips::Roll, Sword->since) : 0.0;
 		// The horse is drawn where it is now, so its rider is, too.
-		FVector Where = Ride ? At : FVector(Shows.X * One.Wide, Shows.Z * One.Wide, Shows.Y * One.Tall) * 100.0;
+		FVector Where = Ride ? At : FVector(One.Space.Back(0, Shows.X), One.Space.Back(2, Shows.Z), One.Space.Back(1, Shows.Y)) * 100.0;
 		const double Faces = Ride ? Yaw : 90.0 - FMath::RadiansToDegrees(double(Shows.Yaw));
 		const double Tip = 88.0 * FMath::InterpEaseIn(0.f, 1.f, One.Down, 2.f) + 12.0 * One.Back * (1.f - One.Down);
-		Where.Z += 14.0 * One.Down;
+		Where.Z += 14.0 * Size * One.Down;
 		One.Jerk.Step(Time);
 		// About the feet. Leaning ahead is a pitch down, leaning to the right a roll with the clock.
 		const FQuat Jerk = FRotator(-FMath::RadiansToDegrees(One.Jerk.Ahead), 0.0, FMath::RadiansToDegrees(One.Jerk.Right)).Quaternion();
 		const FQuat Facing = FRotator(0.0, Faces, 0.0).Quaternion();
 		const FQuat Leans = Facing * Jerk * Facing.Inverse();
-		const FQuat Stands = Tip > 0.01 ? FRotator(Tip, Faces, 0.0).Quaternion() * FRotator(0.0, -90.0, 0.0).Quaternion() : FQuat(FFPersonSpace::Facing(Faces));
+		FQuat Stands = Tip > 0.01 ? FRotator(Tip, Faces, 0.0).Quaternion() * FRotator(0.0, -90.0, 0.0).Quaternion() * FQuat(FVector::UpVector, Rolled) : FQuat(FFPersonSpace::Facing(Faces));
+		// Who lies on the open land lies along its slope, and gets up out of it.
+		if (One.Down > 0.01f)
+		{
+			const auto GroundAt = [&Link](const FVector& Place) // height of the land in centimetres
+			{
+				return Link.Library().height(Link.Client(), FFPerson::Steps(Place.Y / 100.0), FFPerson::Steps(Place.X / 100.0)) / 1000.0 * FFPerson::Metre() * 100.0;
+			};
+			const double Feet_ = GroundAt(Where), Length_ = 170.0 * Size;
+			const FVector HeadWay = Stands.RotateVector(FVector::UpVector).GetSafeNormal2D();
+			if (FMath::Abs(Where.Z - 14.0 * Size * One.Down - Feet_) < 15.0 && !HeadWay.IsNearlyZero())
+			{
+				const double Rises = FMath::Clamp((GroundAt(Where + HeadWay * Length_) - Feet_) / Length_, -0.6, 0.6);
+				const FQuat Along = FQuat::FindBetweenNormals(HeadWay, FVector(HeadWay.X, HeadWay.Y, Rises).GetSafeNormal());
+				Stands = FQuat::Slerp(FQuat::Identity, Along, One.Down) * Stands;
+			}
+		}
 		Body->SetWorldLocationAndRotation(Where, Leans * Stands);
 		if (UFFPersonBody* Drawn = Cast<UFFPersonBody>(Body->GetAnimInstance()))
 		{
@@ -1218,6 +1385,12 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		if (Sword)
 		{
 			Arm(Tool, Extras[One.Body], FFPerson::Held(*Sword), Shows.Bones);
+			// Hands that hold another one hold no weapon.
+			if (Sword->doing >= FFPerson::Grips::HasHold)
+			{
+				Tool->SetVisibility(false);
+				Extras[One.Body]->SetVisibility(false);
+			}
 			// Nothing is in the hand before it has reached over the shoulder for it.
 			if (One.bDraws)
 			{
@@ -1245,9 +1418,10 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		}
 		else if (!bMachine)
 		{
-			if (Sword && Away < SimplerFrom[1])
+			// The armour of the Smith and the Millwright only gets scratched.
+			if (Sword && Away < SimplerFrom[1] && !FFLook::Of(Is.look).Figure)
 			{
-				LosePlates(Link, One.Plates, Wears, Where, Leans * Stands, Shows.Bones);
+				LosePlates(Link, One.Plates, Wears, Where, Leans * Stands, Size, Shows.Bones);
 			}
 			Dress(One, Is, Sword ? &Wears : nullptr, Away < SimplerFrom[1]);
 			if (Is.player >= Villagers && Is.player < 0x80000000u)

@@ -1,10 +1,11 @@
 //! How a world is written and read, and where every item went.
 
 use crate::fires::Fires;
+use crate::tracks::Tracks;
 use crate::woods::Woods;
 use crate::{Fights, LoadError, World};
 use ff_animals::{Animals, Carts, Rules};
-use ff_api::{Box3, BuildKind, Look, PlayerId, Refusal, SiteChange, SiteId, Solids};
+use ff_api::{BodySize, Box3, BuildKind, Look, PlayerId, Refusal, SiteChange, SiteId, Solids};
 use ff_base::{wire_struct, Bad, Reader, Renumber, Section, Wire};
 use ff_building::{Building, Shape};
 use ff_content::{Content, ItemId};
@@ -14,7 +15,7 @@ use ff_terrain::Map;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-struct Foundations<'a>(&'a Map);
+pub(crate) struct Foundations<'a>(pub(crate) &'a Map);
 
 impl Solids for Foundations<'_> {
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
@@ -67,6 +68,8 @@ const MARKS: u32 = 18;
 /// The market's prices and what was made and sold since its last bell. Only there once
 /// somebody has.
 const MARKET: u32 = 20;
+/// What teams have seen with their own eyes. Only there when somebody has.
+const TRACES: u32 = 86;
 /// Chosen maker's marks. Only there when a team has chosen one.
 const CRESTS: u32 = 22;
 /// Chests at places that were taken from. Only there when there are some.
@@ -98,6 +101,10 @@ const GROUND: u32 = 78;
 const GROWN: u32 = 79;
 /// What teams work towards. Only there while one has a goal.
 const AIMS: u32 = 80;
+/// Patches that carts have worn. Only there when there are some.
+const TRACKS: u32 = 87;
+/// Who holds which hand crank. Only there when somebody does.
+const CRANKS: u32 = 95;
 /// What players have chosen to fight with and wear. Only there when somebody has chosen.
 const GEAR: u32 = 15;
 /// Arrows in the air. Only there when there are some.
@@ -116,6 +123,8 @@ const ALARM: u32 = 35;
 const VILLAGES: u32 = 41;
 /// Felled trees and broken rocks. Only there when there are some.
 const WOODS: u32 = 48;
+/// What is left in the trunks that lie there. Only there while one does.
+const TRUNKS: u32 = 85;
 /// The chests of a round and how far its teams are. Rounds from before that have goods in the round itself.
 const SPOILS: u32 = 43;
 /// Wolves and angry boar. Only there while some are.
@@ -159,11 +168,17 @@ const FLOCKS: u32 = 74;
 /// How the great clock was turned. Only there once it was.
 const HOUR: u32 = 75;
 const NEEDS: u32 = 76;
+/// The steps of a place in a millimetre of the land, and who is small. Only where one of the two is not as usual.
+const SCALE: u32 = 83;
+/// Public works that somebody brought goods for. Only there once somebody has.
+const WORKS: u32 = 88;
+/// Coins the shop has taken. Only there once somebody has bought.
+const RETIRED: u32 = 93;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 70] = [
+const LAYOUTS: [(u32, u16); 77] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -192,6 +207,7 @@ const LAYOUTS: [(u32, u16); 70] = [
     (SPELLS, 1),
     (PIECES, 1),
     (MARKS, 1),
+    (TRACES, 1),
     (CARRIED, 1),
     (WILD, 2),
     (ALARM, 1),
@@ -234,6 +250,12 @@ const LAYOUTS: [(u32, u16); 70] = [
     (GROUND, 1),
     (GROWN, 1),
     (AIMS, 1),
+    (TRACKS, 1),
+    (WORKS, 1),
+    (TRUNKS, 1),
+    (CRANKS, 1),
+    (SCALE, 1),
+    (RETIRED, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -273,6 +295,10 @@ fn read<T>(
 }
 
 impl World {
+    fn small(&self) -> impl Iterator<Item = PlayerId> + '_ {
+        self.players.all().filter(|(_, p)| p.size == BodySize::Small).map(|(id, _)| id)
+    }
+
     /// The whole state. Events and changes that nobody has taken yet are not in it.
     pub fn sections(&self) -> Vec<Section> {
         (0..self.section_count()).map(|n| self.section(n)).collect()
@@ -308,6 +334,7 @@ impl World {
             !self.fights.spells().is_empty(),
             self.fights.has_pieces(),
             !self.marks.is_empty(),
+            !self.traces.is_empty(),
             !self.carried.is_empty(),
             !self.wild.is_quiet(),
             self.expedition.is_some(),
@@ -350,6 +377,12 @@ impl World {
             self.grounds != Default::default(),
             !self.grown.is_empty(),
             !self.aims.is_empty(),
+            !self.tracks.is_empty(),
+            !self.built.is_empty(),
+            !self.woods.trunks().is_empty(),
+            !self.cranks.is_empty(),
+            self.scale() != 1 || self.small().next().is_some(),
+            self.retired > 0,
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -409,6 +442,7 @@ impl World {
             CRESTS => self.crests.put(out),
             CACHES => self.emptied.put(out),
             WOODS => self.woods.write(out),
+            TRUNKS => self.woods.trunks().put(out),
             LOOKS => self.looks.iter().map(|(p, look)| (*p, look.bytes())).collect::<BTreeMap<_, _>>().put(out),
             FINDS => self.finds.put(out),
             BLUEPRINTS => self.hunts.put(out),
@@ -421,7 +455,11 @@ impl World {
             GROUND => self.grounds.put(out),
             GROWN => self.grown.put(out),
             AIMS => self.aims.put(out),
+            TRACKS => self.tracks.squares().put(out),
+            CRANKS => self.cranks.put(out),
+            SCALE => (self.scale(), self.small().collect::<BTreeSet<_>>()).put(out),
             MARKS => self.marks.put(out),
+            TRACES => self.traces.put(out),
             CARRIED => self.carried.put(out),
             WANTS => self.expedition.as_ref().expect("round section").wants.put(out),
             WAGONS => self.expedition.as_ref().expect("round section").wagons.put(out),
@@ -443,6 +481,8 @@ impl World {
             FIRES => self.fires.squares().put(out),
             FLOCKS => self.flocks.write(out),
             HOUR => self.hour.put(out),
+            WORKS => self.built.put(out),
+            RETIRED => self.retired.put(out),
             NEEDS => self.needs.put(out),
             WAKING => self.waking.put(out),
             DEALS => self.deals.put(out),
@@ -465,6 +505,15 @@ impl World {
                 return Err(format!("section {}/{} is there twice", s.id, s.instance));
             }
         }
+        // The land comes at the scale of its pack; the world says how much finer it is built on.
+        let (scale, small) = match parts.remove(&(SCALE, 0)) {
+            Some(bytes) => read::<(i32, BTreeSet<PlayerId>)>("scale", bytes, None, Wire::get)?,
+            None => (1, BTreeSet::new()),
+        };
+        let map = match map.scale() == scale {
+            true => map,
+            false => Arc::new(map.at_scale(&content, scale).map_err(|e| format!("scale: {e}"))?),
+        };
         let round = parts.remove(&(ROUND, 0));
         let trips = parts.remove(&(TRIPS, 0));
         let alarm = parts.remove(&(ALARM, 0));
@@ -475,6 +524,7 @@ impl World {
         let crests = parts.remove(&(CRESTS, 0));
         let emptied = parts.remove(&(CACHES, 0));
         let woods = parts.remove(&(WOODS, 0));
+        let trunks = parts.remove(&(TRUNKS, 0));
         let looks = parts.remove(&(LOOKS, 0));
         let finds = parts.remove(&(FINDS, 0));
         let hunts = parts.remove(&(BLUEPRINTS, 0));
@@ -486,11 +536,14 @@ impl World {
         let ground = parts.remove(&(GROUND, 0));
         let grown = parts.remove(&(GROWN, 0));
         let aims = parts.remove(&(AIMS, 0));
+        let tracks = parts.remove(&(TRACKS, 0));
+        let cranks = parts.remove(&(CRANKS, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
         let arrows = parts.remove(&(ARROWS, 0));
         let spells = parts.remove(&(SPELLS, 0));
         let marks = parts.remove(&(MARKS, 0));
+        let traces = parts.remove(&(TRACES, 0));
         let carried = parts.remove(&(CARRIED, 0));
         let homecomings = parts.remove(&(HOMECOMINGS, 0));
         let wants = parts.remove(&(WANTS, 0));
@@ -523,6 +576,8 @@ impl World {
         let flocks = parts.remove(&(FLOCKS, 0));
         let hour = parts.remove(&(HOUR, 0));
         let needs = parts.remove(&(NEEDS, 0));
+        let built = parts.remove(&(WORKS, 0));
+        let retired = parts.remove(&(RETIRED, 0));
         let waking = parts.remove(&(WAKING, 0));
         let deals = parts.remove(&(DEALS, 0));
         let mut part =
@@ -544,18 +599,25 @@ impl World {
             return Err("core: a number is out of range".into());
         }
         let c = Arc::clone(&world.content);
-        world.players = read("players", part(PLAYERS, 0)?, names, |r| Players::read(&c, r))?;
+        let scale = world.scale();
+        world.players = read("players", part(PLAYERS, 0)?, names, |r| Players::read(&c, scale, r))?;
+        for player in small {
+            if world.players.get(player).is_none() {
+                return Err("scale: a player that there is not".into());
+            }
+            world.players.set_size(player, BodySize::Small);
+        }
         // The reader already gives today's numbers, so progress needs no table of its own.
         let now = world.tick();
         world.progress = read("progress", part(PROGRESS, 0)?, names, |r| Progress::read(&c, now, r))?;
         world.building = read("building", part(BUILDING, 0)?, names, |r| Building::read(&c, r))?;
-        let rules = Rules::new(&c)?;
+        let rules = Rules::new(&c, world.scale())?;
         world.animals = read("animals", part(ANIMALS, 0)?, names, |r| Animals::read(rules, &c, next_entity, r))?;
         world.carts = read("carts", part(CARTS, 0)?, names, |r| Carts::read(&c, next_entity, now, r))?;
         let new = world.hours.clone();
         world.hours = read("raids", part(RAIDS, 0)?, names, |r| new.read(now, r))?;
         if let Ok(bytes) = part(FIGHTS, 0) {
-            world.fights = read("fights", bytes, None, |r| Fights::read(&c, step, r))?;
+            world.fights = read("fights", bytes, None, |r| Fights::read(&c, scale, step, r))?;
         }
         if let Some(bytes) = gear {
             read("gear", bytes, None, |r| world.fights.read_gear(r))?;
@@ -661,6 +723,9 @@ impl World {
         }
         if let Some(bytes) = woods {
             world.woods = Woods::new(read("woods", bytes, None, Wire::get)?);
+            if let Some(bytes) = trunks {
+                world.woods.lay(read("trunks", bytes, None, Wire::get)?);
+            }
             if !world.woods_fit() {
                 return Err("woods: not possible".into());
             }
@@ -674,6 +739,13 @@ impl World {
         }
         if let Some(bytes) = orders {
             read("orders", bytes, names, |r| world.contracts.read(r))?;
+        }
+        if let Some(bytes) = built {
+            world.built = read("works", bytes, names, Wire::get)?;
+            world.settle_works();
+        }
+        if let Some(bytes) = retired {
+            world.retired = read("money", bytes, None, Wire::get)?;
         }
         if let Some(bytes) = folk {
             world.folk = read("folk", bytes, names, Wire::get)?;
@@ -691,6 +763,9 @@ impl World {
             // Content may have changed since then.
             world.settle_aims();
         }
+        if let Some(bytes) = cranks {
+            world.cranks = read("cranks", bytes, None, Wire::get)?;
+        }
         if let Some(bytes) = grown {
             world.grown = read("grown", bytes, None, Wire::get)?;
             if !world.grown_fits() {
@@ -706,6 +781,9 @@ impl World {
         }
         if let Some(bytes) = marks {
             world.marks = read("marks", bytes, None, Wire::get)?;
+        }
+        if let Some(bytes) = traces {
+            world.traces = read("traces", bytes, names, Wire::get)?;
         }
         if let Some(bytes) = wounds {
             read("wounds", bytes, None, |r| world.fights.read_wounds(step, r))?;
@@ -805,6 +883,12 @@ impl World {
         if let Some(bytes) = flocks {
             let longest = world.led_longest();
             world.flocks = read("flocks", bytes, None, |r| crate::flocks::Flocks::read(step, longest, &world.wild, r))?;
+        }
+        if let Some(bytes) = tracks {
+            world.tracks = Tracks::new(read("tracks", bytes, None, Wire::get)?);
+            if world.tracks.is_empty() || !world.tracks_fit() {
+                return Err("tracks: not possible".into());
+            }
         }
         if let Some(bytes) = fires {
             world.fires = Fires::new(read("fires", bytes, None, Wire::get)?);
@@ -936,6 +1020,9 @@ impl World {
             return Err("spiders: they don't fit to the rest".into());
         }
         self.outlines_fit()?;
+        if !self.traces_fit() {
+            return Err("traces: they don't fit to the rest".into());
+        }
         if !self.marks_fit() {
             return Err("marks: they don't fit to the rest".into());
         }

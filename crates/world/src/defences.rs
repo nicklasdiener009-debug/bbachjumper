@@ -233,7 +233,8 @@ impl World {
                     continue;
                 }
                 let blind = tower && self.in_smoke(alarm.pos);
-                let sees = |p: Pos| alarm.pos.distance(p) <= self.hours.rules.mirror_mm && self.tower_sees(alarm, p);
+                let sees =
+                    |p: Pos| alarm.pos.distance(p) <= self.far(self.hours.rules.mirror_mm) && self.tower_sees(alarm, p);
                 let seen: Vec<bool> = there.iter().map(|(_, p, _)| tower && !blind && sees(*p)).collect();
                 let count = seen.iter().filter(|s| **s).count().min(255) as u8;
                 let bell = alarms.iter().find(|a| a.on.tool == Tool::Bell {} && a.on.site == alarm.on.site);
@@ -241,8 +242,10 @@ impl World {
                     let sign = match alarm.on.tool {
                         Tool::Tripwire {} if pos.within(alarm.pos, WIRE_MM) => Sign::Through,
                         Tool::SpikeBed {} | Tool::Snare {} if self.steps_on(player, alarm.on.id) => Sign::Through,
-                        Tool::Geese {} => Sign::Near { mm: alarm.pos.distance(pos), soft },
-                        Tool::Mirror {} if seen => Sign::Seen { mm: alarm.pos.distance(pos), raiders: count },
+                        Tool::Geese {} => Sign::Near { mm: alarm.pos.distance(pos) / self.far(1), soft },
+                        Tool::Mirror {} if seen => {
+                            Sign::Seen { mm: alarm.pos.distance(pos) / self.far(1), raiders: count }
+                        }
                         Tool::Dogs {} => Sign::Scent { at: self.map.site_at(pos.x, pos.z) },
                         _ => continue,
                     };
@@ -260,7 +263,7 @@ impl World {
         let Some(Shape::Block { kind: BuildKind::Structure { id }, .. }) = shape else { return false };
         let high = self.content.structure(*id).map_or(0, |s| s.size.y);
         let mirrors = tower.pos.plus(Pos::new(0, high - MIRRORS_MM, 0));
-        !self.building.wall_between(mirrors, at.plus(Pos::new(0, HEAD_MM, 0)), tower.on.id)
+        !self.building.wall_between(mirrors, at.plus(Pos::new(0, self.far(HEAD_MM), 0)), tower.on.id)
     }
 
     /// A blow against a wall of a site is heard by its bells.
@@ -404,7 +407,7 @@ impl World {
             if self.is_mounted(who.id) || !self.players.get(who.id).is_some_and(|p| p.input.still()) {
                 return Err(Refusal::Busy {});
             }
-            self.over_the_wall(who.pos, target).ok_or(Refusal::Blocked {})?;
+            self.over_the_wall(who, target).ok_or(Refusal::Blocked {})?;
         }
         let trick = self.content.item(item).and_then(|i| trick(&i.id)).ok_or(Refusal::NotPossibleHere {})?;
         let mut bag = self.players.get(who.id).ok_or(Refusal::NoSuchThing {})?.bag.clone();
@@ -428,7 +431,7 @@ impl World {
                 let who = self.players.get(player).map(|p| Who { id: player, team: p.team, pos: p.pos });
                 // They may have been moved, or something stands in the way by now. Then the hook is lost all the same.
                 let who = who.filter(|w| !self.is_mounted(player) && self.within_grasp(*w, tool).is_ok());
-                if let Some(up) = who.and_then(|w| self.over_the_wall(w.pos, tool)) {
+                if let Some(up) = who.and_then(|w| self.over_the_wall(w, tool)) {
                     self.players.put(player, up);
                 }
             }
@@ -440,7 +443,8 @@ impl World {
     /// Where somebody lands who climbs this wall with a hook from here: on top of it, or on the sill of an opening
     /// above it. The rope hangs down outside, so nothing may jut out over their head, and it is only so long. Nor may
     /// anything stand between the top of the rope and that place, such as a higher wall in front.
-    fn over_the_wall(&self, from: Pos, wall: EntityId) -> Option<Pos> {
+    fn over_the_wall(&self, who: Who, wall: EntityId) -> Option<Pos> {
+        let (from, factor) = (who.pos, self.factor(who.id));
         if self.building.is_broken(wall) {
             return None;
         }
@@ -449,18 +453,18 @@ impl World {
         };
         let space = Box3::standing(pos, self.content.structure(id)?.size, turn);
         let onto = |at: i32, low: i32, high: i32| {
-            let edge = ONTO_MM.min((high - low) / 2);
+            let edge = self.arm(who.id, ONTO_MM).min((high - low) / 2);
             at.clamp(low + edge, high - edge)
         };
         let (x, z) = (onto(from.x, space.low.x, space.high.x), onto(from.z, space.low.z, space.high.z));
-        let most = from.y.saturating_add(self.number("raid_hook_reach_mm", 9000) as i32);
-        let heights = (space.high.y.max(from.y)..=most).step_by(100);
-        let up = heights.into_iter().map(|y| Pos::new(x, y, z)).find(|to| self.is_free(*to))?;
+        let most = from.y.saturating_add(self.arm(who.id, self.number("raid_hook_reach_mm", 9000)) as i32);
+        let heights = (space.high.y.max(from.y)..=most).step_by(self.arm(who.id, 100));
+        let up = heights.into_iter().map(|y| Pos::new(x, y, z)).find(|to| self.is_free(*to, factor))?;
         let top = Pos::new(from.x, up.y, from.z);
-        let rope = Box3 { high: body(top).high, ..body(from) };
+        let rope = Box3 { high: body(top, factor).high, ..body(from, factor) };
         let across = (0..=ACROSS_STEPS).map(|n| {
             let part = |a: i32, b: i32| a + (b - a) * n / ACROSS_STEPS;
-            body(Pos::new(part(top.x, up.x), up.y, part(top.z, up.z)))
+            body(Pos::new(part(top.x, up.x), up.y, part(top.z, up.z)), factor)
         });
         let mut free = true;
         for space in across.chain([rope]) {
@@ -519,9 +523,9 @@ impl World {
         done
     }
 
-    pub(crate) fn is_free(&self, pos: Pos) -> bool {
+    pub(crate) fn is_free(&self, pos: Pos, factor: i32) -> bool {
         let mut free = true;
-        (&self.woods.cleared(&self.map), &self.building).solids(&body(pos), &mut |_| free = false);
+        (&self.woods.cleared(&self.map), &self.building).solids(&body(pos, factor), &mut |_| free = false);
         free
     }
 
@@ -529,11 +533,12 @@ impl World {
     pub(crate) fn arrive_at_stone(&mut self, player: PlayerId) {
         let Some(team) = self.players.get(player).map(|p| p.team) else { return };
         if let Some(stone) = self.homing_stone(team) {
-            let beside = [(0, BESIDE_MM), (BESIDE_MM, 0), (0, -BESIDE_MM), (-BESIDE_MM, 0)].map(|(x, z)| {
+            let off = self.arm(player, BESIDE_MM);
+            let beside = [(0, off), (off, 0), (0, -off), (-off, 0)].map(|(x, z)| {
                 let (x, z) = (stone.x + x, stone.z + z);
                 Pos::new(x, stone.y.max(self.map.floor(Pos::new(x, stone.y, z))), z)
             });
-            let free = beside.into_iter().find(|pos| self.is_free(*pos));
+            let free = beside.into_iter().find(|pos| self.is_free(*pos, self.factor(player)));
             self.players.put(player, free.unwrap_or(beside[0]));
             self.stand_free(player);
         }

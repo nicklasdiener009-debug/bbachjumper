@@ -58,7 +58,7 @@ impl Offline {
             // Nobody else has said so before.
             let _ = factory.change(&view.content, site, &online);
         }
-        let animals = Rules::new(&view.content).ok().map(Animals::new);
+        let animals = Rules::new(&view.content, view.land.scale()).ok().map(Animals::new);
         Self {
             factory,
             animals,
@@ -207,6 +207,10 @@ impl Offline {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::SetFilter { entity, port, filter })
             }
+            PlayerCommand::SetStoreLimit { entity, item, most } => {
+                let (site, entity) = one(view, entity)?;
+                (site, SiteChange::SetStoreLimit { entity, item, most })
+            }
             PlayerCommand::Upgrade { entity } => {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::Upgrade { entity })
@@ -255,6 +259,8 @@ impl Offline {
             | PlayerCommand::Ground { .. }
             | PlayerCommand::CraftByHand { .. }
             | PlayerCommand::StopCrafting {}
+            | PlayerCommand::StopGathering {}
+            | PlayerCommand::Grow {}
             | PlayerCommand::GiveForUnlock { .. }
             | PlayerCommand::GiveForStage { .. }
             | PlayerCommand::GiveForClock { .. }
@@ -263,7 +269,8 @@ impl Offline {
             | PlayerCommand::Buy { .. }
             | PlayerCommand::AcceptOrder { .. }
             | PlayerCommand::AskVillage { .. }
-            | PlayerCommand::DeliverOrder { .. } => return Ok(()),
+            | PlayerCommand::DeliverOrder { .. }
+            | PlayerCommand::GiveForWork { .. } => return Ok(()),
             // There is no other team, so every mark is free.
             PlayerCommand::SetCrest { crest } => {
                 if !(1..=ff_api::CRESTS).contains(&crest) {
@@ -331,6 +338,10 @@ impl Offline {
             | PlayerCommand::DealOffer { .. }
             | PlayerCommand::DealAgree { .. }
             | PlayerCommand::DealEnd { .. }
+            // Nor anything great that calls.
+            | PlayerCommand::GiveToCall { .. }
+            // Nor hands that hold a crank.
+            | PlayerCommand::Crank { .. }
             | PlayerCommand::RobCart { .. }
             | PlayerCommand::RobStore { .. } => return Err(Refusal::NotPossibleHere {}),
             PlayerCommand::Move { .. } | PlayerCommand::Creep { .. } => return Err(Refusal::Invalid {}),
@@ -467,7 +478,7 @@ impl Offline {
                 feet: [m.pos.x.into(), m.pos.y.into(), m.pos.z.into()],
                 pos: m.pos,
                 heading: m.gait.heading,
-                speed: m.gait.mm_per_s(),
+                speed: m.gait.mm_per_s(view.land.scale()),
                 rider: m.rider,
                 rider_away: false,
                 health_pct: animals.health_pct(&view.content, entity),

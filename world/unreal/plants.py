@@ -74,6 +74,41 @@ def turf(seed, blades, wide, tall, broad, heads=0):
                           c=np.concatenate([c, np.tile([0., 1], (len(p), 1))], 1))}
 
 
+def turf_small(seed, tufts, wide, tall, broad):
+    """The same piece of meadow for an eye a hand above the ground: single blades with a crease and a point, a few to a
+    tuft, and room for a small body between the tufts. No more triangles than `turf`."""
+    rng = np.random.default_rng(seed)
+    k = np.arange(tufts)
+    far, a = wide * np.sqrt((k + .5) / tufts), k * 2.39996 + rng.normal(0, .25, tufts)
+    many = rng.integers(3, 7, tufts)
+    foot = np.repeat(np.stack([far * np.cos(a), far * np.sin(a)], 1), many, 0)
+    blades = len(foot)
+    turn = np.concatenate([np.arange(n) * 2 * np.pi / n for n in many]) + rng.normal(0, .5, blades)
+    out = np.stack([np.cos(turn), np.sin(turn)], 1)
+    foot = foot + out * rng.uniform(.004, .016, (blades, 1))
+    high = rng.uniform(*tall, blades) * np.repeat(rng.uniform(.75, 1.15, tufts), many)
+    t = np.linspace(0, 1, 9)
+    lean = rng.uniform(.2, 1.25, blades)[:, None] * t ** 1.9
+    middle = np.concatenate([foot[:, None] + out[:, None] * (high[:, None] * t * np.sin(lean))[..., None], (high[:, None] * t * np.cos(lean * .9))[..., None]], -1)[..., [0, 2, 1]]
+    middle[..., 1] -= .012 * (1 - t)
+    twist = turn[:, None] + np.pi / 2 + rng.uniform(-.8, .8, (blades, 1)) * t
+    side = np.stack([np.cos(twist), 0 * twist, np.sin(twist)], -1)
+    half = broad * rng.uniform(.75, 1.25, (blades, 1)) / 2 * np.minimum(.62 + 1.3 * t, 1) * np.minimum((1 - t) * 2.2, 1)
+    way = unit(np.gradient(middle, axis=1))
+    face = unit(np.cross(side, way))
+    p = np.stack([middle - side * half[..., None], middle - face * half[..., None] * .45, middle + side * half[..., None]], 2)
+    # Softer than the blade really is, or the meadow glitters; but the crease shows.
+    n = unit(np.stack([face - side * .45, face, face + side * .45], 2) * np.sign(face[..., 1:2] + 1e-9)[:, :, None] + [0, .9, 0])
+    j, r = np.meshgrid(np.arange(2), np.arange(8))
+    q = (r * 3 + j).ravel()
+    tri = np.concatenate([np.stack([q, q + 1, q + 3], 1), np.stack([q + 1, q + 4, q + 3], 1)])
+    light = (rng.uniform(.70, 1.0, blades)[:, None] * (.62 + .38 * t)).repeat(3, 1)
+    dry = np.where(rng.random(blades) < .12, rng.uniform(.3, .8, blades), 0)[:, None] + .35 * np.maximum(t - .85, 0) / .15 * (rng.random((blades, 1)) < .4)
+    p = p.reshape(-1, 3)
+    c = np.stack([light.ravel(), np.minimum(dry, 1).repeat(3, 1).ravel(), np.zeros(len(p)), np.ones(len(p))], 1)
+    return {"Grass": dict(p=p, n=n.reshape(-1, 3), uv=p[:, [0, 1]], i=(tri + 27 * np.arange(blades)[:, None, None]).reshape(-1, 3), c=c)}
+
+
 class Herb:
     """Collects blades, stalks and little lumps."""
 
@@ -716,6 +751,8 @@ def flyers(kind, colours):
 OWN = {
     "turf_1": lambda: turf(40, 430, .62, (.13, .33), .013), "turf_2": lambda: turf(41, 460, .66, (.12, .36), .012), "turf_3": lambda: turf(42, 420, .60, (.10, .30), .014),
     "turf_high_1": lambda: turf(43, 330, .52, (.22, .46), .010, 14), "turf_high_2": lambda: turf(44, 360, .60, (.20, .42), .011, 10),
+    "turf_small_1": lambda: turf_small(45, 17, .62, (.13, .33), .012), "turf_small_2": lambda: turf_small(46, 15, .60, (.11, .36), .013),
+    "turf_small_3": lambda: turf_small(47, 16, .64, (.16, .42), .011),
     "fern_1": lambda: fern(151, 11, .52), "fern_2": lambda: fern(152, 9, .44), "fern_3": lambda: fern(153, 7, .33),
     "nettle_1": lambda: nettle(155), "nettle_2": lambda: nettle(156, 4, .75),
     "clover_1": lambda: clover(161), "clover_2": lambda: clover(162, 48), "moss_1": lambda: moss(163), "moss_2": lambda: moss(164, 3),
@@ -768,6 +805,9 @@ FULL = {f"{kind}_full": [name.replace("_", "_full_") for name in SHAPES[kind]] f
 
 # What FFBlocks.cpp puts up where a find lies and nothing grows by itself.
 FINDS = {"millcaps": ["millcaps_1", "millcaps_2"], "millcap_bough": ["millcap_bough_1", "millcap_bough_2"]}
+
+# What grows in the place of these where the players are small (FFLand.cpp): seen from a hand above the ground.
+SMALL = {"turf_small": ["turf_small_1", "turf_small_2"], "turf_high_small": ["turf_small_3", "turf_small_1"]}
 
 
 def main(to):

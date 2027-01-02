@@ -109,8 +109,8 @@ def lay_shaft(y, z, half):
         kit.box("oak", (.2, .3, z), (s * (half - .55), y, z / 2 - .05), edge=.02)
 
 
-def slate_roof(z, half, rise, deep, tip=.8, rafters=(-1, 0, 1)):
-    """Two slopes of single slates on oak rafters, a ridge and two finials."""
+def slate_roof(z, half, rise, deep, tip=.8, rafters=(-1, 0, 1), surface="slate"):
+    """Two slopes of single slates or tiles on oak rafters, a ridge and two finials."""
     d = random.Random(5)
     for s in (-1, 1):
         lean = math.atan2(rise, half)
@@ -118,7 +118,7 @@ def slate_roof(z, half, rise, deep, tip=.8, rafters=(-1, 0, 1)):
             t = row / 9
             n = int(deep / .24)
             for i in range(n):
-                kit.box("slate", (half / 9 / math.cos(lean) * 1.45, deep / n - .012, .022),
+                kit.box(surface, (half / 9 / math.cos(lean) * 1.45, deep / n - .012, .022),
                         (s * half * (1 - t - .5 / 9), -deep / 2 + (i + .5 * (row % 2) + .25) * deep / n, z + rise * (t + .5 / 9) + d.uniform(0, .008)),
                         turned(0, s * (lean - .07), 0), edge=.004)
         for y in [k * deep / 2 for k in rafters]:

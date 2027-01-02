@@ -74,7 +74,8 @@ fn a_belt_by_two_clicks() {
 
     // Taking it away again.
     c.hold(Some(Choice::Remove));
-    assert_eq!(look_at(&mut c, a).ghost.unwrap().ghost, Ghost::Mark { entities: vec![a], area: None });
+    // The belt goes along, and shows it before the click.
+    assert_eq!(look_at(&mut c, a).ghost.unwrap().ghost, Ghost::Mark { entities: vec![a, line], area: None });
     assert!(c.click() > 0);
     c.update(FRAME);
     assert!(c.building().get(a).is_none() && c.building().get(line).is_none());
@@ -109,6 +110,24 @@ fn a_ghost_says_why_not_and_what_it_costs() {
         assert_eq!(c.look(bad.map(|v| v * f64::INFINITY), [0.0, 0.0, 1.0]), Sight::default());
     }
     assert_eq!(c.click(), 0);
+}
+
+#[test]
+fn a_ghost_that_collides_names_what_is_in_its_way() {
+    let mut c = land();
+    let chest = place(&mut c, "chest", 6000.0);
+    let choice = machine(&c, "chest");
+    assert!(c.hold(Some(choice)));
+    let [x, y, z] = c.me().feet;
+    // The land just beyond it: the new one would reach back into it.
+    let ghost = c.look([x, y + 9000.0, z + 8400.0], [0.0, -1.0, 0.0]).ghost.unwrap();
+    assert!(ghost.allowed.is_err(), "{ghost:?}");
+    let Ghost::Block { kind, places, turn, size } = &ghost.ghost else { panic!("{ghost:?}") };
+    assert_eq!(c.in_the_way(kind, places, *turn, *size), vec![chest]);
+    // Well clear of it, nothing is.
+    let ghost = c.look([x, y + 9000.0, z + 14_000.0], [0.0, -1.0, 0.0]).ghost.unwrap();
+    let Ghost::Block { kind, places, turn, size } = &ghost.ghost else { panic!("{ghost:?}") };
+    assert!(c.in_the_way(kind, places, *turn, *size).is_empty());
 }
 
 #[test]

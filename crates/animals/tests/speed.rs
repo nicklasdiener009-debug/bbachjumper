@@ -33,7 +33,7 @@ fn forty_riders_under_a_quarter_of_a_millisecond() {
     let mut place = || rng.below(100_000) as i32 - 50_000;
     let solids = (0..200).map(|_| Box3::standing(Pos::new(place(), 0, place()), Pos::new(3000, 4000, 3000), 0));
     let land = Land(solids.collect());
-    let mut animals = Animals::new(Rules::new(&c).unwrap());
+    let mut animals = Animals::new(Rules::new(&c, 1).unwrap());
     let kind = c.find_transport("riding_horse").unwrap();
     for n in 0..100 {
         let pos = Pos::new(n as i32 * 1500, 5000, 0);

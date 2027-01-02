@@ -58,7 +58,7 @@ impl World {
     }
 
     fn on_land(&self, x: i32, z: i32) -> bool {
-        let edge = self.map.land().corner_mm().saturating_neg();
+        let edge = self.map.land().edge();
         (-edge..=edge).contains(&x) && (-edge..=edge).contains(&z)
     }
 
@@ -67,18 +67,26 @@ impl World {
         if !self.step.is_multiple_of(STEPS_PER_SECOND) {
             return;
         }
+        // A length of the landscape, whoever looks.
+        let reach = FOUND_MM * self.map.scale().unsigned_abs() as u64;
+        let mut seen = Vec::new();
         for place in self.map.places().iter().filter(|p| !KNOWN.contains(&p.kind.as_str())) {
             let at = (place.x, place.z);
             for (_, p) in self.players.all().filter(|(_, p)| p.here && !p.put_away) {
                 let flat = Pos::new(place.x, p.pos.y, place.z);
-                if p.pos.within(flat, FOUND_MM) {
+                if p.pos.within(flat, reach) {
                     let found = &mut self.marks.entry(p.team).or_default().found;
                     if found.len() < MOST_FOUND {
                         found.insert(at);
                     }
+                    seen.push((p.team, at));
                 }
             }
         }
+        for (team, at) in seen {
+            self.saw_place(team, at);
+        }
+        self.look_at_traces();
     }
 
     /// Puts the nearest places that the team does not know yet on its map. Says how many.

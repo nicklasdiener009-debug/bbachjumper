@@ -19,7 +19,9 @@ from PIL import Image
 
 import gear
 import guild
+import marks_look
 import patch
+import old_oak
 import plants
 import sprays
 import surfaces
@@ -333,7 +335,13 @@ def main():
     gear.log_end(OUT / "pictures")
     for name, (many, worn) in {**gear.main(OUT / "shapes"), **wild.main(OUT / "shapes")}.items():
         about["shapes"][name], about["wears"][name] = many, worn
-    about["growth"] = plants.SHAPES | plants.FULL | plants.FINDS
+    # It stands alone: the map says where (world/great_oak.py).
+    about["shapes"][old_oak.NAME], about["stands"] = trees.write(old_oak.make(), OUT / f"shapes/{old_oak.NAME}.glb"), [old_oak.NAME]
+    # So do these (world/marks.py).
+    for name, (many, worn) in marks_look.main(OUT / "shapes").items():
+        about["shapes"][name], about["wears"][name] = many, worn
+        about["stands"].append(name)
+    about["growth"] = plants.SHAPES | plants.FULL | plants.FINDS | plants.SMALL
     wanted = {k[2:] for k in data if k.startswith("s_")} | {name for many in about["growth"].values() for name in many}
     leaf, uv, tri = trees.leaf_shape()
     about["shapes"]["fallen_leaf"] = trees.write({"Dead": dict(p=leaf, n=np.tile([0., 1, 0], (len(leaf), 1)), uv=uv, i=tri, c=np.ones((len(leaf), 4)))},

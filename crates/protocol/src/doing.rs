@@ -73,6 +73,8 @@ wire_enum! {
         34 Swinging {},
         /// Stands still with a dowsing rod in both hands until it answers.
         35 Listening {},
+        /// Bites into a Millcap Bite and shrinks, 0.8 s in.
+        36 Shrinking {},
     }
 }
 
@@ -120,6 +122,7 @@ impl Doing {
             | SetSpeed { entity, .. }
             | SetRank { entity, .. }
             | SetFilter { entity, .. }
+            | SetStoreLimit { entity, .. }
             | SetSignal { entity, .. }
             | Wire { to: entity, .. }
             | ResetPin { entity }
@@ -134,6 +137,7 @@ impl Doing {
             | Sell { market: entity, .. }
             | Buy { market: entity, .. }
             | DeliverOrder { market: entity, .. }
+            | GiveForWork { market: entity, .. }
             | RobCart { cart: entity }
             | RobStore { store: entity }
             | Quench { fire: entity } => (Self::Handling {}, Some(entity)),
@@ -149,6 +153,8 @@ impl Doing {
             CallHorse {} => (Self::Whistling {}, None),
             // It is wound up by hand.
             Heel { hound } => (Self::Working {}, Some(hound)),
+            Crank { machine, on: true } => (Self::Working {}, Some(machine)),
+            Crank { .. } => return None,
             DropItems { .. } | DropPart {} | PickUpPart {} | PickUpFind { .. } => (Self::Stooping {}, None),
             Equip { .. } | Pocket { .. } => (Self::Dressing {}, None),
             Draw {} => (Self::Unsheathing {}, None),
@@ -161,6 +167,8 @@ impl Doing {
             | Fight { .. }
             | Gear { .. }
             | StopCrafting {}
+            | StopGathering {}
+            | Grow {}
             | Arrange { .. }
             | SplitStack { .. }
             | SetCrest { .. }
@@ -183,6 +191,7 @@ impl Doing {
             | DealOffer { .. }
             | DealAgree { .. }
             | DealEnd { .. }
+            | GiveToCall { .. }
             | AcceptOrder { .. }
             | AskVillage { .. }
             | Mark { .. }
@@ -214,6 +223,7 @@ impl Doing {
             Self::Sheathing {} => 22,
             Self::Whistling {} => 26,
             Self::Swinging {} => 13,
+            Self::Shrinking {} => 26,
             _ => ONE_ACT_TICKS,
         }
     }

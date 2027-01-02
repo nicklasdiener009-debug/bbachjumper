@@ -79,6 +79,41 @@ impl Home {
         door.ask(&json!({"ask": "invite"}))["line"].as_str().unwrap().to_owned()
     }
 
+    /// A private home: invites `who` and gives the line for them alone.
+    fn invite(&mut self, who: &str) -> String {
+        assert_eq!(self.wish(json!({"do": "invite", "name": who})), json!({"ok": true}));
+        let start = Instant::now();
+        loop {
+            let mut known = Known::new("en").unwrap();
+            let about = known.door(self.game.as_mut().unwrap()).ask(&json!({"ask": "invite"}));
+            let mine = about["invited"].as_array().into_iter().flatten().find(|i| i["name"] == who);
+            if let Some(line) = mine.and_then(|i| i["line"].as_str()) {
+                assert_eq!(about["line"], "", "the team's code opens nothing here");
+                return line.to_owned();
+            }
+            assert!(start.elapsed() < Duration::from_secs(30), "no invitation for {who}");
+            self.picture();
+            std::thread::sleep(Duration::from_micros(PICTURE_US));
+        }
+    }
+
+    /// Waits until the friends page tells this about somebody who has been here.
+    fn until_guest(&mut self, who: &str, right: (bool, bool, bool)) {
+        let start = Instant::now();
+        loop {
+            let mut known = Known::new("en").unwrap();
+            let about = known.door(self.game.as_mut().unwrap()).ask(&json!({"ask": "invite"}));
+            let one = about["people"].as_array().into_iter().flatten().find(|p| p["name"] == who);
+            let told = |key: &str| one.and_then(|p| p[key].as_bool());
+            if (told("store"), told("dismantle"), told("trade")) == (Some(right.0), Some(right.1), Some(right.2)) {
+                return;
+            }
+            assert!(start.elapsed() < Duration::from_secs(30), "{who} is not told as {right:?}: {about}");
+            self.picture();
+            std::thread::sleep(Duration::from_micros(PICTURE_US));
+        }
+    }
+
     /// Something for the menus of the running game.
     fn wish(&mut self, wish: Value) -> Value {
         let mut known = Known::new("en").unwrap();
@@ -181,6 +216,95 @@ fn friends_play_in_a_world_of_our_own() {
     assert_eq!(bob.send(json!({"do": "play_world", "world": id})), json!({"ok": true}));
     until(&mut [&mut ada, &mut bob], "Bob is back", |h| h[1].game.is_some());
     assert_eq!(ada.game().team(), bob.game().team());
+}
+
+/// Two private homes and a shared world on one computer, and a friend of one of them: after every restart each
+/// has its own people where they were, and stays the kind of world that it is.
+#[test]
+fn private_homes_and_a_shared_world_stay_apart() {
+    let _ports = all_ports();
+    let folder = Folder::new("lobby-private");
+    let (mut ada, mut bob, mut eve) = (Home::new(&folder, "Ada"), Home::new(&folder, "Bob"), Home::new(&folder, "Eve"));
+    let private = |name: &str| json!({"do": "start_world", "name": name, "friends": true, "private": true});
+    let join = |line: &str| json!({"do": "join_world", "invitation": line});
+    let kind = |home: &Home, id: usize| {
+        let world = home.worlds().into_iter().find(|w| w["id"] == id).unwrap();
+        (world["name"].clone(), world["private"].clone())
+    };
+    let mut homes = vec![];
+    for (n, wish) in [private("Ours"), private("Mine"), new_world("Shared", true)].into_iter().enumerate() {
+        assert_eq!(ada.send(wish), json!({"ok": true}));
+        until(&mut [&mut ada], "a code", |h| h[0].game.as_ref().is_some_and(|g| g.join_code().is_some()));
+        assert_eq!(ada.game().is_private(), n < 2);
+        if n == 0 {
+            let line = nearby(&ada.invite("Bob"));
+            // Without the code nobody gets in, as there is never a second team.
+            assert_eq!(eve.send(join(line.rsplit_once('/').unwrap().0)), json!({"ok": true}));
+            until(&mut [&mut ada, &mut eve], "Eve is told", |h| h[1].link()["state"] == "ended");
+            assert_eq!(eve.link()["why"], "needs_code");
+            assert_eq!(bob.send(join(&line)), json!({"ok": true}));
+            until(&mut [&mut ada, &mut bob], "both see each other", |h| {
+                h[1].game.is_some() && (0..2).all(|n| h[n].game().others().len() == 1)
+            });
+            assert_eq!(kind(&bob, 1), (json!("Ours"), json!(true)), "a friend's book learns it at the door");
+            // What the guest may do is shown on the friends page, and changed there.
+            ada.until_guest("Bob", (true, true, true));
+            let set = json!({"do": "set_rights", "name": "Bob", "store": false, "dismantle": false, "trade": true});
+            assert_eq!(ada.wish(set), json!({"ok": true}));
+            ada.until_guest("Bob", (false, false, true));
+            bob.leave();
+        }
+        // So far in each, as a mark.
+        let begin = ada.game().me().pos.z;
+        let walk =
+            |f| PlayerCommand::Move { right: Axis::new(0), forward: Axis::new(f), turn: 0, jump: false, sprint: false };
+        ada.game.as_mut().unwrap().send(walk(127));
+        let far = 1500 * (n as i32 + 1);
+        until(&mut [&mut ada], "Ada walks", |h| (h[0].game().me().pos.z - begin).abs() > far);
+        ada.game.as_mut().unwrap().send(walk(0));
+        let from = Instant::now();
+        until(&mut [&mut ada], "Ada stands", |_| from.elapsed() > Duration::from_millis(700));
+        homes.push((ada.game().world_id(), ada.game().me().pos));
+        ada.leave();
+    }
+    assert!(homes[0].0 != homes[1].0 && homes[1].0 != homes[2].0 && homes[0].0 != homes[2].0);
+    drop((ada, bob));
+
+    // Whatever the book says: a private home is none for others, and a shared world stays open.
+    for file in ["worlds.json", "worlds.second.json"] {
+        let path = folder.0.join("Ada").join(file);
+        let mut book: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        for (n, private) in [false, true, true].into_iter().enumerate() {
+            book["worlds"][n]["private"] = json!(private);
+        }
+        std::fs::write(path, serde_json::to_vec(&book).unwrap()).unwrap();
+    }
+    for round in 0..2 {
+        let mut ada = Home { lobby: lobby(folder.0.join("Ada")), game: None };
+        for n in [2, 0, 1] {
+            let saved = ada.lobby.ask(&json!({"ask": "saved", "world": n + 1}));
+            assert!(saved["minutes"].as_u64().is_some_and(|m| m < 10), "{saved}");
+            assert_eq!(ada.send(json!({"do": "play_world", "world": n + 1})), json!({"ok": true}));
+            until(&mut [&mut ada], "Ada is back", |h| h[0].game.as_ref().is_some_and(|g| !g.slots().is_empty()));
+            let (id, pos) = homes[n];
+            assert_eq!(ada.game().world_id(), id);
+            let now = ada.game().me().pos;
+            let off = (now.x - pos.x).abs().max((now.z - pos.z).abs());
+            assert!(off < 300, "world {n}, round {round}: {now:?}, not {pos:?}");
+            assert_eq!(kind(&ada, n + 1), (json!(["Ours", "Mine", "Shared"][n]), json!(n < 2)));
+            if n == 0 {
+                // Bob goes on as who he was, without the invitation.
+                let mut bob = Home { lobby: lobby(folder.0.join("Bob")), game: None };
+                assert_eq!(bob.send(json!({"do": "play_world", "world": 1})), json!({"ok": true}));
+                until(&mut [&mut ada, &mut bob], "Bob is back", |h| {
+                    h[1].game.is_some() && h[0].game().others().len() == 1
+                });
+                assert_eq!((bob.game().world_id(), bob.game().team()), (id, ada.game().team()));
+                assert_eq!(bob.lobby.ask(&json!({"ask": "saved", "world": 1})), json!({"minutes": null}));
+            }
+            ada.leave();
+        }
+    }
 }
 
 /// The invitation names every way to the host. A friend for whom the first leads nowhere, as the
@@ -617,11 +741,11 @@ fn a_healthy_world_goes_back_when_the_player_chooses() {
     assert!(later > evening);
 
     let mut ada = Home { lobby: lobby(folder.0.join("Ada")), game: None };
-    assert_eq!(
-        ada.lobby.ask(&json!({"ask": "older", "world": 1})),
-        json!([]),
-        "less than a minute is not worth a line"
-    );
+    // Less than a minute ago counts, too: it may be the save of just before a mistake. Not where the world is now.
+    let older = ada.lobby.ask(&json!({"ask": "older", "world": 1}));
+    let older = older.as_array().unwrap();
+    assert!(older.iter().any(|m| m["step"] == evening && m["minutes"] == 0), "{older:?}");
+    assert!(older.iter().all(|m| m["step"] != later), "{older:?}");
     // A moment that isn't there: the world stays, and is not called damaged.
     ada.send(json!({"do": "play_world", "world": 1, "back_to": evening + 3}));
     until(&mut [&mut ada], "it is told", |h| h[0].link()["state"] == "ended");

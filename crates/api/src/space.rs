@@ -38,9 +38,34 @@ impl Box3 {
     }
 }
 
+/// How big a player is. In a world whose land has the scale 1 both are the same.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
+pub enum BodySize {
+    /// As big as the land is made for. Everybody begins like this.
+    #[default]
+    Tall,
+    /// As big as what is built.
+    Small,
+}
+
+impl BodySize {
+    /// How many steps of `Pos` one millimetre of such a body is, on land of this scale.
+    pub fn factor(self, scale: i32) -> i32 {
+        match self {
+            Self::Tall => scale,
+            Self::Small => 1,
+        }
+    }
+}
+
 /// The land, as the players and builders see it.
 pub trait Ground {
-    /// Height of the land in millimetres.
+    /// Steps of `Pos` in one millimetre of the landscape: how many times smaller a small builder and everything built
+    /// is than the land. Who passes questions on to another ground passes this one on, too.
+    fn scale(&self) -> i32 {
+        1
+    }
+    /// Height of the land.
     fn height(&self, x: i32, z: i32) -> i32;
     /// False outside the map.
     fn inside(&self, x: i32, z: i32) -> bool;
@@ -60,6 +85,15 @@ pub trait Ground {
     fn floor(&self, at: Pos) -> i32 {
         self.height(at.x, at.z)
     }
+    /// What a building at `at` may rest on: that ground, or a part of the landscape that is made to be built on and lies
+    /// right under `at`, such as an old stump.
+    fn bearing(&self, at: Pos) -> i32 {
+        self.floor(at)
+    }
+    /// Whether a spring to drink from wells up this close, over the ground and in height.
+    fn spring(&self, _at: Pos, _reach: [i32; 2]) -> bool {
+        false
+    }
     /// 0 above ground, else the level of the mine that this place is in.
     fn storey(&self, _at: Pos) -> u8 {
         0
@@ -78,6 +112,11 @@ pub trait Ground {
 pub trait Solids {
     /// Calls `each` for every solid box that overlaps `area`, always in the same order.
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3));
+    /// `solids` for a body on foot, which also gets into the open corners of a machine. Only
+    /// walking asks this; shots, room for building and everything else ask `solids`.
+    fn walking(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
+        self.solids(area, each);
+    }
     /// Calls `each` for every ladder that overlaps `area`, in the same way. A ladder is
     /// solid as well, so `solids` names it too.
     fn ladders(&self, _area: &Box3, _each: &mut dyn FnMut(&Box3)) {}
@@ -91,6 +130,10 @@ impl<A: Solids + ?Sized, B: Solids + ?Sized> Solids for (&A, &B) {
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         self.0.solids(area, each);
         self.1.solids(area, each);
+    }
+    fn walking(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
+        self.0.walking(area, each);
+        self.1.walking(area, each);
     }
     fn ladders(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         self.0.ladders(area, each);

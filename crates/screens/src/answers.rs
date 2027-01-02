@@ -5,8 +5,18 @@ use crate::start::Start;
 use crate::{
     count, line, plan, process, Amount, Catalogue, Clock, ClockState, Game, Open, Setup, Standing, Transport, Wish,
 };
+use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// One of the goods of a machine, a minute: by its recipe and setting, and about how much of that it was in the last
+/// minute, where that is known.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Flow {
+    pub item: String,
+    pub rated: f64,
+    pub measured: Option<f64>,
+}
 
 pub struct Screens {
     pub all: Catalogue,
@@ -65,6 +75,7 @@ impl Screens {
                 Some(answer)
             }
             "contract" => Some(json!(self.game.contract)),
+            "works" => Some(json!({"works": self.game.works, "bag": self.stacks(&self.game.bag)})),
             "deals" => Some(json!({"partners": self.game.deals, "bag": self.stacks(&self.game.bag)})),
             "raid_report" => self.game.raid_report.as_ref().map(|r| json!(r)),
             "clocks" => Some(self.clocks()),
@@ -76,6 +87,8 @@ impl Screens {
             "wall_store" => self.wall_store(entity),
             "products" => Some(self.products(question["reach"].as_str().unwrap_or_default())),
             "plan" => self.plan(question),
+            "source" => Some(self.source(question)),
+            "pinned" => self.pinned(question),
             "book" => Some(self.book(question["item"].as_str())),
             "lines" => Some(json!({"lines": self.game.lines.iter()
                 .map(|l| json!({"id": l.id, "name": l.name, "product": l.product})).collect::<Vec<_>>()})),
@@ -331,6 +344,7 @@ impl Screens {
             let (cost, can_pay) = self.price(&cost);
             json!({"name": t.name, "speed_pct": t.speed_pct, "power_pct": t.power_pct, "cost": cost, "can_pay": can_pay})
         });
+        let flows = self.flows(at);
         let key_part = at.setup.tier.checked_sub(1).and_then(|t| m.tiers.get(t)).and_then(|t| t.key_part.clone());
         let noise = at.noise.as_ref().map(|n| {
             let one = |s: &crate::Stack| Amount { item: s.item.clone(), amount: s.amount.into(), by_product: false };
@@ -348,12 +362,29 @@ impl Screens {
             "seconds": all.recipes.get(&at.work).zip(now.as_ref())
                 .map(|(r, p)| r.duration_ms / 1000.0 / (p.speed_pct / 100.0)),
             "speed": at.setup.speed, "speed_pct": now.as_ref().map(|p| p.speed_pct), "speeds": speeds,
-            "now": now, "holds": at.holds.iter().map(|s| json!({"item": s.item, "amount": s.amount})).collect::<Vec<_>>(),
+            "now": now, "flows": {"inputs": flows.0, "outputs": flows.1}, "holds": at.holds.iter().map(|s| json!({"item": s.item, "amount": s.amount})).collect::<Vec<_>>(),
             "choices": choices, "slots": slots,
             // What can be made here with one's own hands.
             "by_hand": self.hand(Some(&m.id)),
             "market": (m.id == MARKET).then(|| self.market()),
         }))
+    }
+
+    /// What goes into a machine and what comes out of it.
+    pub fn flows(&self, at: &crate::Standing) -> (Vec<Flow>, Vec<Flow>) {
+        let Some(p) = process(&self.all, &at.work, &at.machine, &at.works_as(&self.all)) else { return <_>::default() };
+        let digs = self.all.machines.get(&at.machine).is_some_and(|m| m.kind == "extractor");
+        let rich = if digs { at.richness_pct / 100.0 } else { 1.0 };
+        // Its share of the last minute, at the pace that its force allows now.
+        let share = at.worked.map(|n| f64::from(n) / 100.0 * at.force_pct / 100.0);
+        let all = |goods: &[crate::PerMin], rich: f64| {
+            let one = |g: &crate::PerMin| {
+                let rated = g.per_min * rich;
+                Flow { item: g.item.clone(), rated, measured: share.map(|s| rated * s) }
+            };
+            goods.iter().map(one).collect()
+        };
+        (all(&p.inputs, 1.0), all(&p.outputs, rich))
     }
 
     fn stacks(&self, stacks: &[crate::Stack]) -> Vec<Value> {
@@ -389,11 +420,55 @@ impl Screens {
                 let (inputs, _) = self.price(&r.inputs);
                 let times = r.inputs.iter().map(|i| (f64::from(self.game.carries(&i.item)) / i.amount).floor());
                 let category = r.outputs.first().and_then(|o| self.all.items.get(&o.item)).map(|i| &*i.category);
+                let have = r.outputs.first().map_or(0, |o| self.game.carries(&o.item));
                 let bench = r.hand_at.as_ref().filter(|_| at.is_none() && !skilled.contains(&&r.id));
                 json!({"recipe": r.id, "bench": bench, "category": category, "inputs": inputs, "outputs": r.outputs, "seconds": r.duration_ms / 1000.0,
-                    "times": times.fold(f64::INFINITY, f64::min)})
+                    "times": times.fold(f64::INFINITY, f64::min), "have": have, "room": self.room_for(r)})
             })
             .collect()
+    }
+
+    /// Whether the bag takes what one run makes, once its goods have left.
+    fn room_for(&self, r: &crate::Recipe) -> bool {
+        let stack = |item: &str| self.all.items.get(item).map_or(1, |i| i.stack).max(1);
+        let places = |item: &str, n: u32| n.div_ceil(stack(item)) as usize;
+        let now = |item: &str| self.game.carries(item);
+        let freed = |i: &Amount| {
+            places(&i.item, now(&i.item)).saturating_sub(places(&i.item, now(&i.item).saturating_sub(i.amount as u32)))
+        };
+        let taken = |o: &Amount| {
+            let beside: u32 = self
+                .game
+                .bag
+                .iter()
+                .filter(|s| s.item == o.item)
+                .map(|s| stack(&o.item).saturating_sub(s.amount))
+                .sum();
+            places(&o.item, (o.amount as u32).saturating_sub(beside))
+        };
+        let free = self.game.bag_slots.saturating_sub(self.game.bag.len());
+        r.outputs.iter().map(taken).sum::<usize>() <= free + r.inputs.iter().map(freed).sum::<usize>()
+    }
+
+    /// Where more of a thing comes from: the next step to it from here, and everything that makes it.
+    fn source(&self, question: &Value) -> Value {
+        let item = question["item"].as_str().unwrap_or_default();
+        let (need, have) = (question["need"].as_u64().unwrap_or(1) as u32, self.game.carries(item));
+        let step = if have >= need { Value::Null } else { self.step_to(item, need - have) };
+        let mut made = self.book(Some(item))["made"].take();
+        for way in made.as_array_mut().into_iter().flatten().filter(|w| w["locked"] == true) {
+            way["unlock"] =
+                json!(self.all.given_by("recipe", way["recipe"].as_str().unwrap_or_default()).map(|u| &u.id));
+        }
+        json!({"item": item, "need": need, "have": have, "step": step, "made": made})
+    }
+
+    /// A recipe that stays in sight during play, with what it still takes.
+    fn pinned(&self, question: &Value) -> Option<Value> {
+        let r = self.all.recipes.get(question["recipe"].as_str()?)?;
+        let times = question["times"].as_f64().unwrap_or(1.0);
+        let goods: Vec<Amount> = r.inputs.iter().map(|i| Amount { amount: i.amount * times, ..i.clone() }).collect();
+        Some(json!({"recipe": r.id, "goods": self.price(&goods).0}))
     }
 
     fn bag(&self) -> Value {

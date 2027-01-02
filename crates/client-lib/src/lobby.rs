@@ -107,6 +107,7 @@ impl Home {
                 }
                 done => (done?, None),
             };
+            let remark = remark.or(server.land_changed().then_some("land_changed"));
             // Nobody waits any more: then it stops at once.
             let _ = tell.send((server.invitation(), remark));
             run(server, Speed::Real, None, &theirs, None)
@@ -191,6 +192,7 @@ fn open_at_a_port(
             new: (new && !ff_save::has_world(folder)).then(random),
             name: world.name.clone(),
             one_team: !world.open,
+            private: world.private,
             owner: Some(ff_base::hash32(world.token.as_bytes())),
             desk: Some(owner.clone()),
             shut: !world.friends,
@@ -621,7 +623,8 @@ impl Lobby {
         }
         let client = self.client.as_mut()?;
         client.update(microseconds);
-        let (named, book_name) = (client.world().map(|(name, _)| name.to_owned()), self.start.book.name.clone());
+        let (named, book_name) =
+            (client.world().map(|(name, _)| (name.to_owned(), client.is_private())), self.start.book.name.clone());
         match client.state().clone() {
             State::Connecting => None,
             State::Ended(_) => {
@@ -637,8 +640,12 @@ impl Lobby {
                     if world.who.is_empty() {
                         world.who = book_name;
                     }
-                    if let Some(name) = named.filter(|_| !world.mine) {
-                        world.name = ff_screens::start::tidy(&name);
+                    if let Some((name, private)) = named {
+                        // Also of our own: what the save says counts, not what the book remembers.
+                        world.private = private;
+                        if !world.mine {
+                            world.name = ff_screens::start::tidy(&name);
+                        }
                     }
                 }
                 // It is played all the same.
@@ -706,14 +713,21 @@ impl Lobby {
         self.home.as_mut().filter(|_| self.inside)?.ended().inspect(|_| self.home = None)
     }
 
-    /// Where a world of our own can go back to. Not to where it is.
+    /// Where a world of our own can go back to. Not to where it is. One of less than a minute ago counts, too: the
+    /// server saves just before a lot is taken down.
     fn older(&self, world: u64) -> Vec<Older> {
         let moments = ff_save::moments(&self.place(world));
         let newest = moments.first().map_or(0, |m| m.step);
         let days = |m: &ff_save::Moment| m.written.elapsed().map_or(0, |d| d.as_secs() / 86_400);
         let minutes = |step| (newest - step) / (60 * ff_base::STEPS_PER_SECOND);
-        let all = moments.iter().map(|m| Older { step: m.step, minutes: minutes(m.step), days: days(m) });
-        all.filter(|m| m.minutes > 0).collect()
+        let all = moments.iter().skip(1).map(|m| Older { step: m.step, minutes: minutes(m.step), days: days(m) });
+        all.collect()
+    }
+
+    /// Minutes since a world of our own was saved last. Nothing for one that isn't here.
+    fn saved(&self, world: u64) -> Option<u64> {
+        let moments = ff_save::moments(&self.place(world));
+        moments.first().map(|m| m.written.elapsed().map_or(0, |d| d.as_secs() / 60))
     }
 
     fn link(&self) -> Value {
@@ -742,6 +756,9 @@ impl Door for Lobby {
         }
         if question["ask"] == "older" {
             return json!(question["world"].as_u64().map_or(vec![], |world| self.older(world)));
+        }
+        if question["ask"] == "saved" {
+            return json!({"minutes": question["world"].as_u64().and_then(|world| self.saved(world))});
         }
         self.start.ask(question).unwrap_or_else(|| self.screens.ask(question))
     }

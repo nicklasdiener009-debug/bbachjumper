@@ -520,6 +520,9 @@ fn a_flicked_switch_gives_no_free_force() {
 #[test]
 fn a_coal_engine_needs_water() {
     let mut l = Lab::new();
+    // As strong as the kiln needs, so that it burns at full fire.
+    let engine = l.c.find_machine("coal_engine").unwrap();
+    l.c.machines[usize::from(engine.0)].generates_w = 6_000;
     let c = l.c.clone();
     let m = c.machine(c.find_machine("coal_engine").unwrap()).unwrap().clone();
     let (water, per_min) = m.needs[0];
@@ -709,4 +712,50 @@ fn seed_to_supper_on_belts() {
     l.run(6000);
     assert_eq!(l.count(50, "marsh_pie"), 12);
     assert_conserved(&l.f, "supper");
+}
+
+#[test]
+fn a_vat_that_stands_too_high_says_so() {
+    let mut l = Lab::new();
+    let c = l.c.clone();
+    let (water, vat) = (l.item("water"), c.find_machine("boiling_vat").unwrap());
+    let boil = c.recipes.iter().find(|r| r.machines.contains(&vat) && r.inputs.iter().any(|i| i.0 == water)).unwrap();
+    intake(&mut l, 1);
+    driven(&mut l, 10, "boiling_vat", &boil.id);
+    for (item, amount) in boil.inputs.clone() {
+        if item != water {
+            l.change(SiteChange::Put { entity: EntityId(10), item, amount });
+        }
+    }
+    let (from, to) = (out(&l, 1, "water_intake"), into(&l, 10, "boiling_vat"));
+    l.pipe_at(20, from, to, (0, 100)).unwrap();
+    l.run(1200);
+    assert_eq!(l.count(10, "water"), 0);
+    let why = l.f.why(&l.c, EntityId(10), &mut Default::default()).unwrap();
+    assert_eq!(why.beginning, ff_factory::Beginning::TooHigh, "{why:?}");
+}
+
+/// A tank on the way up carries the liquid on, also while it is empty.
+#[test]
+fn an_empty_raised_tank_is_no_reason_to_say_too_high() {
+    let mut l = Lab::new();
+    let c = l.c.clone();
+    let (water, vat) = (l.item("water"), c.find_machine("boiling_vat").unwrap());
+    let boil = c.recipes.iter().find(|r| r.machines.contains(&vat) && r.inputs.iter().any(|i| i.0 == water)).unwrap();
+    intake(&mut l, 1);
+    driven(&mut l, 10, "boiling_vat", &boil.id);
+    for (item, amount) in boil.inputs.clone() {
+        if item != water {
+            l.change(SiteChange::Put { entity: EntityId(10), item, amount });
+        }
+    }
+    l.machine(30, "cistern");
+    l.change(SiteChange::SetSwitch { entity: EntityId(1), on: false });
+    let (a, b) = (out(&l, 1, "water_intake"), into(&l, 30, "cistern"));
+    l.pipe_at(20, a, b, (0, 5)).unwrap();
+    let (a, b) = (out(&l, 30, "cistern"), into(&l, 10, "boiling_vat"));
+    l.pipe_at(21, a, b, (5, 10)).unwrap();
+    l.run(100);
+    let why = l.f.why(&l.c, EntityId(10), &mut Default::default()).unwrap();
+    assert_ne!(why.beginning, ff_factory::Beginning::TooHigh, "{why:?}");
 }

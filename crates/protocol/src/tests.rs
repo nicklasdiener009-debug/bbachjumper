@@ -109,7 +109,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
     let mut welcome = vec![1, 4, 3, 172, 2, 200, 1, 1];
     welcome.extend([7; 16]);
     welcome.extend(b"\x08JBAAAAAA");
-    welcome.extend([172, 2]);
+    welcome.extend([172, 2, 12]);
     let answered = |number, answer| Answered { number, step: 300, answer };
     let you = OwnBody { pos: Pos::new(1, -1, 2), rest: (1, 2, 300), up: -1, ride: None, crawls: true };
     let place = MountPlace {
@@ -142,7 +142,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         at: Some(EntityId(200)),
         in_hand: Some(ItemId(3)),
         worn: Worn([Some(ItemId(5)), None, None, None, None, None, Some(ItemId(300))]),
-        look: ff_api::Look::of([1, 1, 3, 0, 0, 0, 0, 0]).unwrap(),
+        look: ff_api::Look::of([1, 1, 3, 0, 0, 0, 0, 0, 0]).unwrap(),
     };
     vec![
         (
@@ -155,6 +155,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
                 map: StateHash([7; 16]),
                 code: JoinCode::from_random(28),
                 world: 300,
+                scale: 12,
             },
             Reliable,
             welcome,
@@ -263,9 +264,9 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         ),
         (Doors { list: vec![(EntityId(200), true), (EntityId(3), false)] }, Reliable, vec![15, 2, 200, 1, 1, 3, 0]),
         (
-            World { name: "ab".into(), teams: vec![TeamCount { members: 2, online: 1, places: 4 }] },
+            World { name: "ab".into(), teams: vec![TeamCount { members: 2, online: 1, places: 4 }], private: true },
             Reliable,
-            vec![16, 2, 97, 98, 1, 2, 1, 4],
+            vec![16, 2, 97, 98, 1, 2, 1, 4, 1],
         ),
         (
             Mounts { step: 300, list: vec![mount], gone: vec![EntityId(6)] },
@@ -415,6 +416,11 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             OldMachines { searched: vec![(1, -1)], at: Some((2, 3)), percent: 40 },
             Reliable,
             vec![40, 1, 2, 1, 1, 4, 6, 40],
+        ),
+        (
+            Discoveries { clocks: vec![(ClockId(1), true)], places: vec![(3, -4, 2)] },
+            Reliable,
+            vec![82, 1, 1, 1, 1, 6, 7, 2],
         ),
         (Abroad { address: "ab".into(), ticket: "c".into() }, Reliable, vec![45, 2, 97, 98, 1, 99]),
         (Said { player: PlayerId(1), name: "a".into(), text: "hi".into() }, Reliable, vec![41, 1, 1, 97, 2, 104, 105]),
@@ -592,11 +598,20 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             vec![74, 1, 2, 1, 2, 66, 111, 1, 1, 3, 4, 0, 5, 1, 0],
         ),
         (
-            Fallen { list: vec![crate::Fallen { at: Pos::new(1, -1, 2), turn: 64 }], up: vec![Pos::new(-1, 0, 1)] },
+            Works { list: vec![crate::WorkSeen { work: 1, stage: 1, stages: 2, goods: vec![(ItemId(3), 48, 12, 7)] }] },
             Reliable,
-            vec![59, 1, 2, 1, 4, 64, 1, 1, 0, 2],
+            vec![84, 1, 1, 1, 2, 1, 3, 48, 12, 7],
+        ),
+        (
+            Fallen {
+                list: vec![crate::Fallen { at: Pos::new(1, -1, 2), turn: 64, lies: true }],
+                up: vec![Pos::new(-1, 0, 1)],
+            },
+            Reliable,
+            vec![59, 1, 2, 1, 4, 64, 1, 1, 1, 0, 2],
         ),
         (Burnt { list: vec![crate::BurntSeen { x: 1, z: -1, left: 20 }] }, Reliable, vec![76, 1, 2, 1, 20]),
+        (Tracks { list: vec![crate::TrackSeen { x: 1, z: -1, wear: 4 }] }, Reliable, vec![83, 1, 2, 1, 4]),
         (
             Hour { hour: crate::HourSeen { ahead: 1, run: 2, from: 3, storm: 200, leads: true, rests: false } },
             Reliable,
@@ -667,6 +682,11 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             vec![67, 1, 3, 1, 75, 200, 1, 1, 4, 30, 1, 3, 1, 0, 70],
         ),
         (Noises { list: vec![crate::NoiseSeen { way: 6, strength: 3 }] }, Reliable, vec![68, 1, 6, 3]),
+        (
+            Sizes { step: 5, list: vec![crate::SizeNews { player: PlayerId(4), small: true, changed: false }] },
+            Reliable,
+            vec![85, 5, 1, 4, 1, 0],
+        ),
         (
             Apprentices {
                 list: vec![crate::ApprenticeSeen {
@@ -851,7 +871,7 @@ fn limits_hold_in_both_directions() {
         ClientMessage::Swings { list: vec![Swing { yaw: 180_001, ..swing(1) }] },
         ClientMessage::Swings { list: vec![Swing { pitch: i32::MIN, ..swing(1) }] },
         ClientMessage::Swings { list: vec![Swing { reach: 2, ..swing(1) }] },
-        ClientMessage::Swings { list: vec![Swing { buttons: 8, ..swing(1) }] },
+        ClientMessage::Swings { list: vec![Swing { buttons: 32, ..swing(1) }] },
     ];
     for message in bad {
         assert!(message.encode().is_err(), "{message:?}");
@@ -974,6 +994,7 @@ fn the_largest_values_fit() {
         map,
         code: JoinCode::typed(&"x".repeat(100)),
         world: u64::MAX,
+        scale: u8::MAX,
     }
     .encode()
     .is_ok());
@@ -1029,7 +1050,7 @@ fn long_lists_are_split() {
             at: Some(EntityId(u32::MAX)),
             in_hand: Some(ItemId(u16::MAX)),
             worn: Worn([Some(ItemId(u16::MAX)); 7]),
-            look: ff_api::Look::of([4, 1, 5, 4, 2, 4, 4, 3]).unwrap(),
+            look: ff_api::Look::of([4, 1, 5, 4, 2, 4, 4, 3, 2]).unwrap(),
         })
         .collect();
     let mut back = Vec::new();
@@ -1390,7 +1411,7 @@ fn a_join_code_can_be_read_out() {
 #[test]
 fn a_blade_makes_the_fighter_it_was_made_of() {
     let whole = ff_combat::Fighter { alive: true, ..<_>::default() };
-    let field = ff_combat::Field { middle: Pos::new(5000, 100, -7000) };
+    let field = ff_combat::Field { middle: Pos::new(5000, 100, -7000), scale: 1 };
     let all = [
         SwordDoing::Nothing {},
         SwordDoing::WindsUp { stab: true, steps: 30 },
@@ -1401,11 +1422,27 @@ fn a_blade_makes_the_fighter_it_was_made_of() {
         SwordDoing::Guards {},
         SwordDoing::StepsAside {},
         SwordDoing::Lies {},
+        SwordDoing::Down { how: 0 },
+        SwordDoing::Down { how: 1 },
+        SwordDoing::Down { how: 2 },
+        SwordDoing::Down { how: 3 },
+        SwordDoing::Holds { role: 0, act: 3 },
+        SwordDoing::Holds { role: 5, act: 5 },
+        SwordDoing::Ducks { lean: -25, guards: false },
+        SwordDoing::Ducks { lean: 12, guards: true },
+        SwordDoing::Kicks { which: 1 },
     ];
     for doing in all {
         let one = Blade { doing, ..blade() };
         assert_eq!(Blade::of(one.player, &field, &one.fighter(&field, whole)), one);
     }
     // from very far away it takes no part
-    assert!(!blade().fighter(&ff_combat::Field { middle: Pos::new(300_000, 0, 0) }, whole).alive);
+    assert!(!blade().fighter(&ff_combat::Field { middle: Pos::new(300_000, 0, 0), scale: 1 }, whole).alive);
+}
+
+/// Every button of a fight gets to the server.
+#[test]
+fn all_buttons_of_a_swing_are_possible() {
+    assert!(Swing { buttons: 31, ..swing(1) }.possible());
+    assert!(!Swing { buttons: 32, ..swing(1) }.possible());
 }

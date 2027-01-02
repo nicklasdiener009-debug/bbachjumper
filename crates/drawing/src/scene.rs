@@ -64,6 +64,10 @@ const NEW: u8 = u8::MAX;
 const MAKES_UP: f32 = 3.0;
 /// Steps of the liquid in the glass of a tank.
 const LEVELS: f32 = 64.0;
+/// The third number of a machine is its state, and in the fraction how full it is, below a half so that rounding gives
+/// the state. Its [`Sign`] is added times 16. motion.hlsl takes them apart.
+const FILLED: [f32; 2] = [0.01, 0.47];
+const SIGNS: f32 = 16.0;
 const FIRST_LEG: f32 = 1.0;
 /// States of a thing's own begin here, in the place of [`State`]: the first word in `states` of its model is 4. An
 /// open door is always the first and a shut one the second. motion.hlsl knows the same number.
@@ -77,13 +81,35 @@ const LOW: f32 = 0.4;
 
 /// A signal arm shows the same four states, so that nobody depends on colour.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[repr(u32)]
+#[repr(u8)]
 pub enum State {
     #[default]
     Running = 0,
     Waiting = 1,
     Blocked = 2,
     NoPower = 3,
+}
+
+/// What the arm on a machine says, in more words than [`State`]: how it moves depends on no more than that one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Sign {
+    Works = 1,
+    /// Nobody asks anything of it.
+    Rests = 2,
+    /// It lacks goods or fuel.
+    Hungry = 3,
+    /// What it made can't leave.
+    Full = 4,
+    NoPower = 5,
+    /// A player switched it off, so it isn't a fault.
+    Off = 6,
+    /// Its pin is broken.
+    Broken = 7,
+    /// A player has to choose something first.
+    Asks = 8,
+    /// It works with less power than it needs.
+    Strained = 9,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -170,6 +196,10 @@ pub struct Good {
 struct Standing {
     is: Machine,
     state: State,
+    /// See [`Sign`], 0 while nobody told.
+    sign: u8,
+    /// How full it is while it may turn, in steps of [`LEVELS`] from 1 on: one byte, for there are many machines. 0: not told.
+    fill: u8,
     cycle: Cycle,
     switched: f32,
     /// When it began to build itself, and until when it does.
@@ -180,12 +210,14 @@ struct Standing {
     seen: u64,
 }
 
+/// Their model, and place on the ground, height and turn of each.
+type Legs = (u32, Vec<(Vec3, f32, f32)>);
+
 struct Line {
     path: Path,
     model: u32,
     speed: f32,
-    /// Their model, and place on the ground, height and turn of each.
-    legs: (u32, Vec<(Vec3, f32, f32)>),
+    legs: Legs,
     cycle: Cycle,
     moving: bool,
     /// All of it turns as one, instead of running along.
@@ -234,6 +266,8 @@ pub struct Scene {
     end: f32,
     machines: BTreeMap<u32, Standing>,
     lines: BTreeMap<u32, Line>,
+    /// Under what hangs over uneven land.
+    feet: BTreeMap<u32, Legs>,
     /// By what they lead to and their number there. No line has the number of something with a switch.
     ropes: BTreeMap<(u32, u32), Rope>,
     /// The longer model of each model, if there is one.
@@ -525,6 +559,21 @@ impl Scene {
         }
     }
 
+    /// How full something is that turns meanwhile, 0 to 1: a wheel with its force, an engine with its wood.
+    pub fn fill(&mut self, id: u32, full: f32) {
+        let full = 1 + (full.clamp(0.0, 1.0) * LEVELS).round() as u8;
+        let Some(m) = self.machines.get_mut(&id).filter(|m| m.fill != full) else { return };
+        m.fill = full;
+        self.data_changed(id, false);
+    }
+
+    /// What the arm on a machine says, also on one whose model has states of its own.
+    pub fn sign(&mut self, id: u32, sign: Sign) {
+        let Some(m) = self.machines.get_mut(&id).filter(|m| m.sign != sign as u8) else { return };
+        m.sign = sign as u8;
+        self.data_changed(id, false);
+    }
+
     /// A door or gate opens or shuts. `at_once`: it stood so before anybody looked.
     pub fn door(&mut self, id: u32, shut: bool, at_once: bool) {
         // Whoever walks through a door that was just placed sees it move, and no longer how it builds itself.
@@ -673,6 +722,8 @@ impl Scene {
         let new = Standing {
             is,
             state,
+            sign: 0,
+            fill: 0,
             cycle,
             switched: -1.0,
             settles: 0.0,
@@ -856,8 +907,28 @@ impl Scene {
         }
     }
 
+    /// Puts feet under something: where each stands, and how high it is. They are things of their own, so `id` is that
+    /// of nothing else. The model is made `made` metres high.
+    pub fn feet(&mut self, id: u32, model: u32, made: f32, at: impl IntoIterator<Item = (Vec3, f32)>) {
+        self.remove(id);
+        // No two in a row are turned alike.
+        let quarter = |n: usize| (n % 4) as f32 * std::f32::consts::FRAC_PI_2;
+        let feet: Vec<_> = at.into_iter().enumerate().map(|(n, (at, high))| (at, high / made, quarter(n))).collect();
+        for (key, part) in parts(id, feet.iter().map(|foot| key(Kind::Leg, model, foot.0))) {
+            self.join(key, part);
+        }
+        if !feet.is_empty() {
+            self.feet.insert(id, (model, feet));
+        }
+    }
+
     pub fn remove(&mut self, id: u32) {
         self.take_legs(id);
+        if let Some((model, feet)) = self.feet.remove(&id) {
+            for (key, part) in parts(id, feet.iter().map(|foot| key(Kind::Leg, model, foot.0))) {
+                self.leave(key, part);
+            }
+        }
         self.meet(id, false);
         self.junctions.remove(&id);
         self.pipes.remove(&id);
@@ -1350,7 +1421,8 @@ impl Scene {
             return self.glass(part.id).into_iter().collect();
         }
         if kind == Kind::Leg {
-            let legs = self.lines.get(&part.id).map_or(&[][..], |l| &l.legs.1);
+            let feet = || self.feet.get(&part.id).map_or(&[][..], |f| &f.1);
+            let legs = self.lines.get(&part.id).map_or_else(feet, |l| &l.legs.1);
             let legs = legs.iter().skip(part.first as usize).take(part.count as usize);
             let still = [0.0, 0.0, 0.0, -1.0];
             return legs
@@ -1386,7 +1458,13 @@ impl Scene {
             };
         }
         let (from, size) = effect.map_or((Vec3::ZERO, 1.0), |e| (e.at, e.size));
-        let state = self.own.get(&part.id).map_or(m.state as u32 as f32, |&n| OWN + f32::from(n));
+        let plain = m.state as u32 as f32;
+        let state = self.own.get(&part.id).map_or(plain, |&n| OWN + f32::from(n));
+        // What works smokes while it works, whatever its model calls that.
+        let state = if effect.is_some() && m.sign > 0 { plain } else { state };
+        let more = m.fill.checked_sub(1).map_or(0.0, |f| FILLED[0] + FILLED[1] * f32::from(f) / LEVELS)
+            + SIGNS * f32::from(m.sign);
+        let state = if effect.is_none() { state + more } else { state };
         Some(Row {
             at: m.is.at + from.turned(m.is.turn) + Vec3::up(m.raised.unwrap_or(0.0)),
             facing: Facing { turn: m.is.turn, rise: 0.0 },
@@ -1452,6 +1530,24 @@ model belt
             copy(&mut engine, &mut s);
             assert_eq!(kinds(&engine), seen, "from {away} m");
         }
+    }
+
+    #[test]
+    fn one_number_tells_state_fill_and_sign() {
+        let mut s = scene();
+        s.changes();
+        let of = |s: &mut Scene| s.changes().iter().map(|b| b.rows[0].data).collect::<Vec<_>>();
+        s.machine_state(1, State::Waiting);
+        s.sign(1, Sign::Hungry);
+        s.fill(1, 1.0);
+        let told = of(&mut s);
+        // The machine has it all, what it gives off only whether it works.
+        assert!((told[0][2] - (1.0 + 3.0 * 16.0 + 0.48)).abs() < 1e-4, "{told:?}");
+        assert!(told.len() == 2 && told[1][2] == 1.0, "{told:?}");
+        assert_eq!((told[0][2] % SIGNS).round(), 1.0);
+        s.sign(1, Sign::Hungry);
+        s.fill(1, 0.999);
+        assert!(s.changes().is_empty(), "nothing new");
     }
 
     #[test]

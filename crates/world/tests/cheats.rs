@@ -349,7 +349,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
     // Now and then the hour that is really coming.
     let hour = w.raids().next_hour().filter(|_| yes).map_or(amount, |h| h.0);
     let clock = ClockId(rng.below(4) as u16);
-    match rng.below(93) {
+    match rng.below(94) {
         0 => C::Place {
             kind: BuildKind::Machine { id: MachineId(any(rng, c.machines.len())) },
             pos,
@@ -378,6 +378,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         17 => C::GiveForStage { item, amount },
         18 => C::Sell { market: entity, item, amount },
         19 => C::Buy { market: entity, item, amount },
+        20 if yes => C::StopGathering {},
         20 => C::StopCrafting {},
         21 => C::SetSpeed { entity, speed: amount as u8 },
         22 => C::ResetPin { entity },
@@ -454,6 +455,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         85 => C::Wind { stand: entity, spring: yes },
         86 => C::Wire { from: entity, to: other, on: yes },
         87 => C::SetSignal { entity, signal: if yes { Signal::Works {} } else { Signal::Any {} } },
+        92 => C::SetStoreLimit { entity, item: yes.then_some(item), most: (small > 5).then_some(amount) },
         88 => C::TreatMate { mate: PlayerId(rng.below(8) as u32) },
         89 => C::Coax { animal: rng.below(20_000) as u16 },
         90 => C::TurnHour { storm: yes },
@@ -472,6 +474,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                     C::Refine { machine: entity, lines: lines.unwrap_or_default() }
                 }
                 1 => C::Guild { act: GuildAct::Side { guild: pick(rng, &guilds) } },
+                2 if rng.below(2) == 0 => C::Crank { machine: entity, on: rng.below(2) == 0 },
                 2 => C::Guild { act: GuildAct::LendHand { machine: entity } },
                 3 if yes => C::Ground { act: GroundAct::Listen {} },
                 3 => C::Ground { act: GroundAct::Seek { ore: (small > 0).then_some(item) } },
@@ -480,6 +483,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                     C::Guild { act: GuildAct::Work { guild, rank: small, pick: 1 + rng.below(3) as u8 } }
                 }
             },
+            1 if yes => C::GiveForWork { market: entity, work: small % 6, item, amount },
             1 => C::DeliverOrder { market: entity, item, amount },
             2 => C::AskVillage { store: entity, item: yes.then_some(item) },
             3 if rng.below(4) == 0 => C::Draw {},
@@ -494,6 +498,8 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
                 0 => C::DealOffer { with: PlayerId(small.into()), goods: [(item, amount)].into() },
                 1 => C::DealAgree { with: PlayerId(rng.below(4) as u32), seen: rng.below(8) },
                 2 => C::DealEnd { with: PlayerId(rng.below(4) as u32) },
+                3 => C::GiveToCall { item, amount },
+                4 => C::Grow {},
                 _ => C::SplitStack { item, stack: amount.saturating_add(u32::from(small)), amount },
             },
             _ => C::Sheathe {},

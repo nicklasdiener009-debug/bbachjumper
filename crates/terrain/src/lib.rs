@@ -7,18 +7,21 @@ mod land;
 mod mine;
 mod pack;
 mod test_map;
+mod trees;
 
 pub use blocks::{Block, Blocks, Spot};
 pub use chute::flat_way;
 pub use flood::{Flood, FloodRules};
 pub use land::{Kind, Land, Thing, ThingKind, CELL_MM, TILE_CELLS, TILE_MM, WATER_CELLS, WATER_MM};
-pub use mine::{Mine, LEVELS, SHAFT_REACH_MM};
+use mine::SHAFT_REACH_MM;
+pub use mine::{Mine, LEVELS};
 pub use pack::{Pack, PackDeposit, Place, Site};
+pub use trees::{Cleared, Felled, Public, Trunk};
 
 use ff_api::{Box3, BuildKind, DepositId, Ground, SiteId, Solids, TeamId};
 use ff_base::{wire_struct, Bad, Pos, StateHash};
 use ff_content::{Content, Machine, ResourceId};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, VecDeque};
 
 /// Who has stepped out of the cage stands so far from the middle of the shaft, on the half they took it from.
 const CAGE_STEP_MM: i32 = 2000;
@@ -39,26 +42,15 @@ wire_struct! {
 }
 
 /// Rivers are looked at on points this far apart.
-pub const RIVER_GRID_MM: i32 = 4000;
+const RIVER_GRID_MM: i32 = 4000;
 
 /// So many points of a river are looked at.
 const MOST_LOOKED: usize = 12_000;
 /// The level of a river is only told in steps, so this much above the lowest point so far is still not up.
 const LEVEL_MM: i32 = 60;
 
-/// The point of the river grid at a place.
-pub fn river_point(at: Pos) -> (i32, i32) {
-    (at.x.div_euclid(RIVER_GRID_MM), at.z.div_euclid(RIVER_GRID_MM))
-}
-
-/// The points of the river grid that something in this place reaches.
-pub fn river_points(at: Pos) -> impl Iterator<Item = (i32, i32)> {
-    let (x, z) = river_point(at);
-    (x - 3..=x + 3).flat_map(move |x| (z - 3..=z + 3).map(move |z| (x, z)))
-}
-
 /// So near to the middle of a vein it can be worked with fire, or sounded.
-pub const VEIN_MM: u64 = 24_000;
+const VEIN_MM: u64 = 24_000;
 
 /// What is built to work a vein by hand.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -96,7 +88,17 @@ pub struct Map {
     rock: Blocks,
     deep: Blocks,
     frames: Blocks,
+    /// The blocks that buildings may rest on, and where springs well up.
+    ledges: Vec<Box3>,
+    springs: Vec<Pos>,
 }
+
+/// The kind of block that is made to be built on: an old stump, a fallen trunk, a wall's top (world/old_places.py).
+const LEDGE: &str = "ledge";
+/// The kind of spot at which there is water to drink, without end.
+const SPRING: &str = "spring";
+/// Whoever aims at the top of such a block may mean a place this far under it.
+const ON_TOP_MM: i32 = 200;
 
 impl Map {
     /// A small made-up map for tests and first play: gentle hills, a steep hill, flat
@@ -125,8 +127,27 @@ impl Map {
         if deposits.len() + below.len() < usize::from(u16::MAX) {
             deposits.extend(below);
         }
-        let [rock, deep, frames] = mine::blocks(&mines);
-        Ok(Self { pack, deposits, mines, rock, deep, frames })
+        let blocks = &pack.blocks;
+        let bears = |b: &&Block| blocks.kinds[usize::from(b.kind)] == LEDGE;
+        let ledges = blocks.all().iter().filter(bears).map(|b| Box3 { low: b.low, high: b.high }).collect();
+        let springs = blocks.spots.iter().filter(|s| s.kind == SPRING).map(|s| s.pos).collect();
+        let [rock, deep, frames] = mine::blocks(&mines, pack.land.scale());
+        Ok(Self { pack, deposits, mines, rock, deep, frames, ledges, springs })
+    }
+
+    /// The same land with so many steps of `Pos` to each of its millimetres: how many times smaller than the
+    /// landscape a small builder and everything built is. Refused when it gets too large.
+    pub fn at_scale(&self, content: &Content, scale: i32) -> Result<Self, Bad> {
+        Self::new(content, self.pack.clone().at_scale(scale)?)
+    }
+
+    pub fn scale(&self) -> i32 {
+        self.pack.land.scale()
+    }
+
+    /// A length in millimetres of the landscape, in steps.
+    pub fn far(&self, mm: u64) -> u64 {
+        mm.saturating_mul(self.scale() as u64)
     }
 
     /// Reads a map pack (PACK.md).
@@ -146,6 +167,11 @@ impl Map {
     /// For made-up maps: see `Land::plant`.
     pub fn plant(&mut self, name: &str, x: i32, z: i32) {
         self.pack.land.plant(name, 350, 6000, x, z);
+    }
+
+    /// For made-up maps: `plant`, grown to so many hundredths of that size.
+    pub fn plant_sized(&mut self, name: &str, size_pct: u8, x: i32, z: i32) {
+        self.pack.land.plant_sized(name, 350, 6000, size_pct, x, z);
     }
 
     pub fn land(&self) -> &Land {
@@ -182,7 +208,7 @@ impl Map {
         &self.pack.blocks
     }
 
-    /// The mines under the sites where teams live.
+    /// The mines under the sites where teams live: as big as what is built, at every scale.
     pub fn mines(&self) -> &[Mine] {
         &self.mines
     }
@@ -248,7 +274,7 @@ impl Map {
             resource.is_some_and(|r| content.balance.contains_key(&work.number(&r.id)))
         };
         let flat = |d: &OrePlace| Pos { y: at.y, ..d.pos }.distance(at);
-        let near = self.deposits().filter(|(_, d)| flat(d) <= VEIN_MM && fits(d));
+        let near = self.deposits().filter(|(_, d)| flat(d) <= self.far(VEIN_MM) && fits(d));
         near.min_by_key(|(id, d)| (flat(d), *id)).map(|(id, _)| id)
     }
 
@@ -257,44 +283,61 @@ impl Map {
         let BuildKind::Structure { id } = *kind else { return true };
         let works =
             content.structure(id).is_some_and(|s| ["log_slide", "log_boom", "mill_dam"].contains(&s.id.as_str()));
-        !works || river_points(at).any(|p| self.river_level(p).is_some())
+        !works || self.river_points(at).any(|p| self.river_level(p).is_some())
+    }
+
+    /// How far apart the points are on which rivers are looked at, in steps.
+    pub fn river_grid(&self) -> i32 {
+        RIVER_GRID_MM * self.scale()
+    }
+
+    /// The point of the river grid at a place.
+    pub fn river_point(&self, at: Pos) -> (i32, i32) {
+        (at.x.div_euclid(self.river_grid()), at.z.div_euclid(self.river_grid()))
+    }
+
+    /// The points of the river grid that something in this place reaches.
+    pub fn river_points(&self, at: Pos) -> impl Iterator<Item = (i32, i32)> {
+        let (x, z) = self.river_point(at);
+        (x - 3..=x + 3).flat_map(move |x| (z - 3..=z + 3).map(move |z| (x, z)))
     }
 
     /// How high the water stands at a point of the river grid.
     pub fn river_level(&self, (x, z): (i32, i32)) -> Option<i32> {
-        self.pack.land.water(x.checked_mul(RIVER_GRID_MM)?, z.checked_mul(RIVER_GRID_MM)?)
+        self.pack.land.water(x.checked_mul(self.river_grid())?, z.checked_mul(self.river_grid())?)
     }
 
     /// The point of the river that something at this place stands in: the nearest water, so that a place between two
     /// streams always means the same one.
     pub fn water_beside(&self, at: Pos) -> Option<(i32, i32)> {
-        let (x, z) = river_point(at);
-        let wet = river_points(at).filter(|s| self.river_level(*s).is_some());
+        let (x, z) = self.river_point(at);
+        let wet = self.river_points(at).filter(|s| self.river_level(*s).is_some());
         wet.min_by_key(|s| ((s.0 - x).abs() + (s.1 - z).abs(), *s))
     }
 
-    /// The points of the water within `most_mm` of the river beside `from`, each with how far along the water it
+    /// The points of the water within `most` steps of the river beside `from`, each with how far along the water it
     /// is: the way the water goes (as `down_river`), or `up` against it.
-    pub fn water_along(&self, from: Pos, most_mm: u64, up: bool) -> BTreeMap<(i32, i32), u64> {
+    pub fn water_along(&self, from: Pos, most: u64, up: bool) -> BTreeMap<(i32, i32), u64> {
         let mut known = BTreeMap::new();
+        let level = LEVEL_MM * self.scale();
         let Some(start) = self.water_beside(from) else { return known };
         known.insert(start, 0);
         // Each with how far it is and the lowest level on the way there, or the highest against the stream.
         let mut open = VecDeque::from([(start, 0, if up { i32::MIN } else { i32::MAX })]);
         while let Some((here, far, edge)) = open.pop_front() {
-            let next_far = far + RIVER_GRID_MM as u64;
+            let next_far = far + self.river_grid() as u64;
             let Some(now) = self.river_level(here).filter(|_| known.len() < MOST_LOOKED) else { continue };
             let edge = if up { edge.max(now) } else { edge.min(now) };
-            if next_far > most_mm {
+            if next_far > most {
                 continue;
             }
             for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let next = (here.0 + dx, here.1 + dz);
                 let goes = self.river_level(next).is_some_and(|l| {
                     if up {
-                        l >= edge.saturating_sub(LEVEL_MM)
+                        l >= edge.saturating_sub(level)
                     } else {
-                        l <= edge.saturating_add(LEVEL_MM)
+                        l <= edge.saturating_add(level)
                     }
                 });
                 if goes && !known.contains_key(&next) {
@@ -311,22 +354,23 @@ impl Map {
     /// upstream.
     pub fn water_fall(&self, from: Pos) -> Option<(i32, u64)> {
         let level = self.river_level(self.water_beside(from)?)?;
-        let lower = |p| self.river_level(p).is_some_and(|l| l < level.saturating_sub(LEVEL_MM));
-        let far = self.down_river(from, lower).map_or(u64::MAX, |way| (way.len() as u64 - 1) * RIVER_GRID_MM as u64);
+        let lower = |p| self.river_level(p).is_some_and(|l| l < level.saturating_sub(LEVEL_MM * self.scale()));
+        let far =
+            self.down_river(from, lower).map_or(u64::MAX, |way| (way.len() as u64 - 1) * self.river_grid() as u64);
         Some((level, far))
     }
 
     /// Whether two levels of a river are one, as `down_river` sees them.
-    pub fn same_level(a: i32, b: i32) -> bool {
-        a.abs_diff(b) <= LEVEL_MM as u32
+    pub fn same_level(&self, a: i32, b: i32) -> bool {
+        a.abs_diff(b) <= (LEVEL_MM * self.scale()) as u32
     }
 
     /// The way of the water from the river beside this place to the first point that `ends` it, over neighbouring
     /// points of the grid. Water runs level or down, never up. Always the same for the same land.
     pub fn down_river(&self, from: Pos, ends: impl Fn((i32, i32)) -> bool) -> Option<Vec<(i32, i32)>> {
         // The nearest water, so that a place between two streams always means the same one.
-        let (x, z) = river_point(from);
-        let start = river_points(from).filter(|s| self.river_level(*s).is_some());
+        let (x, z) = self.river_point(from);
+        let start = self.river_points(from).filter(|s| self.river_level(*s).is_some());
         let start = start.min_by_key(|s| ((s.0 - x).abs() + (s.1 - z).abs(), *s))?;
         // Each known point with the one before it.
         let mut known = BTreeMap::from([(start, start)]);
@@ -342,7 +386,7 @@ impl Map {
             let lowest = lowest.min(now);
             for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
                 let next = (here.0 + dx, here.1 + dz);
-                let down = self.river_level(next).is_some_and(|l| l <= lowest.saturating_add(LEVEL_MM));
+                let down = self.river_level(next).is_some_and(|l| l <= lowest.saturating_add(LEVEL_MM * self.scale()));
                 if down && !known.contains_key(&next) {
                     known.insert(next, here);
                     open.push_back((next, lowest));
@@ -380,9 +424,10 @@ impl Map {
     /// pictures of `great_clock_*` (unreal/Make/factory_parts/clock.py) are made to these.
     pub fn great_clock_foundations(&self) -> Option<Box3> {
         let at = self.great_clock()?;
-        let (x, z) = CLOCK_HALF_MM;
-        let low = Pos::new(at.x - x, at.y - CLOCK_ROOT_MM, at.z - z);
-        Some(Box3 { low, high: Pos::new(at.x + x, at.y + CLOCK_PLINTH_MM, at.z + z) })
+        let of = |mm: i32| mm * self.scale();
+        let (x, z) = (of(CLOCK_HALF_MM.0), of(CLOCK_HALF_MM.1));
+        let low = Pos::new(at.x - x, at.y - of(CLOCK_ROOT_MM), at.z - z);
+        Some(Box3 { low, high: Pos::new(at.x + x, at.y + of(CLOCK_PLINTH_MM), at.z + z) })
     }
 
     /// How many teams can begin here.
@@ -402,10 +447,13 @@ impl Map {
     }
 }
 
-/// Boards this thick keep feet out of the marsh.
+/// Boards this thick keep feet out of the marsh: the small ones of a builder, too, so this is in steps.
 const BOARD_MM: i32 = 60;
 
 impl Ground for Map {
+    fn scale(&self) -> i32 {
+        self.pack.land.scale()
+    }
     fn height(&self, x: i32, z: i32) -> i32 {
         self.pack.land.height(x, z)
     }
@@ -429,13 +477,26 @@ impl Ground for Map {
     fn taken(&self, area: &Box3) -> bool {
         let mut rock = false;
         self.rock.solids(area, &mut |_| rock = true);
-        rock || self.great_clock_foundations().is_some_and(|h| h.overlaps(area))
+        // On a part that bears buildings one may stand, a little sunk in, but not go through it.
+        let within = |b: &Box3| b.overlaps(area) && b.high.y > area.low.y.saturating_add(ON_TOP_MM);
+        rock || self.ledges.iter().any(within) || self.great_clock_foundations().is_some_and(|h| h.overlaps(area))
     }
     fn floor(&self, at: Pos) -> i32 {
         match mine::level_of(&self.mines, &self.pack.land, at) {
             Some((mine, level)) => mine.floor_of(level),
             None => self.height(at.x, at.z),
         }
+    }
+    fn bearing(&self, at: Pos) -> i32 {
+        let on = |b: &&Box3| {
+            let over = |v, low, high| (low..=high).contains(&v);
+            over(at.x, b.low.x, b.high.x) && over(at.z, b.low.z, b.high.z) && at.y >= b.high.y.saturating_sub(ON_TOP_MM)
+        };
+        self.ledges.iter().filter(on).map(|b| b.high.y).fold(self.floor(at), i32::max)
+    }
+    fn spring(&self, at: Pos, [far, high]: [i32; 2]) -> bool {
+        let near = |a: i32, b: i32, most: i32| a.abs_diff(b) <= most as u32;
+        self.springs.iter().any(|s| near(s.x, at.x, far) && near(s.z, at.z, far) && near(s.y, at.y, high))
     }
     fn storey(&self, at: Pos) -> u8 {
         mine::level_of(&self.mines, &self.pack.land, at).map_or(0, |(_, level)| level)
@@ -465,27 +526,5 @@ impl Map {
         if let Some(house) = self.great_clock_foundations().filter(|h| h.overlaps(area)) {
             each(&house);
         }
-    }
-}
-
-/// The feet of the trees and rocks that are down just now: x, y and z.
-pub type Felled = BTreeSet<(i32, i32, i32)>;
-
-/// The solid things of a map without those that were felled. The map itself never changes, so
-/// that worlds can share one.
-#[derive(Clone, Copy)]
-pub struct Cleared<'a> {
-    pub map: &'a Map,
-    pub felled: &'a Felled,
-}
-
-impl Solids for Cleared<'_> {
-    fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
-        self.map.land().standing(area, &mut |_, foot, solid| {
-            if !self.felled.contains(&(foot.x, foot.y, foot.z)) {
-                each(solid);
-            }
-        });
-        self.map.stands_from_the_start(area, each);
     }
 }

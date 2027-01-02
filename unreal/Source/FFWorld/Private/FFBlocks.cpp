@@ -131,6 +131,9 @@ namespace
 		{TEXT("copper_bits"), TEXT("rock"), 4, 40.f, .30f, FVector3f(.5f, .95f, .78f)},
 		{TEXT("mushrooms"), TEXT("rock"), 5, 40.f, .14f, FVector3f(.85f, .5f, .3f)},
 		{TEXT("millcaps"), TEXT("millcaps"), 1, 0.f, 1.f, FVector3f(1.f, 1.f, 1.f), TEXT("millcap_bough")},
+		{TEXT("flax_tufts"), TEXT("flax"), 3, 30.f, .8f, FVector3f(1.f, 1.f, 1.f)},
+		// Dew in a hollow of the ground, to drink from: nobody takes it away.
+		{TEXT("spring"), TEXT("spring"), 1, 0.f, .45f, FVector3f(1.f, 1.f, 1.f)},
 		{TEXT("berries"), TEXT("herbs"), 3, 40.f, .9f, FVector3f(.5f, .35f, .75f)},
 		{TEXT("nuts"), TEXT("rock"), 6, 35.f, .09f, FVector3f(.75f, .5f, .25f)},
 		{TEXT("nest"), TEXT("rock"), 3, 14.f, .11f, FVector3f(1.4f, 1.35f, 1.2f)},
@@ -141,6 +144,12 @@ namespace
 	FFPlace::Cm ToCm(const FFBlocksFile::Place& At)
 	{
 		return FFPlace::FromLand(At.X / 1000.0, At.Y / 1000.0, At.Z / 1000.0);
+	}
+
+	/// Whether a place of our files, in millimetres of the land, is this one of the game, in those of a builder.
+	bool IsAt(const FIntVector& Of, const FfPos& Here)
+	{
+		return (FVector(Of) * FFPlace::Scale()).Equals(FVector(Here.x, Here.y, Here.z), 0.5);
 	}
 
 	/// A bare box of ten metres and more has no size to the eye. So it gets a foot, a course of stone every few metres and
@@ -433,6 +442,11 @@ void AFFBlocks::PutUpFinds(const TArray<TPair<FString, FIntVector>>& Spots, cons
 	TArray<UStaticMesh*> Shapes;
 	TArray<FFFCopies> Copies;
 	TMap<UStaticMesh*, FFFCopies> Homes;
+	// The land's height in its own millimetres; the game counts in those of a builder.
+	const auto Ground = [this, Scale = FFPlace::Scale()](double East, double North)
+	{
+		return Link->Library().height(Link->Client(), FMath::RoundToInt32(East * Scale), FMath::RoundToInt32(North * Scale)) / Scale;
+	};
 	for (const TPair<FString, FIntVector>& Spot : Spots)
 	{
 		// The name of its kind, then its number.
@@ -469,7 +483,7 @@ void AFFBlocks::PutUpFinds(const TArray<TPair<FString, FIntVector>>& Spots, cons
 		{
 			const float Turn = 360.f * (i + Own.FRand() * .6f) / Look->Many, Out = i ? Look->Wide * (.5f + .5f * Own.FRand()) : 0.f;
 			const FVector Aside = FRotator(0, Turn, 0).RotateVector(FVector(Out, 0, 0));
-			const int32 High = Link->Library().height(Link->Client(), Spot.Value.X + FMath::RoundToInt32(Aside.Y * 10), Spot.Value.Z + FMath::RoundToInt32(Aside.X * 10));
+			const int32 High = FMath::RoundToInt32(Ground(Spot.Value.X + Aside.Y * 10, Spot.Value.Z + Aside.X * 10));
 			const FFPlace::Cm At = ToCm({Spot.Value.X, High, Spot.Value.Z});
 			Find.Copies.Emplace(FRotator(0, Own.FRand() * 360.f, 0), FVector(At.X, At.Y, At.Z) + Aside, FVector(Look->Size * (.85f + .3f * Own.FRand())));
 			Mine.Places.Add(Find.Copies.Last());
@@ -484,8 +498,7 @@ void AFFBlocks::PutUpFinds(const TArray<TPair<FString, FIntVector>>& Spots, cons
 		// It is long, so it lies as the ground does, and the find leans with it.
 		const auto Rise = [&](int32 East, int32 North)
 		{
-			return double(Link->Library().height(Link->Client(), Spot.Value.X + East, Spot.Value.Z + North)
-				- Link->Library().height(Link->Client(), Spot.Value.X - East, Spot.Value.Z - North)) / (2.0 * (East + North));
+			return (Ground(Spot.Value.X + East, Spot.Value.Z + North) - Ground(Spot.Value.X - East, Spot.Value.Z - North)) / (2.0 * (East + North));
 		};
 		FTransform& Lies = Find.Copies[0];
 		Lies.SetRotation(FRotationMatrix::MakeFromZX(FVector(-Rise(0, 600), -Rise(600, 0), 1.0), Lies.GetUnitAxis(EAxis::X)).ToQuat());
@@ -520,7 +533,7 @@ void AFFBlocks::Tick(float Seconds)
 		bool Taken = false;
 		for (size_t i = 0; i < Count; ++i)
 		{
-			Taken = Taken || Find.At == FIntVector(Empty[i].x, Empty[i].y, Empty[i].z);
+			Taken = Taken || IsAt(Find.At, Empty[i]);
 		}
 		if (Taken == Find.Taken)
 		{
@@ -552,7 +565,7 @@ void AFFBlocks::Tick(float Seconds)
 		bool Open = false;
 		for (size_t i = 0; i < Count; ++i)
 		{
-			Open = Open || Chest.At == FIntVector(Empty[i].x, Empty[i].y, Empty[i].z);
+			Open = Open || IsAt(Chest.At, Empty[i]);
 		}
 		if (Open == Chest.Open)
 		{
@@ -655,7 +668,7 @@ void AFFBlocks::PutUp()
 	TArray<TPair<FString, FIntVector>> Lying;
 	for (const FFBlocksFile::Spot& Spot : All.Spots)
 	{
-		if (Spot.Kind == "forage")
+		if (Spot.Kind == "forage" || Spot.Kind == "spring")
 		{
 			Lying.Emplace(UTF8_TO_TCHAR(Spot.In.c_str()), FIntVector(Spot.At.X, Spot.At.Y, Spot.At.Z));
 		}

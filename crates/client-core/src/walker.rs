@@ -1,12 +1,12 @@
 //! The own body: moves at once, with the server's own code.
 
 use ff_animals::{Gait, Limits, Reins};
-use ff_api::{Box3, EntityId, Solids};
+use ff_api::{BodySize, Box3, EntityId, Solids};
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::Building;
 use ff_content::Knack;
 use ff_players::{crawl, walk, Input, Motion};
-use ff_terrain::Cleared;
+use ff_terrain::{Cleared, Map};
 
 /// One step in the unit in which time is counted: microseconds times steps per second.
 const STEP: u64 = 1_000_000;
@@ -30,6 +30,7 @@ pub struct Walker {
     pub pos: Pos,
     /// One step earlier, to draw in between.
     pub before: Pos,
+    pub size: BodySize,
     pub motion: Motion,
     pub riding: Option<Riding>,
     /// It is a clockwork spider that moves, with so many percent of the usual pace. The body stays behind.
@@ -70,6 +71,13 @@ pub struct Around<'a> {
 impl Solids for Around<'_> {
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         (&self.land, self.building).solids(area, &mut |b| {
+            if !b.overlaps(&self.body) {
+                each(b);
+            }
+        });
+    }
+    fn walking(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
+        (&self.land, self.building).walking(area, &mut |b| {
             if !b.overlaps(&self.body) {
                 each(b);
             }
@@ -126,6 +134,11 @@ impl Walker {
         Self { pos, before: pos, ..Self::default() }
     }
 
+    /// Steps of a place in one millimetre of the own body.
+    pub fn factor(&self, land: &Map) -> i32 {
+        self.size.factor(land.scale())
+    }
+
     /// What the player holds down now. A short tap on jump doesn't get lost between steps.
     pub fn hold(&mut self, input: Input) {
         self.down = input.jump;
@@ -162,14 +175,14 @@ impl Walker {
     /// The same if the feet were drawn at `old`.
     pub fn correct_from(&mut self, old: [f64; 3], right: &Self) {
         (self.pos, self.before, self.motion) = (right.pos, right.before, right.motion);
-        (self.riding, self.crawls) = (right.riding, right.crawls);
+        (self.size, self.riding, self.crawls) = (right.size, right.riding, right.crawls);
         self.offset = [0.0; 3];
         self.offset = offset(old, self.feet());
     }
 
     /// Somewhere else, on foot. What is drawn glides over.
     pub fn put(&mut self, pos: Pos) {
-        self.correct(&Self::at(pos));
+        self.correct(&Self { size: self.size, ..Self::at(pos) });
     }
 
     /// A horse or cart takes a kerb at once, which would jolt the eyes: they glide up instead.
@@ -190,11 +203,11 @@ impl Walker {
         self.before = self.pos;
         // Trees and rocks belong to the land, exactly as in the world.
         let body = match (&self.riding, self.crawls) {
-            (Some(_), _) => ff_animals::body,
-            (None, Some(_)) => ff_players::spider,
-            (None, None) => ff_players::body,
+            (Some(_), _) => ff_animals::body(self.pos, land.map.scale()),
+            (None, Some(_)) => ff_players::spider(self.pos),
+            (None, None) => ff_players::body(self.pos, self.factor(land.map)),
         };
-        let solids = Around { land, building, body: body(self.pos) };
+        let solids = Around { land, building, body };
         match &mut self.riding {
             Some(r) if r.seat.is_some() => {}
             Some(r) => {
@@ -207,6 +220,7 @@ impl Walker {
             }
             None => {
                 walk(
+                    self.factor(land.map),
                     &mut self.pos,
                     &mut self.motion,
                     &used,
@@ -228,7 +242,6 @@ impl Walker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ff_terrain::Map;
     use std::sync::Arc;
 
     /// A player who stands still is drawn exactly there soon after any correction.
@@ -271,7 +284,7 @@ mod tests {
             w.hold(Input { forward: 127, ..Input::default() });
             for _ in 0..200 {
                 w.step(Cleared { map: &map, felled: &Default::default() }, &building);
-                map.solids(&ff_players::body(w.pos), &mut |b| panic!("{:?} is inside {b:?}", w.pos));
+                map.solids(&ff_players::body(w.pos, 1), &mut |b| panic!("{:?} is inside {b:?}", w.pos));
             }
             stopped += u32::from(w.pos.z == tree.low.z - 300);
         }

@@ -86,6 +86,9 @@ pub struct Options {
     pub open_teams: bool,
     /// Only the first player founds a team; everybody else needs its join code.
     pub one_team: bool,
+    /// With `new`: the home of one team for good, invite only, without raids. The save keeps it, so
+    /// a world that is there already stays what it is.
+    pub private: bool,
     /// Only who has the token with this hash founds the first team. Until then all others wait.
     pub owner: Option<[u8; 32]>,
     /// Where the owner's wishes come from, when they run this in their own program.
@@ -121,6 +124,7 @@ impl Default for Options {
             recover_only_there: false,
             open_teams: false,
             one_team: false,
+            private: false,
             owner: None,
             desk: None,
             shut: false,
@@ -222,7 +226,7 @@ pub struct Server {
 
 impl Server {
     /// Opens the world in `folder`: recovers it from save and log, or makes a new one.
-    pub fn open(folder: &Path, content: Arc<Content>, map: Arc<Map>, options: Options) -> Result<Self, String> {
+    pub fn open(folder: &Path, content: Arc<Content>, map: Arc<Map>, mut options: Options) -> Result<Self, String> {
         if options.found_at.len() > ff_protocol::MOST_PLACES
             || !options.found_at.iter().all(|p| ff_protocol::is_place(p))
         {
@@ -238,7 +242,10 @@ impl Server {
         };
         let (game, store, world) = match (ff_save::recover(folder, &how, make), options.new) {
             (Err(ff_save::Error::NoSave), Some(seed)) => {
-                let game = Game::new(content.clone(), map.clone(), seed)?;
+                let mut game = Game::new(content.clone(), map.clone(), seed)?;
+                if options.private {
+                    game.make_private();
+                }
                 let (world, sections) = (files::new_world_id(seed), game.sections());
                 let head = Head::new(game.step(), world, content.hash, &sections);
                 files::make_private(folder)?;
@@ -264,6 +271,12 @@ impl Server {
                 (game, store, world)
             }
         };
+        if game.is_private() {
+            if options.lobby.is_some() {
+                return Err("this is a private home: it takes no part in raids between worlds".into());
+            }
+            (options.one_team, options.open_teams) = (true, false);
+        }
         let home = Place::new(world, game, store);
         let identity = files::identity(folder)?;
         let listener = Listener::open(options.listen, &identity, options.limits.clone())
@@ -522,7 +535,17 @@ impl Server {
                 return Ok(());
             };
             let step = place.game.step();
+            // A lot is taken down at once: the world is saved first, which it can be only between two ticks.
+            let (building, team) = (place.game.world.building(), guest.team);
+            let is_ours = |e| building.get(e).is_some_and(|b| b.team == team);
+            let big = guest.at.is_none() && place.needs_point() && guest.takes_down_many(is_ours);
+            if big && !step.is_multiple_of(STEPS_PER_TICK) {
+                return Ok(());
+            }
             let Some((number, command)) = guest.next_command(step, walked) else { return Ok(()) };
+            if big && matches!(command, PlayerCommand::RemoveMany { .. }) {
+                place.save_point(self.opening.content)?;
+            }
             let (player, name) = (guest.player, guest.name.clone());
             // Before it is carried out: an emptied parcel is gone afterwards.
             let world = &place.game.world;
@@ -538,6 +561,12 @@ impl Server {
             let answer = place.game.person(&name).and_then(|p| p.answer(number)).cloned();
             if answer.as_ref().is_some_and(|a| a.answer == Answer::Done {}) {
                 place.news.doings.did(player, &command, step);
+                // A bite is not a meal to those who look: one bites and shrinks.
+                if let PlayerCommand::Eat { item } = command {
+                    if place.game.world.content().find_item("millcap_bite") == Some(item) {
+                        place.news.doings.bit(player, item, step);
+                    }
+                }
                 if let Some(thing) = floor {
                     place.news.doings.stooped(player, thing);
                 }
@@ -721,7 +750,8 @@ impl Server {
             return match message {
                 ClientMessage::Ask {} if !asked => {
                     self.clients.insert(id, Client::Known { since, asked: true });
-                    let world = self.about();
+                    // A private home tells nothing of itself to who has not got in.
+                    let world = self.about(!self.home.game.is_private());
                     self.send(id, &world);
                     Ok(())
                 }
@@ -865,7 +895,7 @@ impl Server {
     }
 
     /// What anybody may know who has found this server.
-    fn about(&self) -> ServerMessage {
+    fn about(&self, all: bool) -> ServerMessage {
         let (teams, places) = self.home.game.teams();
         let few = |n: usize| n.try_into().unwrap_or(u8::MAX);
         let online = |team| self.clients.values().filter(|c| matches!(c, Client::Playing(g) if g.team == team)).count();
@@ -876,7 +906,10 @@ impl Server {
         };
         let mut name = self.options.name.clone();
         name.truncate(name.floor_char_boundary(LONGEST_WORLD_NAME));
-        ServerMessage::World { name, teams: teams.take(MOST_TEAMS_TOLD).map(count).collect() }
+        let teams = teams.take(MOST_TEAMS_TOLD).map(count).collect();
+        let private = self.home.game.is_private();
+        let (name, teams) = if all { (name, teams) } else { (String::new(), vec![]) };
+        ServerMessage::World { name, teams, private }
     }
 
     /// The first message: compares versions and content.
@@ -924,13 +957,18 @@ impl Server {
         // Whoever has guessed wrong waits, whether the next one would be right or not. A
         // player who is known needs no code.
         let (from, step) = (self.listener.from(id), self.home.game.step());
-        let guesses = !self.options.open_teams && !code.is_empty() && !self.home.game.has_key(&name);
+        // In a private home also who takes a name of somebody here: or the count would tell the names.
+        let own_key = self.home.game.has_key(&name)
+            && !(self.home.game.is_private() && self.home.game.is_somebody_else(&name, &hash));
+        let guesses = !self.options.open_teams && !code.is_empty() && !own_key;
         if let Some(seconds) = from.filter(|_| guesses).and_then(|from| self.guesses.wait(from, step)) {
             self.part(id, &format!("Too many wrong join codes. Try again in {seconds} seconds."), false, End::Other {});
             return Ok(());
         }
         let known = self.home.game.person(&name).is_some();
         let team = match team {
+            // One team for good. Whatever is asked for, and also of who is not known: the answer tells no names.
+            _ if self.home.game.is_private() => Ok(TeamId(0)),
             // Whoever is known stays in their team.
             _ if known || self.options.open_teams && team != ANY_TEAM => Ok(team),
             ANY_TEAM if self.options.open_teams => Ok(TeamId(0)),
@@ -939,7 +977,8 @@ impl Server {
             _ => Ok(team),
         };
         let asked = (!self.options.open_teams).then_some(code);
-        let may = team.and_then(|team| self.home.game.may_join(&name, team, &hash, asked).map(|()| team));
+        let may = team
+            .and_then(|team| self.home.game.may_join(&name, team, &hash, asked, crate::owner::now()).map(|()| team));
         let team = may.as_ref().copied().unwrap_or(ANY_TEAM);
         if let Err(no) = may {
             if let (No::WrongCode, Some(from)) = (no, from) {
@@ -1027,10 +1066,21 @@ impl Server {
         let (player, done, same_run) = (person.player, person.done, person.done_by == person.run);
         let code = self.home.game.code(team).cloned().unwrap_or_default();
         let step = place.game.step();
-        let welcome = ServerMessage::Welcome { player, team, step, done, same_run, map, code, world: place.world };
+        let scale = u8::try_from(place.game.world.map().scale()).unwrap_or(u8::MAX);
+        let welcome =
+            ServerMessage::Welcome { player, team, step, done, same_run, map, code, world: place.world, scale };
         let mut guest = Guest::new(&place.game, who.name.clone(), player, team, welcome);
         guest.at = at;
+        if self.home.game.is_private() {
+            let world = self.about(true);
+            self.send(id, &world);
+        }
         self.clients.insert(id, Client::Playing(Box::new(guest)));
+    }
+
+    /// See `Game::land_changed`.
+    pub fn land_changed(&self) -> bool {
+        self.home.game.land_changed()
     }
 
     /// Stops in good order: everybody leaves, a last save is written, and the log is closed.

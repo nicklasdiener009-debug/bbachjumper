@@ -39,17 +39,22 @@ You start with bare hands. Break sticks off a tree and knock loose stones off a 
 
 ### 1.1 First Tools
 
-A machine works for you as long as it has turning force. A horse mill gives that force, and a shaft carries it to the machine.
+A machine works for you as long as it has turning force. A fire, a horse or a river gives that force, and a shaft carries it to the machine.
 
-1. Set out a Horse Mill, hold E at it to fit its parts and hammer it together, then put barley in its feed box.
-2. Build a Shaping Bench and join it to the mill with a shaft.
+1. Set out a Wood Fire Engine, hold E at it to fit its parts and hammer it together, then put logs in its fire. Any other drive will do too.
+2. Build a Shaping Bench and join it to the engine with a shaft.
 3. Choose the plank recipe and add oak logs.
 
 - **Costs:** 20 Plank, 10 Iron Bar
 - **By hand:** about 1 minutes of making and 29 raw pieces to gather, for one player
 - **Machine, Shaping Bench:** built from 15 Plank, 5 Iron Bar; uses 3 kW
-- **Machine, Horse Mill:** built from 30 Plank, 20 Oak Peg; gives 20 kW; burns 10 Barley a minute; burns 15 Chaff a minute; burns 3 Fodder Bale a minute
+- **Machine, Goods Chest:** built from 10 Plank, 10 Oak Peg; holds 20 places
+- **Machine, Hand Crank:** built from 12 Plank, 6 Oak Peg; gives 3 kW
+- **Machine, Wood Fire Engine:** built from 15 Plank, 10 Oak Peg, 6 Iron Bar, 20 Limestone; gives 15 kW; burns 7.5 Oak Log a minute; burns 8.571 Birch Log a minute; burns 10 Pine Log a minute; burns 6.667 Charcoal a minute
+- **Machine, Horse Mill:** built from 30 Plank, 20 Oak Peg; gives 24 kW; burns 10 Barley a minute; burns 15 Chaff a minute; burns 3 Fodder Bale a minute
 - **Transport, Oak Driveshaft:** 2 Plank, 1 Oak Peg per 4 m; carries 200 kW
+- **Transport, Rope Belt:** 1 Plank, 1 Laid Rope per 2 m; 60 a minute
+- **Transport, Belt Post:** 1 Timber Beam, 1 Plank; 1,200 a minute
 - **To build, Plank Floor:** 4 Plank, 4 Oak Peg; 400 health
 - **To build, Timber Stairs:** 6 Plank, 2 Timber Beam; 400 health
 - **To build, Timber Ladder:** 1 Timber Beam, 2 Oak Peg; 200 health
@@ -83,24 +88,27 @@ A machine works for you as long as it has turning force. A horse mill gives that
 | Forged Nail (also by hand) | Shaping Bench | 10 Iron Bar | 60 Forged Nail |
 | Iron Woodaxe (also by hand) | Joiner's Bench | 30 Iron Bar, 10 Plank | 5 Iron Woodaxe |
 | Iron Pickaxe (also by hand) | Joiner's Bench | 40 Iron Bar, 10 Plank | 5 Iron Pickaxe |
+| Combed Fibre (also by hand) | Trip Mill | 50 Flax | 40 Combed Fibre, 20 Chaff |
+| Oak Bast (also by hand) | Trip Mill | 36 Oak Log | 18 Combed Fibre |
+| Linen Thread (also by hand) | Shaping Bench | 30 Combed Fibre | 45 Linen Thread |
+| Laid Rope (also by hand) | Shaping Bench | 60 Linen Thread | 20 Laid Rope |
 
 ### 1.2 The First Field
 
-Picking barley by hand gets old. A farmstead grows it for you, and a chest keeps what you don't need yet.
+Picking crops by hand gets old. A farmstead gathers them for you, and a chest keeps what you don't need yet.
 
-1. Build a Farmstead on a barley field and join it to your shaft.
+1. Build a Farmstead on a field and join it to your shaft.
 2. Build a Goods Chest and store the rest in it.
 
 - **Costs:** 40 Plank, 30 Forged Nail
 - **By hand:** about 2 minutes of making and 37 raw pieces to gather, for one player
 - **Machine, Farmstead:** built from 30 Plank, 20 Forged Nail; uses 4 kW; 60 a minute on a normal vein
-- **Machine, Goods Chest:** built from 10 Plank, 10 Oak Peg; holds 20 places
 - **Machine, Trencher Table:** built from 6 Plank, 6 Oak Peg; holds 6 places
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
-| Birch Planks | Shaping Bench | 30 Birch Log | 45 Plank |
-| Pine Planks | Shaping Bench | 30 Pine Log | 45 Plank |
+| Birch Planks (also by hand) | Shaping Bench | 30 Birch Log | 45 Plank |
+| Pine Planks (also by hand) | Shaping Bench | 30 Pine Log | 45 Plank |
 
 ### 1.3 Fire and Iron
 
@@ -112,23 +120,19 @@ One product feeds the next. Ore becomes bars, and bars become nails and straps. 
 - **Costs:** 30 Iron Bar, 20 Timber Beam
 - **By hand:** about 2 minutes of making and 75 raw pieces to gather, for one player
 - **Machine, Smelting Hearth:** built from 12 Plank, 8 Iron Strap, 20 Limestone; uses 5 kW
-- **To build, Bedroll:** 6 Linen Thread, 10 Combed Flax; 80 health
+- **To build, Bedroll:** 6 Linen Thread, 10 Combed Fibre; 80 health
 - **To build, Brazier:** 2 Iron Strap; 150 health
 - **To build, Rain Barrel:** 4 Plank, 1 Iron Strap; 150 health
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
 | Iron Strap (also by hand) | Shaping Bench | 30 Iron Bar | 40 Iron Strap |
-| Combed Flax (also by hand) | Trip Mill | 50 Flax | 40 Combed Flax, 20 Chaff |
-| Linen Thread (also by hand) | Shaping Bench | 30 Combed Flax | 45 Linen Thread |
-| Laid Rope (also by hand) | Shaping Bench | 60 Linen Thread | 20 Laid Rope |
 
 ### 1.4 First Mine
 
-A mine head keeps digging while you do something else. Every machine needs force, so watch the mill: one horse is no longer enough.
+A mine head keeps digging while you do something else. It needs force like every machine, so give its shaft enough of it.
 
 1. Build a Timber Mine Head on an iron vein.
-2. Build a second Horse Mill on the same shaft.
 
 - **Costs:** 20 Timber Beam, 60 Forged Nail, 8 Laid Rope
 - **By hand:** about 4 minutes of making and 65 raw pieces to gather, for one player
@@ -139,8 +143,8 @@ A mine head keeps digging while you do something else. Every machine needs force
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
 | Charcoal (also by hand) | Draught Kiln | 30 Oak Log | 40 Charcoal |
-| Birch Charcoal | Draught Kiln | 30 Birch Log | 40 Charcoal |
-| Pine Charcoal | Draught Kiln | 30 Pine Log | 40 Charcoal |
+| Birch Charcoal (also by hand) | Draught Kiln | 30 Birch Log | 40 Charcoal |
+| Pine Charcoal (also by hand) | Draught Kiln | 30 Pine Log | 40 Charcoal |
 | Hazel Rod (also by hand) | Joiner's Bench | 30 Stick, 7.5 Laid Rope | 7.5 Hazel Rod |
 
 ### 1.5 Moving Goods
@@ -152,8 +156,6 @@ A belt carries goods from one machine to the next, so you don't have to. The slo
 
 - **Costs:** 80 Plank, 20 Iron Strap, 16 Laid Rope
 - **By hand:** about 6 minutes of making and 118 raw pieces to gather, for one player
-- **Transport, Rope Belt:** 1 Plank, 1 Laid Rope per 2 m; 60 a minute
-- **Transport, Belt Post:** 1 Timber Beam, 1 Plank; 1,200 a minute
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
@@ -396,6 +398,7 @@ Coal, tin, lead, hides and springs aren't at home. Set up a small outpost at you
 - **Costs:** 150 Cog Axle, 180 Braced Frame, 60 Windlass
 - **To pay in 20 minutes:** 7 Joiner's Bench, 5 Shaping Bench, 1 Smelting Hearth, 1 Trip Mill (110 kW)
 - **Machine, Cart Yard:** built from 10 Braced Frame, 20 Dressed Stone, 4 Cog Axle; holds 80 places
+- **Machine, Flywheel:** built from 8 Timber Beam, 4 Iron Axle, 2 Wooden Cog, 40 Brick
 - **Transport, Horse Cart:** 1 Goods Cart, 10 Laid Rope; 8 m a second, 40 places
 
 | Recipe | Machine | Uses a minute | Makes a minute |
@@ -422,7 +425,7 @@ Liquids run through pipes. Coke leaves coal tar behind, and when its pipe is ful
 - **Machine, Blending Vat:** built from 10 Braced Frame, 20 Copper Foil, 10 Brick Panel; holds 12 places
 - **Transport, Copper Pipe:** 2 Copper Foil per 2 m; 3,000 litres a minute
 - **Transport, Pipe Cross:** 4 Copper Foil
-- **Transport, Shaft Clutch:** 2 Wooden Cog, 2 Iron Axle, 1 Rope Pulley; carries 2,000 kW
+- **Transport, Shaft Clutch:** 2 Wooden Cog, 2 Iron Axle, 1 Rope Pulley; carries 20,000 kW
 - **Transport, Signal Lever:** 2 Plank, 1 Iron Strap, 2 Laid Rope
 - **Transport, Signal Watcher:** 1 Wooden Cog, 1 Copper Foil, 2 Laid Rope
 - **Transport, Signal Gate:** 2 Wooden Cog, 1 Iron Strap, 2 Laid Rope
@@ -691,7 +694,7 @@ Bigger machines have a second slot, for gears. Think about the place. By a river
 | Brisk Gears | Joiner's Bench | 12.5 Meshed Gear Pair, 5 Steel Plate | 2.5 Brisk Gears |
 | Patient Gears | Joiner's Bench | 17.14 Wooden Cog, 6.429 Steel Rod Shaft | 2.143 Patient Gears |
 | Greased Drive | Grand Workshop | 4 Meshed Gear Pair, 6 Bronze Bearing, 4 Leather Belting, 8 Axle Grease | 2 Greased Drive |
-| Strong Yoke | Grand Workshop | 10 Leather Belting, 15 Combed Flax, 5 Timber Beam, 7.5 Iron Fitting | 2.5 Strong Yoke |
+| Strong Yoke | Grand Workshop | 10 Leather Belting, 15 Combed Fibre, 5 Timber Beam, 7.5 Iron Fitting | 2.5 Strong Yoke |
 | Light Yoke | Grand Workshop | 7.5 Tanned Leather, 10 Rope Pulley, 15 Laid Rope | 2.5 Light Yoke |
 
 - **Part, Brisk Gears** (gears slot): Small wheel on big wheel. The whole machine runs faster and eats more force.

@@ -239,19 +239,20 @@ impl World {
         let from = self.body_of(id).ok_or(Refusal::NotPossibleHere {})?.pos;
         let yaw = self.fights.wishes.get(&id).map_or(0, |w| w.yaw.into());
         let ahead = self.sent(&me, yaw, 0, 1000);
-        let reach = self.number("gauntlet_reach_mm", 2200).min(10_000) as i64;
+        let reach = self.arm(id, self.number("gauntlet_reach_mm", 2200).min(10_000)) as i64;
         let in_front = |(other, at): (PlayerId, Pos)| {
             let (x, z) = (i64::from(at.x) - i64::from(from.x), i64::from(at.z) - i64::from(from.z));
             let far = maths::hyp(x, z);
             // no more than 60 degrees to either side
             let faced = (i64::from(ahead.x) * x + i64::from(ahead.z) * z) * 2 >= 1000 * far;
-            (far <= reach && faced && at.y.abs_diff(from.y) <= REACH_UP_MM as u32).then_some((far, other, at))
+            (far <= reach && faced && at.y.abs_diff(from.y) <= self.arm(id, REACH_UP_MM) as u32)
+                .then_some((far, other, at))
         };
         let met = self.targets(id).into_iter().filter(|(other, _)| self.takes_life(id, *other));
         let Some((_, other, at)) = met.filter_map(in_front).min() else { return Ok(()) };
         // not through a wall
-        let up = Pos::new(0, UP_MM, 0);
-        if self.first_met(id, from.plus(up), at.plus(up)).1 != Some(other) {
+        let up = |who| Pos::new(0, self.arm(who, UP_MM), 0);
+        if self.first_met(id, from.plus(up(id)), at.plus(up(other))).1 != Some(other) {
             return Ok(());
         }
         let Some((place, mut struck)) = self.meet(other) else { return Ok(()) };
@@ -288,7 +289,7 @@ impl World {
             }
             None => {
                 let speed = self.number("greaves_leap_mm_s", 8000).min(10_000) as i32;
-                if !self.players.leap(id, speed) {
+                if !self.players.leap(id, speed, self.factor(id)) {
                     return Err(Refusal::Busy {});
                 }
             }

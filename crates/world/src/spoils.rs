@@ -215,7 +215,7 @@ impl World {
         let team = self.players.get(player).ok_or(Refusal::NotInGame {})?.team;
         let mut inside = self.in_chest(team, entity).ok_or(Refusal::NoSuchThing {})?;
         // before anything else, or the answers would tell what lies in a chest far away
-        self.reaches(pos, self.chest_at(entity).ok_or(Refusal::Busy {})?)?;
+        self.reaches(player, pos, self.chest_at(entity).ok_or(Refusal::Busy {})?)?;
         let line = inside.iter_mut().find(|s| s.item == stack.item && stack.amount > 0 && s.amount >= stack.amount);
         line.ok_or(Refusal::NotEnoughItems {})?.amount -= stack.amount;
         self.players.bag_mut(player).expect("present").add(&self.content, &[stack])?;

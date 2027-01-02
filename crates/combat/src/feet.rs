@@ -17,19 +17,30 @@ const SMOOTH: i64 = 60 * MM;
 const GRAVITY: i64 = 15_000 * MM;
 const FASTEST_FALL: i64 = 50_000 * MM;
 
+/// How far what somebody does goes with somebody else. The same for a blade, an arrow, a spell and a grab.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Reach {
+    /// They are no part of it: a blade goes past them as if they were not there.
+    Nothing,
+    /// It pushes, staggers and breaks off what they do, and takes no life.
+    Pushes,
+    Wounds,
+}
+
 /// What is around a fight, in its own places.
 #[derive(Clone, Copy)]
 pub struct Around<'a> {
     pub walls: &'a [Wall],
-    /// The height of the land at x and z, and whether that is on the map.
-    pub land: &'a dyn Fn(i64, i64) -> (i64, bool),
-    /// Does a blade of the first fighter in the list wound the second one? If not, a hit only pushes.
-    pub wounds: &'a dyn Fn(usize, usize) -> bool,
+    /// The height of the land under a place, and whether that is on the map. The height of the place tells the floor
+    /// of a mine from the land above it.
+    pub land: &'a dyn Fn(V3) -> (i64, bool),
+    /// What a blade of the first fighter in the list does to the second one.
+    pub reach: &'a dyn Fn(usize, usize) -> Reach,
 }
 impl<'a> Around<'a> {
     /// Level land with these walls on it.
     pub fn level(walls: &'a [Wall]) -> Self {
-        Self { walls, land: &|_, _| (0, true), wounds: &|_, _| true }
+        Self { walls, land: &|_| (0, true), reach: &|_, _| Reach::Wounds }
     }
 }
 
@@ -37,7 +48,7 @@ impl<'a> Around<'a> {
 struct Near<'a> {
     half: i64,
     walls: Vec<Wall>,
-    land: &'a dyn Fn(i64, i64) -> (i64, bool),
+    land: &'a dyn Fn(V3) -> (i64, bool),
 }
 impl Near<'_> {
     fn over(&self, p: V3) -> impl Iterator<Item = &Wall> {
@@ -54,17 +65,17 @@ impl Near<'_> {
         self.over(p).filter(|w| Self::blocks(p, w)).map(|w| w.high.y).max()
     }
     fn floor(&self, p: V3) -> i64 {
-        let land = (self.land)(p.x, p.z).0;
+        let land = (self.land)(p).0;
         self.over(p).map(|w| w.high.y).filter(|y| *y <= p.y).fold(land, i64::max)
     }
     fn steep(&self, p: V3) -> bool {
-        let h = |x: i64, z: i64| (self.land)(p.x + x, p.z + z).0;
+        let h = |x: i64, z: i64| (self.land)(p + v(x, 0, z)).0;
         let (x, z) = (h(SLOPE, 0) - h(-SLOPE, 0), h(0, SLOPE) - h(0, -SLOPE));
         i128::from(x).pow(2) + i128::from(z).pow(2) > i128::from(2 * SLOPE + 2 * SLOPE / 40).pow(2)
     }
     /// Where a body ends up that goes from `from` to `to` at the same height, or nothing if it can't.
     fn settle(&self, from: V3, to: V3, standing: bool) -> Option<V3> {
-        let (land, inside) = (self.land)(to.x, to.z);
+        let (land, inside) = (self.land)(to);
         if !inside || (land > to.y && (land - to.y > STEP || self.steep(to))) {
             return None;
         }
@@ -112,7 +123,7 @@ pub(crate) fn carry(r: &Rules, f: &mut Fighter, was: (i64, i64), around: &Around
     let start = v(was.0, f.floor, was.1);
     let mut p = start;
     // the land or something built may have come to where the body is: up it goes
-    p.y = p.y.max((near.land)(p.x, p.z).0);
+    p.y = p.y.max((near.land)(p).0);
     while let Some(top) = near.blocked(p) {
         p.y = top
     }

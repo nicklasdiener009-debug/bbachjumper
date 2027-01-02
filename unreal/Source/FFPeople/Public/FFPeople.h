@@ -99,7 +99,7 @@ private:
 	/// Hides what is gone of a piece of armour. Without a mesh the component shows everything again, for what isn't armour.
 	void ShowPlates(USkeletalMeshComponent* Piece, const USkeletalMesh* Mesh, uint32 State);
 	/// Lets fall what came off since `Known`.
-	void LosePlates(const UFFLinkSubsystem& Link, FFPlates& Known, const FFPerson::Fighting& Wears, const FVector& Feet, const FQuat& Stands, const std::vector<FFPerson::Place>& Bones);
+	void LosePlates(const UFFLinkSubsystem& Link, FFPlates& Known, const FFPerson::Fighting& Wears, const FVector& Feet, const FQuat& Stands, double Size, const std::vector<FFPerson::Place>& Bones);
 	void MoveFallen(float Time);
 	/// The models of the tool arm.
 	void FindToolArm();
@@ -120,7 +120,11 @@ private:
 	void Tone(USkeletalMeshComponent* Body, uint32 Look);
 	void Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float Time);
 	void AddVillagers(const UFFLinkSubsystem& Link, const FfFrame& Frame, const FVector& From, TArray<FfBody>& To) const;
+	/// The own player, while they look at themselves from behind: the camera then has the tag `FFBehind`.
+	void AddSelf(const FfFrame& Frame, TArray<FfBody>& To) const;
 	void AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TArray<FfBody>& To);
+	/// Made-up players who go the ways of FFRoutes.h before the camera. Only with -FFRoutes.
+	void AddWalkers(const UFFLinkSubsystem& Link, const FfFrame& Frame, TArray<FfBody>& To);
 	/// Where it stands, metres east and north.
 	TOptional<FVector2D> Lineup;
 	void DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, float Time);
@@ -155,6 +159,8 @@ private:
 	UPROPERTY() TArray<TObjectPtr<USkeletalMesh>> Bares;
 	/// The bodies of players with another face than the worker, without the cap, in the order of `FFLook`; or null.
 	UPROPERTY() TArray<TObjectPtr<USkeletalMesh>> OtherFaces;
+	/// What the Smith and then the Millwright wear, `GuildParts` for each, in the order of `GuildNames`; or null.
+	UPROPERTY() TArray<TObjectPtr<USkeletalMesh>> Guild;
 	/// The bodies of villagers, a man, a woman and an old man; or null.
 	UPROPERTY() TArray<TObjectPtr<USkeletalMesh>> VillageBodies;
 	/// What villagers wear, in the order of `FFVillage::Folk`; null when the pack has none.

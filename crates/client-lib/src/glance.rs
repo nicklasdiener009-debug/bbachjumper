@@ -3,12 +3,12 @@
 
 use crate::real::{metres, standing};
 use crate::signs;
-use ff_api::{ApprenticeDoes, BuildKind, EntityId, SignedOn};
+use ff_api::{ApprenticeDoes, BuildKind, EntityId, Filter, PortRef, SignedOn};
 use ff_base::Pos;
-use ff_client_core::{Beginning, Begins, BuiltAt, Client, MachineState, Shape, Stopped, Traces, Why};
+use ff_client_core::{Beginning, Begins, BuiltAt, Client, MachineState, Shape, Stopped, Strength, Traces, Why};
 use ff_content::{ItemId, MachineKind, Source, TransportKind};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const TICKS_PER_MINUTE: u64 = 60 * ff_base::TICKS_PER_SECOND;
 /// So many kinds of goods are named.
@@ -17,6 +17,8 @@ const MOST_NAMED: usize = 4;
 /// troubles are told.
 const MOST_FOLLOWED: usize = 2000;
 const MOST_ROOTS: usize = 6;
+/// So many things are looked at for goods that are on their way to a machine.
+const MOST_PASSED: usize = 60;
 
 fn item(client: &Client, item: ItemId) -> String {
     client.content().item(item).map(|i| i.id.clone()).unwrap_or_default()
@@ -93,10 +95,81 @@ fn state(client: &Client, entity: EntityId) -> Option<(String, String)> {
     Some((state.to_owned(), view.about.map(|i| item(client, i)).unwrap_or_default()))
 }
 
+/// How many more of this a machine waits for before its next run. `None` when it has enough, or has no recipe with it.
+fn lacks(client: &Client, entity: EntityId, about: ItemId) -> Option<u32> {
+    let view = client.machine(entity)?;
+    let needs = client.content().recipe(view.recipe?)?.inputs.iter().find(|(i, _)| *i == about)?.1;
+    let has: u32 = view.inside.iter().filter(|s| s.item == about).map(|s| s.amount).sum();
+    needs.checked_sub(has).filter(|n| *n > 0)
+}
+
+/// Writes down state and item, and how many of it are missing where that is known.
+fn write_state(client: &Client, entity: EntityId, (state, about): (String, String), answer: &mut Value) {
+    let waits = (state == "waiting").then(|| client.content().find_item(&about)).flatten();
+    if let Some(n) = waits.and_then(|i| lacks(client, entity, i)) {
+        answer["lacks"] = json!(n);
+    }
+    answer["state"] = json!(state);
+    answer["about"] = json!(about);
+}
+
+/// Whether what comes out of this opening is sure to be let through there: it is the only way on, or a sorter names it.
+fn sure_to_leave(client: &Client, from: PortRef, goods: ItemId) -> bool {
+    let Some(view) = client.machine(from.entity) else { return false };
+    if matches!(view.state, MachineState::SwitchedOff | MachineState::NoExit) {
+        return false;
+    }
+    let names = |f: &Filter| matches!(f, Filter::Items { items } if items.contains(&goods));
+    match view.filters.iter().find(|(port, _)| *port == from.port).map(|(_, f)| f) {
+        Some(Filter::Items { items }) => return items.contains(&goods),
+        Some(Filter::Unnamed {}) => return !view.filters.iter().any(|(_, f)| names(f)),
+        Some(Filter::Nothing {}) => return false,
+        _ => {}
+    }
+    let building = client.building();
+    let out = |line: &EntityId| {
+        let shape = building.get(*line).map(|b| &b.shape);
+        matches!(shape, Some(Shape::Line { from: f, .. }) if f.entity == from.entity)
+            && client.belt_view(*line).is_some()
+    };
+    building.removal(from.entity).iter().skip(1).filter(|l| out(l)).count() == 1
+}
+
+/// Whether some of these goods already ride towards this machine and nothing can lead them elsewhere.
+fn on_way(client: &Client, entity: EntityId, goods: ItemId) -> bool {
+    let (content, building) = (client.content(), client.building());
+    let passes = |e: EntityId| match building.get(e).map(|b| &b.shape) {
+        Some(Shape::Block { kind: BuildKind::Junction { .. }, .. }) => true,
+        Some(Shape::Block { kind: BuildKind::Machine { id }, .. }) => {
+            content.machine(*id).is_some_and(|m| m.kind == MachineKind::Storage)
+        }
+        _ => false,
+    };
+    let (mut seen, mut open) = (BTreeSet::from([entity]), vec![entity]);
+    while let Some(at) = open.pop() {
+        for line in building.removal(at).into_iter().skip(1) {
+            let Some(Shape::Line { from, to, .. }) = building.get(line).map(|b| &b.shape) else { continue };
+            let Some(belt) = client.belt_view(line).filter(|_| to.entity == at) else { continue };
+            // Behind goods that stand at its end nothing arrives.
+            if belt.items.first().is_some_and(|(_, now, next)| now == next) {
+                continue;
+            }
+            if belt.items.iter().any(|(i, ..)| *i == goods) {
+                return true;
+            }
+            let goes_on = seen.len() < MOST_PASSED && passes(from.entity) && sure_to_leave(client, *from, goods);
+            if goes_on && seen.insert(from.entity) {
+                open.push(from.entity);
+            }
+        }
+    }
+    false
+}
+
 fn told(client: &Client, why: &Why) -> Value {
     let Some(root) = why.chain.last() else { return Value::Null };
     let mut answer = place(client, root.entity);
-    let Some((state, about)) = state(client, root.entity) else { return Value::Null };
+    let Some(state) = state(client, root.entity) else { return Value::Null };
     let (beginning, other) = match why.beginning {
         Beginning::Itself => ("", None),
         Beginning::NobodyBrings => ("nobody_brings", None),
@@ -105,9 +178,10 @@ fn told(client: &Client, why: &Why) -> Value {
         Beginning::TakesTooLittle(e) => ("takes_too_little", Some(e)),
         Beginning::FullStore(e) => ("full_store", Some(e)),
         Beginning::WrongGoods(_) => ("wrong_goods", None),
+        Beginning::TooHigh => ("too_high", None),
+        Beginning::SlowPiece(e) => ("slow_piece", Some(e)),
     };
-    answer["state"] = json!(state);
-    answer["about"] = json!(about);
+    write_state(client, root.entity, state, &mut answer);
     answer["steps"] = json!(why.chain.len());
     answer["beginning"] = json!(beginning);
     answer["other"] = other.map_or(Value::Null, |e| place(client, e));
@@ -187,6 +261,8 @@ pub fn overview(client: &Client) -> Value {
                 one["goods"] = json!(item(client, *goods));
                 ("wrong_goods", None)
             }
+            Begins::TooHigh {} => ("too_high", None),
+            Begins::SlowPiece { into } => ("slow_piece", Some(into)),
         };
         one["beginning"] = json!(begins);
         one["other"] = other.map_or(Value::Null, seen);
@@ -194,6 +270,69 @@ pub fn overview(client: &Client) -> Value {
     });
     let stuck: Vec<Value> = stuck.collect();
     json!({"machines": all.machines, "working": all.working, "short": short, "stuck": stuck})
+}
+
+/// So many drives and so many machines of a shaft network are told.
+const MOST_ON_SHAFTS: usize = 16;
+
+/// Something on the shafts as [`place`] tells it, or only its number where it is out of sight.
+fn on_shafts(client: &Client, entity: EntityId) -> Value {
+    match place(client, entity) {
+        Value::Null => json!({"entity": entity.0}),
+        there => there,
+    }
+}
+
+/// The shaft network that something hangs on, in kilowatts, kilojoules and seconds, and what a shaft from there to `with`
+/// would do. `state` is broken, still, short, slips, tight, enough, or none for what has to do with no force. Free is what
+/// is left of all there is: less than nothing when too much is asked. First in the lists stand the fires that go out
+/// soonest, and the machines that ask for most.
+pub fn network(client: &Client, of: EntityId, with: &Value) -> Value {
+    let kw = |w: u64| w as f64 / 1000.0;
+    let left = |made: u64, asked: u64| kw(made) - kw(asked);
+    let word = |s: Strength| match s {
+        Strength::Broken => "broken",
+        Strength::Still => "still",
+        Strength::Short => "short",
+        Strength::Slips => "slips",
+        Strength::Tight => "tight",
+        Strength::Enough => "enough",
+    };
+    let with = with.as_u64().and_then(|e| u32::try_from(e).ok()).map(EntityId);
+    let joined = with.and_then(|w| client.if_joined(of, w)).map(|j| {
+        let p = j.power;
+        json!({"state": word(j.strength), "made_kw": kw(p.supply), "asked_kw": kw(p.demand), "most_kw": kw(p.most),
+            "free_kw": left(p.supply, p.demand), "free_at_most_kw": left(p.supply, p.most), "breaks_in_s": j.breaks_in_s})
+    });
+    let Some(mut n) = client.network(of) else { return json!({"state": "none", "joined": joined}) };
+    let all = n.made + n.stored;
+    let lasts = |d: &ff_client_core::Drive| d.piece_s.zip(d.stock_s).map(|(piece, stock)| piece + stock);
+    n.drives.sort_by_key(|d| (d.gives > 0, lasts(d).unwrap_or(u64::MAX)));
+    let drives = n.drives.iter().take(MOST_ON_SHAFTS).map(|d| {
+        let mut one = on_shafts(client, d.entity);
+        (one["gives_kw"], one["could_kw"]) = (json!(kw(d.gives)), json!(kw(d.could)));
+        (one["fire_pct"], one["lasts_s"]) = (json!(d.fire_pct), json!(lasts(d)));
+        one
+    });
+    let loads = n.loads.iter().take(MOST_ON_SHAFTS).map(|l| {
+        let mut one = on_shafts(client, l.entity);
+        (one["asks_kw"], one["most_kw"]) = (json!(kw(l.asks)), json!(kw(l.most)));
+        one
+    });
+    let slip = n.slip.map(|s| {
+        let mut one = on_shafts(client, s.shaft);
+        (one["needs_kw"], one["carries_kw"], one["pct"]) = (json!(kw(s.needs)), json!(kw(s.carries)), json!(s.pct));
+        one
+    });
+    let (drives, loads): (Vec<Value>, Vec<Value>) = (drives.collect(), loads.collect());
+    let open: Vec<Value> = n.open.iter().take(MOST_ON_SHAFTS).map(|e| on_shafts(client, *e)).collect();
+    json!({"state": word(n.strength), "made_kw": kw(n.made), "stored_kw": kw(n.stored), "asked_kw": kw(n.asked),
+        "most_kw": kw(n.most), "free_kw": left(all, n.asked), "free_at_most_kw": left(all, n.most),
+        "strained_s": n.strained_s, "breaks_after_s": n.breaks_after_s, "slip": slip, "fuel_s": n.fuel_s,
+        "charge_kj": kw(n.charge), "most_charge_kj": kw(n.most_charge), "charge_s": n.charge_s,
+        "all_drives": n.drives.len(), "all_loads": n.loads.len(),
+        "working": n.loads.iter().filter(|l| l.asks > 0).count(), "drives": drives, "loads": loads,
+        "newest": n.newest.map(|e| on_shafts(client, e)), "open": open, "joined": joined})
 }
 
 /// What is looked at with empty hands. Null for land, walls and what isn't ours, unless goods there bear a sign.
@@ -223,9 +362,12 @@ pub fn glance(client: &Client) -> Value {
             _ => Value::Null,
         };
     }
-    let Some((state, about)) = state(client, entity) else { return Value::Null };
-    answer["state"] = json!(state);
-    answer["about"] = json!(about);
+    let Some(state) = state(client, entity) else { return Value::Null };
+    write_state(client, entity, state, &mut answer);
+    let awaited = Some(&answer).filter(|a| a["state"] == "waiting").and_then(|a| a["about"].as_str());
+    if awaited.and_then(|i| client.content().find_item(i)).is_some_and(|i| on_way(client, entity, i)) {
+        answer["on_way"] = json!(true);
+    }
     if let Some(s) = standing(client, entity) {
         answer["work"] = json!(s.work);
         answer["worked_pct"] = json!(s.worked);

@@ -126,7 +126,7 @@ impl World {
         let input = self.players.get(who.id).map(|p| p.input).ok_or(Refusal::NotInGame {})?;
         // Two hands and a quiet place: not from the saddle, on the run, in the water or with a key part in the arms.
         let busy = self.is_mounted(who.id) || self.hours.raids.carries(who.id).is_some() || !input.still();
-        if busy || ff_players::swims(who.pos, &*self.map) {
+        if busy || ff_players::swims(who.pos, self.factor(who.id), &*self.map) {
             return Err(Refusal::Busy {});
         }
         let range = self.number("spider_range_mm", 250_000);
@@ -282,7 +282,7 @@ impl World {
     pub(crate) fn take_spider(&mut self, who: Who, spider: PlayerId) -> Result<(), Refusal> {
         let found = self.spiders.all.iter().find(|(n, _)| told_as(**n) == spider);
         let (number, s) = found.map(|(n, s)| (*n, s.clone())).ok_or(Refusal::NoSuchThing {})?;
-        if !who.pos.within(s.pos, HAND_REACH_MM) {
+        if !who.pos.within(s.pos, self.arm(who.id, HAND_REACH_MM)) {
             return Err(Refusal::TooFar {});
         }
         // At the spider itself: a point higher up would reach through the floor it clings under.
@@ -359,7 +359,7 @@ impl World {
             *n <= self.spiders.count
                 && owner.is_some_and(|p| p.team == s.team && (p.here || !s.steered))
                 && self.map.inside(s.pos.x, s.pos.z)
-                && s.motion.possible()
+                && s.motion.possible(1)
                 && s.since <= self.step
                 && !(s.steered && s.lies())
         };

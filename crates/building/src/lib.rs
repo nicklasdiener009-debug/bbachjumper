@@ -4,17 +4,23 @@
 //! `commit` carries out a plan and can't fail. Between the two the world takes the
 //! payment, so a wall is either paid and standing or neither.
 
+mod cover;
+mod footing;
 mod grid;
 mod line;
 mod marks;
 mod outline;
 mod patch;
 mod record;
+mod stores;
 mod ways;
+mod workshop;
 
+pub use cover::{Cover, NoCover, Woven};
 use ff_api::{Box3, BuildKind, EntityId, Ground, PortRef, Refusal, SiteId, Solids, TeamId};
 use ff_base::{Bad, Pos, Reader, Wire};
 use ff_content::{Amounts, Content, Flow, MachineId, Port, PortKind, Transport, TransportId, TransportKind};
+pub use footing::{Foot, Steep};
 use grid::Grid;
 pub use marks::MARK_M;
 pub use outline::{is_heavy, is_raised, outline_space, outlines_clash, still_missing};
@@ -24,6 +30,7 @@ use record::Record;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, PoisonError};
 pub use ways::Kind;
+pub use workshop::{claims_at, Square, Workshop, SQUARE_MM};
 
 /// A floor may hang this far above the land (starting value).
 const MOST_ABOVE_MM: i64 = 3000;
@@ -91,6 +98,8 @@ struct Solid {
     whole: Box3,
     /// What stops bodies and lines, if that is less, as with stairs and doorways.
     parts: Vec<Box3>,
+    /// Of a machine with open corners: what stops a walking body, if that is less than all.
+    walk: Vec<Box3>,
     /// What stops them besides that while the door is shut.
     leaf: Option<Box3>,
     /// New doors are open.
@@ -217,6 +226,10 @@ fn solid(content: &Content, kind: &BuildKind, pos: Pos, size: Pos, turn: u8) -> 
     Solid {
         whole: Box3::standing(pos, size, turn),
         parts: structure.map_or(vec![], |s| s.boxes.iter().map(turned).collect()),
+        walk: match kind {
+            BuildKind::Machine { id } => content.machine(*id).map_or(vec![], |m| m.walk.iter().map(turned).collect()),
+            _ => vec![],
+        },
         leaf: structure.and_then(|s| s.leaf.as_ref()).map(turned),
         shut: false,
         broken: false,
@@ -445,25 +458,17 @@ impl Building {
             return Err(Refusal::NotPossibleHere {});
         }
         let solid = solid(content, kind, pos, size, turn);
-        let (low, high) = (solid.whole.low, solid.whole.high);
-        // The middle of each floor first, then all of it with its edges.
-        let every = |low: i32, high: i32| (low..high).step_by(LAND_MM).chain([high]);
-        let floor = every(low.x, high.x).flat_map(|x| every(low.z, high.z).map(move |z| (x, z)));
         let mut above = Vec::new();
-        for (x, z) in std::iter::once((pos.x, pos.z)).chain(floor) {
+        for (x, z) in footing::counts(pos, &solid.whole) {
             if !ground.inside(x, z) {
                 return Err(Refusal::NotPossibleHere {});
             }
-            above.push(i64::from(pos.y) - i64::from(ground.floor(Pos::new(x, pos.y, z))));
+            above.push(i64::from(pos.y) - i64::from(ground.bearing(Pos::new(x, pos.y, z))));
         }
         if above[0] > HIGHEST_MM {
             return Err(Refusal::NotPossibleHere {});
         }
-        let sinks = match kind {
-            BuildKind::Structure { id } => content.structure(*id).is_some_and(|s| foundation(&s.id)),
-            _ => false,
-        };
-        let most_under = if sinks { i64::from(size.y) } else { MOST_UNDER_MM };
+        let most_under = footing::most_under(content, kind, size);
         if above.iter().any(|a| *a < -most_under) {
             return Err(Refusal::TooSteep {});
         }
@@ -491,12 +496,24 @@ impl Building {
     /// Everything solid that overlaps `area`: blocks in the order of their ids, and the
     /// parts of each in the order of the content.
     fn blocks_in(&self, area: &Box3, mut each: impl FnMut(EntityId, &Box3)) {
+        self.blocks_in_as(area, false, &mut each);
+    }
+
+    fn blocks_in_as(&self, area: &Box3, walking: bool, each: &mut dyn FnMut(EntityId, &Box3)) {
         for (entity, whole) in self.grid.overlapping(area) {
             match self.all.get(&entity).and_then(|s| s.solid.as_ref()) {
+                Some(solid) if walking && !solid.walk.is_empty() => {
+                    solid.walk.iter().filter(|b| b.overlaps(area)).for_each(|b| each(entity, b))
+                }
                 Some(solid) => solid.parts().filter(|b| b.overlaps(area)).for_each(|b| each(entity, b)),
                 None => each(entity, &whole),
             }
         }
+    }
+
+    /// `blocks_in` for a walking body.
+    fn walked_in(&self, area: &Box3, mut each: impl FnMut(EntityId, &Box3)) {
+        self.blocks_in_as(area, true, &mut each);
     }
 
     /// Whether a wall, floor or shut door stands on the straight way between two places. What
@@ -1169,6 +1186,9 @@ impl Default for Building {
 impl Solids for Building {
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         self.blocks_in(area, |_, b| each(b));
+    }
+    fn walking(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
+        self.walked_in(area, |_, b| each(b));
     }
     fn belts(&self, area: &Box3, each: &mut dyn FnMut(&Box3, [i32; 2])) {
         for (entity, _) in self.line_grid.overlapping(area) {

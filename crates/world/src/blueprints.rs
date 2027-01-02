@@ -60,7 +60,7 @@ impl World {
 
     /// Over the ground: a place has no height.
     fn by(&self, pos: Pos, at: (i32, i32)) -> bool {
-        let reach = self.number("blueprint_reach_m", 8) * 1000;
+        let reach = self.length("blueprint_reach_m", 8) * 1000;
         Pos::new(at.0, pos.y, at.1).within(pos, reach)
     }
 

@@ -3,7 +3,7 @@
 use crate::common::*;
 use crate::raw::Raw;
 use ff_api::*;
-use ff_combat::{Field, Fighter, BRACE, POWER};
+use ff_combat::{Fighter, BRACE, POWER};
 use ff_protocol::{Answer, Blade, ClientMessage, OwnFighter, ServerMessage, Swing, SwordDoing, LAST_MOVES};
 use ff_server::Options;
 
@@ -117,7 +117,7 @@ fn a_duel_through_the_server() {
             let group = &game.world.fights().groups()[0];
             let there = |id| -> Fighter { *game.world.fights().fighter(id).unwrap() };
             assert_eq!(you, Some(OwnFighter { middle: group.field.middle, fighter: there(me.id) }));
-            let (pos, turn) = Field { middle: group.field.middle }.stands(&there(other.id));
+            let (pos, turn) = group.field.stands(&there(other.id));
             assert_eq!((list[0].pos, list[0].turn), (pos, turn));
             same += 1;
         }
@@ -405,9 +405,9 @@ fn a_spell_is_seen_coming_by_both() {
     }
 }
 
-/// Both hold a guard that would stop any blow; a grab of bare fists goes past it, and both are told.
+/// One holds a guard that would stop any blow; a grab of bare fists goes past it. Both screens show who has hold of whom.
 #[test]
-fn a_grab_throws_a_guard_and_both_see_it() {
+fn a_grab_takes_hold_of_a_guard_and_both_see_it() {
     let mut content = easy_content();
     content.balance.insert("fight_wounds_at_home".into(), 1);
     content.balance.insert("fight_weapons_are_made".into(), 0);
@@ -416,7 +416,7 @@ fn a_grab_throws_a_guard_and_both_see_it() {
     a.raw.command(1, PlayerCommand::Equip { gear: [ff_combat::FISTS, 0, 0, 0].into() });
     a.raw.command(2, PlayerCommand::Draw {});
     b.raw.command(1, PlayerCommand::Draw {});
-    let mut thrown = false;
+    let mut held = false;
     for n in 0..4000 {
         let world = &s.server().game().world;
         let at = |id| world.players().get(id).unwrap().pos;
@@ -424,12 +424,12 @@ fn a_grab_throws_a_guard_and_both_see_it() {
         let buttons = if near && n % 120 < 20 { POWER } else { 0 };
         a.reach = 1;
         both(&mut s, &mut a, &mut b, ((0, 95_000), buttons), ((0, 95_000), BRACE));
-        thrown |= s.server().game().world.fights().fighter(b.id).is_some_and(|f| f.phase == ff_combat::OPEN);
-        if thrown && b.heard(|e| matches!(e, Event::Struck { .. })) {
+        held |= s.server().game().world.fights().fighter(b.id).is_some_and(|f| f.phase == ff_combat::HOLD);
+        if held && b.heard(|e| matches!(e, Event::Struck { .. })) {
             break;
         }
     }
-    assert!(thrown);
+    assert!(held);
     for one in [&a, &b] {
         assert!(one.heard(|e| matches!(e, Event::Struck { by, who, .. } if (*by, *who) == (a.id, b.id))));
         assert!(!one.heard(|e| matches!(e, Event::Blocked { .. })));

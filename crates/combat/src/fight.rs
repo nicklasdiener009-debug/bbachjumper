@@ -1,10 +1,11 @@
 //! The server's side of a fight: also fair between two of whom one has a slow connection.
 use crate::contact::{step, Contact, Kind, Pairs, NEAR};
-use crate::feet::Around;
+use crate::feet::{Around, Reach};
 use crate::fighter::*;
+use crate::hold::{closing, grabbed, runs};
 use crate::maths::*;
-use crate::numbers::Rules;
-use crate::strike::{blocked, can_be_thrown, covers, faces, held, landed, wound};
+use crate::numbers::{Rules, FISTS};
+use crate::strike::{blocked, can_be_thrown, covers, elbow, faces, held, landed, left_to_take, wound};
 use std::collections::VecDeque;
 
 /// Steps of the past that are kept, to ask where a blade was on the defender's screen.
@@ -187,7 +188,13 @@ impl Fight {
 
     /// Loses footing for so many steps, as after a parried strike. Says whether it did.
     pub fn stagger(&mut self, rules: &Rules, who: usize, steps: u32) -> bool {
-        let Some(f) = self.fighters.get_mut(who).filter(|f| f.alive && !f.bare) else { return false };
+        let Some(f) = self
+            .fighters
+            .get_mut(who)
+            .filter(|f| f.alive && !f.bare && !matches!(f.phase, DOWN | HOLD) && f.steady == 0)
+        else {
+            return false;
+        };
         let long = i64::from(steps).min(rules.strike.broken);
         if long == 0 {
             return false;
@@ -252,6 +259,9 @@ impl Fight {
                 let stood = (b.stood.0 + by.x, b.stood.1 + by.z);
                 fight.blows.push(Blow { by: new, on, place: b.place + *by, stood, ..b.clone() });
             }
+            // whoever is not here any more has let go
+            let with = from.fighters[*who].with;
+            fight.fighters[new].with = if with > 0 { now(with as usize - 1).map_or(0, |k| k as i64 + 1) } else { 0 };
             for ((a, b), steps) in from.pairs.bound.iter().filter(|((a, _), _)| a == who) {
                 debug_assert!(a < b);
                 if let Some(other) = now(*b) {
@@ -320,6 +330,8 @@ impl Fight {
             }
         }
         self.judge(rules, place, &mut events);
+        self.kicks(rules, place, &mut events);
+        self.hold_on(rules, place, &input, &mut events);
         events
     }
 
@@ -462,15 +474,29 @@ impl Fight {
             } else if !verdict.near {
                 events.push(event(What::Missed, 0));
             } else {
-                let damage = if (place.wounds)(b.by, struck) { b.damage } else { 0 };
+                let damage = if (place.reach)(b.by, struck) == Reach::Wounds { b.damage } else { 0 };
+                let damage = damage.min(left_to_take(rules, &self.fighters[struck]));
                 events.push(event(What::Wound, damage));
                 let throws = grabs.then(|| can_be_thrown(rules, &self.fighters[struck]));
+                let (was, met_at) = (self.fighters[struck], self.met_at(&b));
                 let died = wound(rules, &mut self.fighters[struck], b.part, damage, b.way);
+                let joined = grabs && !died && grabbed(rules, &mut self.fighters, (b.by, struck), &was, met_at);
                 if let Ok([by, on]) = self.fighters.get_disjoint_mut([b.by, struck]) {
-                    landed(rules, by, on, throws, b.way);
+                    landed(rules, by, on, if joined { Some(false) } else { throws }, b.way);
+                }
+                // a punch to the body takes the wind out of them
+                let (puncher, torso) = (self.fighters[b.by].gear.weapon == FISTS, matches!(b.part, 1 | 2));
+                if puncher && !grabs && !died {
+                    let f = &mut self.fighters[struck];
+                    let mut breath = if torso { rules.punch.body_breath } else { 0 };
+                    if !b.stab && elbow(rules, b.stood, f) {
+                        breath += rules.arm.elbow_breath;
+                        f.rest = 0;
+                    }
+                    f.stamina = (f.stamina - breath * 1000).max(0);
                 }
                 if died {
-                    self.players[struck].died = Some(b.at);
+                    self.fell(struck, b.at);
                     events.push(event(What::Death, 0));
                     breaths.push(Event { who: Some(b.by), part: None, ..event(What::Breath, 0) });
                 }
@@ -490,8 +516,23 @@ impl Fight {
         }
     }
 
+    /// Remembers that somebody died at this step.
+    pub(crate) fn fell(&mut self, who: usize, at: u32) {
+        self.players[who].died = Some(at);
+    }
+
+    /// How fast the two came together when this blow landed, in mm a second.
+    fn met_at(&self, b: &Blow) -> i64 {
+        let back = self.step.saturating_sub(b.at) as usize + 1;
+        let then = self.past.len().checked_sub(back).and_then(|i| self.past.get(i)).unwrap_or(&self.fighters);
+        match (then.get(b.by), then.get(b.on)) {
+            (Some(by), Some(on)) => closing(by, on),
+            _ => 0,
+        }
+    }
+
     /// Whoever struck an enemy down and still stands gets a part of life and stamina back. Hurt parts stay hurt.
-    fn breathe(&mut self, rules: &Rules, breath: Event, events: &mut Vec<Event>) {
+    pub(crate) fn breathe(&mut self, rules: &Rules, breath: Event, events: &mut Vec<Event>) {
         let f = &mut self.fighters[breath.by];
         if f.alive {
             let whole = rules.life * 1000;
@@ -521,11 +562,15 @@ impl Fight {
         let there = |s: &&Fighter| [s.x - body.x, s.z - body.z, s.floor - body.floor].iter().all(|d| d.abs() < NEAR);
         (b.at.saturating_sub(2)..=b.at + 1).filter_map(|step| old(step)?.get(b.by)).filter(there).any(|striker| {
             let blade = striker.pose(rules);
-            (0..7).any(|i| {
-                let (from, to, radius) = body.part(rules, i);
-                let (_, _, x, y) = closest(blade.hand, blade.tip, from, to);
-                (x - y).length() < (radius + rules.net.evade_gap) * MM
-            })
+            // whoever grabs on the run has them with the whole body
+            let gap = (rules.mv.body_gap + rules.net.evade_gap) * MM;
+            let has = b.stab && runs(rules, striker, closing(striker, &body));
+            has && hyp(striker.x - body.x, striker.z - body.z) < gap
+                || (0..7).any(|i| {
+                    let (from, to, radius) = body.part(rules, i);
+                    let (_, _, x, y) = closest(blade.hand, blade.tip, from, to);
+                    (x - y).length() < (radius + rules.net.evade_gap) * MM
+                })
         })
     }
 }
@@ -544,6 +589,7 @@ fn goes_on(
     let mut fighters = who.map(|i| before[i]);
     let mut input = who.map(|i| input[i]);
     let mut pairs = Pairs { first, ..Pairs::default() };
+    let place = &Around { reach: &|a, b| (place.reach)(who[a], who[b]), ..*place };
     input[on].buttons &= !(BRACE | POWER);
     fighters[on].guard = 0;
     while fighters[by].phase == SWING && fighters[by].spent == 0 {

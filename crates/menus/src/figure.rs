@@ -2,7 +2,7 @@
 //! the skin and the cloth in the colours of `ff_api::Look`.
 
 use crate::look::{read_png, rgb};
-use egui::{pos2, vec2, Color32, Context, Painter, Rect, TextureHandle, TextureOptions, Vec2};
+use egui::{pos2, vec2, Color32, Context, Painter, Pos2, Rect, TextureHandle, TextureOptions, Vec2};
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -23,10 +23,18 @@ macro_rules! layers {
 }
 type Pictures = &'static [(&'static str, &'static [u8])];
 const BUST: Pictures = layers!["bust" "whole" "cloth" "cap" "face_0" "tone_0" "face_1" "tone_1" "face_2" "tone_2" "face_3" "tone_3" "face_4" "tone_4" "hair_0" "hair_1" "hair_2"
-    "hair_3" "hair_4" "hair_cap" "beard_1" "beard_2" "beard_3"];
+    "hair_3" "hair_4" "hair_cap" "beard_1" "beard_2" "beard_3"
+    "smith" "smith_cloth" "smith_face" "smith_tone" "smith_hair" "smith_cap"
+    "wright" "wright_cloth" "wright_face" "wright_tone" "wright_hair" "wright_cap"];
 const LAYERS: Pictures = layers!["figure" "whole" "skin" "cloth" "cap" "face_0" "tone_0" "face_1" "tone_1" "face_2" "tone_2" "face_3" "tone_3" "face_4" "tone_4" "hair_0" "hair_1" "hair_2"
     "hair_3" "hair_4" "hair_cap" "beard_1" "beard_2" "beard_3" "padded_head" "padded_body" "padded_limbs"
-    "riveted_head" "riveted_body" "riveted_limbs" "plate_head" "plate_body" "plate_limbs"];
+    "riveted_head" "riveted_body" "riveted_limbs" "plate_head" "plate_body" "plate_limbs"
+    "smith" "smith_skin" "smith_cloth" "smith_face" "smith_tone" "smith_hair" "smith_cap" "smith_field"
+    "smith_padded_head" "smith_padded_body" "smith_padded_limbs" "smith_riveted_head" "smith_riveted_body" "smith_riveted_limbs" "smith_plate_head" "smith_plate_body" "smith_plate_limbs" "smith_liner_body" "smith_liner_limbs"
+    "wright" "wright_skin" "wright_cloth" "wright_face" "wright_tone" "wright_hair" "wright_cap" "wright_field"
+    "wright_padded_head" "wright_padded_body" "wright_padded_limbs" "wright_riveted_head" "wright_riveted_body" "wright_riveted_limbs" "wright_plate_head" "wright_plate_body" "wright_plate_limbs" "wright_liner_body" "wright_liner_limbs"];
+/// What the layers of each choice of `figure` begin with; the first is put together from its choices.
+const FIGURES: [&str; 3] = ["", "smith", "wright"];
 const MAKES: [&str; 4] = ["", "padded", "riveted", "plate"];
 
 struct Layer {
@@ -36,6 +44,51 @@ struct Layer {
     tone: [f32; 3],
     /// Read when it is first seen, at full and at half size.
     sizes: RefCell<Option<[TextureHandle; 2]>>,
+}
+
+/// So much nearer the figure can be brought at most.
+const NEAREST: f32 = 2.4;
+
+/// How near somebody looks at a figure, and at which part of it. The default is the whole figure.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Close {
+    /// Times larger than the whole figure; below 1 counts as 1.
+    near: f32,
+    /// What is in the middle of the window, away from the middle of the figure, as a part of the figure.
+    shift: Vec2,
+}
+
+impl Close {
+    pub fn near(&self) -> f32 {
+        self.near.clamp(1.0, NEAREST)
+    }
+
+    /// Where the whole figure is painted, of which `window` shows its part.
+    pub fn place(&self, window: Rect) -> Rect {
+        let size = window.size() * self.near();
+        Rect::from_center_size(window.center() - self.shift * size, size)
+    }
+
+    /// The wheel over `at`: what is under the pointer stays there. `notches` above 0 brings nearer.
+    pub fn wheel(&mut self, window: Rect, at: Pos2, notches: f32) {
+        let before = self.place(window);
+        let under = (at - before.center()) / before.size();
+        self.near = (self.near() * 1.15_f32.powf(notches)).clamp(1.0, NEAREST);
+        self.shift = under - (at - window.center()) / (window.size() * self.near);
+        self.hold();
+    }
+
+    /// Pulled with the mouse by this much.
+    pub fn drag(&mut self, window: Rect, by: Vec2) {
+        self.shift -= by / (window.size() * self.near());
+        self.hold();
+    }
+
+    /// The window never leaves the figure.
+    fn hold(&mut self) {
+        let most = 0.5 - 0.5 / self.near();
+        self.shift = vec2(self.shift.x.clamp(-most, most), self.shift.y.clamp(-most, most));
+    }
 }
 
 pub struct Figure {
@@ -82,20 +135,45 @@ impl Figure {
     }
 
     /// The same with soft sides, where the picture ends and the body doesn't.
-    pub fn paint_fading(&self, p: &Painter, on: Rect, look: [u8; 8], worn: [u64; 3], seen: f32) {
+    pub fn paint_fading(&self, p: &Painter, on: Rect, look: [u8; 9], worn: [u64; 3], seen: f32) {
         self.fades.set(true);
         self.paint(p, on, look, worn, seen);
         self.fades.set(false);
     }
 
     /// `look` as `ff_api::Look::choices` gives it, `worn` the makes on head, body and limbs. `seen` below 1 is a shadow of it.
-    pub fn paint(&self, p: &Painter, on: Rect, look: [u8; 8], worn: [u64; 3], seen: f32) {
+    pub fn paint(&self, p: &Painter, on: Rect, look: [u8; 9], worn: [u64; 3], seen: f32) {
         let mut p = p.clone();
         p.multiply_opacity(seen);
         let p = &p;
-        self.layer(p, on, "whole", Color32::WHITE);
-        let [skin, bare, dye, face, _, hair, tint, beard] = look;
+        let [skin, bare, dye, face, _, hair, tint, beard, figure] = look;
         let toned = |name: &str, colours: &[u32], chosen| self.layer(p, on, name, self.tint(name, colours, chosen));
+        let make = |part: usize| MAKES.get(worn[part] as usize).copied().unwrap_or_default();
+        if let Some(who) = FIGURES.get(usize::from(figure)).filter(|who| !who.is_empty()) {
+            // Armour goes over what is made for it, which also fills what has none.
+            let field = worn[1] > 0 || worn[2] > 0;
+            if field {
+                self.layer(p, on, &format!("{who}_field"), Color32::WHITE);
+            } else {
+                self.layer(p, on, who, Color32::WHITE);
+                toned(&format!("{who}_skin"), &SKIN, skin);
+                toned(&format!("{who}_cloth"), &DYE, dye);
+            }
+            self.layer(p, on, &format!("{who}_face"), Color32::WHITE);
+            toned(&format!("{who}_tone"), &SKIN, skin);
+            for (part, name) in [(2, "limbs"), (1, "body")].into_iter().filter(|_| field) {
+                let make = if make(part).is_empty() { "liner" } else { make(part) };
+                self.layer(p, on, &format!("{who}_{make}_{name}"), Color32::WHITE);
+            }
+            let head = match make(0) {
+                "" if bare == 0 => "cap".to_owned(),
+                "" => "hair".to_owned(),
+                make => format!("{make}_head"),
+            };
+            self.layer(p, on, &format!("{who}_{head}"), Color32::WHITE);
+            return;
+        }
+        self.layer(p, on, "whole", Color32::WHITE);
         toned("skin", &SKIN, skin);
         toned("cloth", &DYE, dye);
         self.layer(p, on, &format!("face_{face}"), Color32::WHITE);
@@ -112,7 +190,7 @@ impl Figure {
             toned(&format!("hair_{hair}"), &HAIR, tint);
         }
         for (part, name) in [(2, "limbs"), (1, "body"), (0, "head")] {
-            let make = MAKES.get(worn[part] as usize).copied().unwrap_or_default();
+            let make = make(part);
             if !make.is_empty() {
                 self.layer(p, on, &format!("{make}_{name}"), Color32::WHITE);
             }
@@ -172,4 +250,27 @@ fn load(ctx: &Context, name: &str, pictures: Pictures) -> [TextureHandle; 2] {
     let load =
         |size: &str, p| ctx.load_texture(format!("figure {} {name} {size}", pictures.len()), p, TextureOptions::LINEAR);
     [load("full", full), load("half", half)]
+}
+
+#[cfg(test)]
+mod close_tests {
+    use super::*;
+
+    #[test]
+    fn what_is_under_the_pointer_stays_there_and_the_window_stays_on_the_figure() {
+        let window = Rect::from_min_size(pos2(100.0, 50.0), vec2(200.0, 400.0));
+        let mut close = Close::default();
+        assert_eq!(close.place(window), window);
+        let at = pos2(200.0, 150.0);
+        let under = |c: &Close| (at - c.place(window).min) / c.place(window).size();
+        let before = under(&close);
+        close.wheel(window, at, 3.0);
+        assert!(close.near() > 1.5 && (under(&close) - before).length() < 0.001, "{close:?}");
+        close.drag(window, vec2(5000.0, -5000.0));
+        assert!(close.place(window).contains_rect(window), "{close:?}");
+        close.wheel(window, at, 100.0);
+        assert_eq!(close.near(), NEAREST);
+        close.wheel(window, at, -100.0);
+        assert_eq!(close.place(window), window);
+    }
 }

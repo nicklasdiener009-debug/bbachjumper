@@ -99,6 +99,17 @@ class Baked(unittest.TestCase):
                     for got, want in zip((p + o for p, o in zip(moved, pivot)), true):
                         self.assertAlmostEqual(got, want, places=5)
 
+    def test_a_signal_points_up_while_the_machine_runs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # As far.py writes axis "y" of a script; the arm of side -1 reaches the other way.
+            for side in (1, -1):
+                glb, corners = small_glb(Path(folder) / "a.glb", {"motion": "signal", "axis": [0.0, 0.0, -1.0], "side": side}, [0.0] * 3)
+                (m,) = bake.bake(glb, glb.nodes[1]).values()
+                c, d = m["uv"][5][0], m["uv"][6][0]
+                for angle, up in ((0.9, 1), (-0.9, -1)):        # of motion.hlsl for a machine that runs, and for a blocked one
+                    tip = turned(imported(bake.turned((side, 0.0, 0.0))), around((c[0], c[1], d[0]), angle))
+                    self.assertGreater(tip[2] * up, 0.5)
+
     def test_parts_follow_their_table_after_the_import(self):
         dice, steps = random.Random(2), bake.Moves.STEPS
 
@@ -402,6 +413,15 @@ class StandIns(unittest.TestCase):
         # A table that runs with the state counts its rounds a second, others the turns of the shaft for one.
         table = {"motion": "table", "row": 0}
         self.assertEqual([bake.motion({**table, **more}, (0, 0, 0, 1), 0, [4.0])[2] for more in ({}, {"runs": "state"})], [0.25, 4.0])
+
+    def test_what_works_says_how_it_does(self):
+        """An arm of kind 4 that turns about the way north, so that it goes up when it works."""
+        one = {"id": "mill", "kind": "crafter", "size_cm": [800, 800, 1000], "ports": []}
+        for made, arms in ((one, True), ({**one, "id": "chest", "kind": "storage"}, False)):
+            out = standin.machine(made, 1).out.values()
+            moving = [i for m in out for i in zip(m["uv"][4], m["uv"][5]) if int(i[0][1]) & 31 == bake.SIGNAL]
+            self.assertEqual(bool(moving), arms)
+            self.assertTrue(all(axis == (1.0, 0.0) for _, axis in moving))
 
     def test_new_machines_have_their_states(self):
         for name in standin.NEW:

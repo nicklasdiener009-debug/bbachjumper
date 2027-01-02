@@ -133,6 +133,8 @@ mod raw {
         Join { from: String, to: Vec<String> },
         Run { machine: String, recipe: String, runs: u32 },
         Feed { machine: String, item: String },
+        Drive { like: String, amount: u32 },
+        Driven { machine: String, like: String },
     }
 }
 
@@ -295,6 +297,8 @@ impl Names {
                 runs: some(runs)?,
             },
             Raw::Feed { machine: m, item: i } => Condition::Feed { machine: machine(&m)?, item: item(&i)? },
+            Raw::Drive { like, amount } => Condition::Drive { like: machine(&like)?, amount: some(amount)? },
+            Raw::Driven { machine: m, like } => Condition::Driven { machine: machine(&m)?, like: machine(&like)? },
         })
     }
     fn all<T>(&self, at: &str, kind: &str, ids: Vec<String>, make: fn(u16) -> T) -> Result<Vec<T>, String> {
@@ -699,6 +703,7 @@ impl Content {
                 raw: e.or("raw")?,
                 felled: e.falls_after()?,
                 value: e.or("value")?,
+                weight_g: e.or("weight_g")?,
                 tool: match e.maybe::<raw::Tool>("tool")? {
                     Some(t) if t.level > 0 && (10..=1000).contains(&t.pace_pct) => {
                         Some(Tool { kind: tool_kind(&e, &t.kind)?, level: t.level, pace_pct: t.pace_pct })
@@ -874,7 +879,9 @@ impl Content {
                     Some(Flood { item, litres_per_item: f.litres_per_item, deep_mm: f.deep_cm * 10 })
                 }
             };
+            let size_mm = size(e.need("size_cm")?, &e.at)?;
             let machine = Machine {
+                walk: boxes(e.or("walk_cm")?, size_mm, &e.at)?,
                 id,
                 kind: match e.need::<String>("kind")?.as_str() {
                     "extractor" => MachineKind::Extractor,
@@ -886,7 +893,7 @@ impl Content {
                     k => return e.wrong(&format!("kind {k}")),
                 },
                 stage: stage(&mut e)?,
-                size: size(e.need("size_cm")?, &e.at)?,
+                size: size_mm,
                 ports: ports(e.need("ports")?, &e.at)?,
                 build_cost: price(&mut e, "build_cost")?,
                 power_w: e.or("power_w")?,
@@ -897,6 +904,7 @@ impl Content {
                     Some("water") => Some(Source::Water),
                     Some("wind") => Some(Source::Wind),
                     Some("animal") => Some(Source::Animal),
+                    Some("hand") => Some(Source::Hand),
                     Some(s) => return e.wrong(&format!("source {s}")),
                 },
                 fuels,
@@ -945,6 +953,7 @@ impl Content {
                     .map(|i| n.find(&e.at, "items", &i).map(ItemId))
                     .transpose()?,
                 serves: e.or("serves")?,
+                for_hands: e.or("for_hands")?,
                 pattern: e.or("pattern")?,
                 farm: e.or("farm")?,
                 loudness: e.or("loudness")?,
@@ -966,8 +975,8 @@ impl Content {
                     return e.wrong("gives_for_worth: only a storage with slots, and a solid");
                 }
             }
-            if machine.serves && (machine.kind != MachineKind::Storage || machine.slots == 0) {
-                return e.wrong("serves: only a storage with slots");
+            if (machine.serves || machine.for_hands) && (machine.kind != MachineKind::Storage || machine.slots == 0) {
+                return e.wrong("serves, for_hands: only a storage with slots");
             }
             if let Some(flood) = &machine.floods {
                 let form = |i: ItemId| items.get(usize::from(i.0)).map(|i| i.form);
@@ -1151,6 +1160,7 @@ impl Content {
                     "found" => How::Found,
                     h => return e.wrong(&format!("how {h}")),
                 },
+                subject: e.or("subject")?,
                 order: e.or("order")?,
                 cost: price(&mut e, "cost")?,
                 needs: n.all(&e.at, "unlocks", needs, UnlockId)?,

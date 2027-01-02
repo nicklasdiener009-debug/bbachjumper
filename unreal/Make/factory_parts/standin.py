@@ -165,10 +165,10 @@ def workshop(size, ports, kind, level):
     roof(p, ROOFS.get(kind, "slate"), x + 0.3, z + 0.3, eaves, h, level)
     if level < 3:
         thick = 0.13
-        for at in spread(-x + thick, x - thick, max(3.0, w / 8) if level < 2 else 99.0):
+        for at in spread(-x + thick, x - thick, max(3.2, w / 7) if level < 2 else 99.0):
             for side in (-z + thick, z - thick):
                 p.box("dark_oak", (at - thick, foot, side - thick), (at + thick, eaves, side + thick))
-        for at in spread(-z + thick, z - thick, max(3.0, d / 8) if level < 2 else 99.0)[1:-1]:
+        for at in spread(-z + thick, z - thick, max(3.2, d / 7) if level < 2 else 99.0)[1:-1]:
             for side in (-x + thick, x - thick):
                 p.box("dark_oak", (side - thick, foot, at - thick), (side + thick, eaves, at + thick))
     if level < 2:
@@ -236,7 +236,7 @@ def gate(size, ports, level):
 WORKS = {
     "hearth": "fire smoke", "kiln": "fire smoke", "crucible": "fire smoke sparks", "boiling_vat": "fire steam",
     "still": "fire steam", "blast_works": "fire smoke sparks", "coal_engine": "fire smoke steam",
-    "oil_engine": "smoke", "great_engine": "smoke steam",
+    "wood_engine": "fire smoke", "oil_engine": "smoke", "great_engine": "smoke steam",
     "shaping_bench": "sparks", "masters_hall": "sparks",
     "mill": "dust", "horse_mill": "dust", "joiner_bench": "dust", "cooperage": "dust", "grand_workshop": "dust",
     "carving_shop": "dust", "mine_head_1": "dust", "mine_head_2": "dust", "mine_head_3": "dust",
@@ -289,7 +289,28 @@ def post(size, level):
     return p
 
 
+def arm(p, size, level):
+    """A mast on the front corner with an arm that says how the machine does: motion.hlsl moves it, and its paint comes
+    from there too. It stays within what stops a body, in front of the roof."""
+    w, h, d = size
+    x, z, top, long = -w / 2 + 0.2, -d / 2 + 0.1, h - 0.1, min(1.3, w * 0.3)
+    p.box("dark_oak", (x - 0.08, h * 0.35, z - 0.05), (x + 0.08, top, z + 0.08))
+    p.part(4, (x, top - 0.25, z), (0.0, 0.0, 1.0))
+    # Narrow at the mast and wide at its end, so it is plain which way it points.
+    p.solid("oak", *([(x, up - 0.07, z - s), (x + long, up - 0.2, z - s), (x + long, up + 0.2, z - s), (x, up + 0.07, z - s)]
+                     for up, s in ((top - 0.25, 0.05), (top - 0.25, 0.09))))
+    p.part()
+
+
 def machine(one, level):
+    """What works has an arm that says how it does."""
+    p = body(one, level)
+    if one["kind"] in ("crafter", "extractor", "generator", "power_storage") and one["id"] not in YARDS and level < 3:
+        arm(p, metres(one["size_cm"]), level)
+    return p
+
+
+def body(one, level):
     size, ports = metres(one["size_cm"]), one["ports"]
     w, h, d = size
     if one["id"] in GATES:
@@ -1209,6 +1230,18 @@ def sign(rows, level):
     return p
 
 
+def rank(bands, level):
+    """How often a machine was improved: a post of dark oak with as many broad brass bands, under a brass cap."""
+    p = Piece()
+    p.box("dark_oak", (-0.06, 0.0, -0.06), (0.06, 1.16, 0.06))
+    for band in range(bands):
+        up = 0.98 - 0.22 * band
+        p.box("bronze", (-0.085, up, -0.085), (0.085, up + 0.11, 0.085))
+    if level < 3:
+        p.box("bronze", (-0.075, 1.16, -0.075), (0.075, 1.2, 0.075))
+    return p
+
+
 def all_of(data, finished):
     """What `finished` lacks. Pieces: {id: (four levels, its marks)}. Same: {id: id of what is drawn in
     its place}. Goods: {item: id of its piece}."""
@@ -1230,6 +1263,8 @@ def all_of(data, finished):
         add(name, make)
     for number, rows in json.loads((data.parent / "crests.json").read_text("utf-8")).items():
         add(f"makers_mark_{number}", lambda n, r=rows: sign(r, n))
+    for bands in (1, 2, 3):
+        add(f"tier_mark_{bands}", lambda n, b=bands: rank(b, n))
     add("rail_track", lambda n: line("track", n))
     add("signal_rope", lambda n: line("rope", n))
     add("signal_rope_on", lambda n: line("rope_on", n))

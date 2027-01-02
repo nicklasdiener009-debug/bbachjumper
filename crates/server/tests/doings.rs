@@ -172,12 +172,12 @@ fn nobody_crafts_without_ingredients() {
     let planks = s.players[ada].has("plank");
     let at = s.players[ada].client.me().pos;
     let chest = s.players[ada].placing("chest", at.x + 4000, at.z);
-    let chest = s.build(ada, chest);
+    s.build(ada, chest);
     let left = s.players[ada].has("plank");
     assert!(left < planks);
-    // All but one go into the chest, so of two only the first can be made.
-    let put = s.players[ada].put(chest, "plank", left - 1);
-    s.act(ada, put);
+    // All but one are dropped, so of two only the first can be made. A chest in reach would give them back.
+    let item = s.players[ada].item("plank");
+    s.act(ada, PlayerCommand::DropItems { item, amount: left - 1 });
     s.run(120);
     let needy = s.content.find_recipe("~~needy").unwrap();
     s.players[ada].client.send(PlayerCommand::CraftByHand { recipe: needy, times: 2 });
@@ -224,7 +224,8 @@ fn nobody_gathers_into_a_full_bag() {
     s.until(10, "full bag", |s| free(s) == 0);
     let seen = film(&mut s, bob, ada, 150);
     assert_eq!(doings(&seen), [(Doing::Gathering {}, None), IDLE]);
-    assert!((50..=80).contains(&seen[0].1), "{} frames", seen[0].1);
+    // The hands stop with the piece that fills the bag, and the others see it at once.
+    assert!(seen[0].1 <= 15, "{} frames", seen[0].1);
 }
 
 #[test]

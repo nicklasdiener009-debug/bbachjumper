@@ -115,7 +115,7 @@ def stand(seconds, hands, hip=0.94, still=False):
 
 # The clips of the single acts, with the seconds that each takes.
 SINGLE_ACTS = {"door": 1.1, "lever": 1.1, "handle": 1.0, "drink": 2.8, "bandage": 1.6, "mount": 1.2, "stoop": 1.5,
-               "dress": 1.8, "draw": 0.8, "stow": 1.1, "whistle": 1.3, "smith": 1.8, "eat": 2.8}
+               "dress": 1.8, "draw": 0.8, "stow": 1.1, "whistle": 1.3, "smith": 1.8, "bite": 1.3, "eat": 2.8}
 
 
 def clips():
@@ -152,7 +152,7 @@ class People(unittest.TestCase):
     def setUpClass(cls):
         cls.folder = tempfile.TemporaryDirectory()
         cls.program, cls.file = Path(cls.folder.name) / "run", Path(cls.folder.name) / "motion.bin"
-        subprocess.run(["c++", "-std=c++20", "-O2", "-Wall", "-Wextra", "-Wshadow", "-Werror", f"-I{SOURCE}", f"-I{UNREAL.parent / 'crates/client-core/include'}",
+        subprocess.run(["c++", "-std=c++20", "-O2", "-Wall", "-Wextra", "-Wshadow", "-Werror", f"-I{SOURCE}", f"-I{UNREAL / 'Source/FFLink/Public'}", f"-I{UNREAL.parent / 'crates/client-core/include'}",
                         HERE / "people_test/run.cpp", *(SOURCE / f"{name}.cpp" for name in ("FFMoves", "FFPersonPose")), "-o", cls.program], check=True)
         cls.file.write_bytes(written())
 
@@ -179,6 +179,38 @@ class People(unittest.TestCase):
                                 ("HandRise", "hand_pitch_pct", 100), ("HandLower", "hand_pitch_offset", 1)):
             found = re.search(rf"\b{name} = (-?[0-9.]+)f?[,;]", code)
             self.assertEqual(float(found.group(1)), rules[f"fight_arms_{key}"] / part, name)
+
+    def test_every_spade_and_sickle_is_known_by_its_name(self):
+        """The drawing tells digging and reaping apart by the end of the item's name, see FFDoings.h."""
+        kinds = {}
+        for file in (UNREAL.parent / "content/data/items").glob("*.json"):
+            told = json.loads(file.read_text())
+            for item in told if isinstance(told, list) else told["items"]:
+                kinds[item["id"]] = (item.get("tool") or {}).get("kind")
+        for kind in ("spade", "sickle"):
+            named = {name for name in kinds if name.endswith("_" + kind)}
+            self.assertEqual(named, {name for name, is_ in kinds.items() if is_ == kind})
+            self.assertTrue(named)
+
+    def test_knocked_down_and_joined(self):
+        measured = self.measured("grapple")
+        self.assertLess(measured["most"], 0.25)       # no hand jumps from one doing to the next
+        self.assertGreater(measured["reach"], 0.2)    # who is held has hands on the other one
+        self.assertGreater(measured["covers"], -0.2)  # forearms before the head
+
+    def test_ducking_kicking_and_shoving(self):
+        measured = self.measured("kick")
+        self.assertGreater(measured["down"], 0.25)    # the head goes down
+        self.assertGreater(measured["aside"], 0.08)   # left and right are apart
+        self.assertGreater(measured["foot"], 0.6)     # the kick is up
+        self.assertGreater(measured["ahead"], 0.4)    # and out
+        self.assertGreater(measured["hands"], 0.35)   # both hands out
+
+    def test_the_next_arrow_is_taken(self):
+        measured = self.measured("loose")
+        self.assertLess(measured["low"], 1.2)                  # down to the quiver
+        self.assertGreater(measured["up"], measured["low"] + 0.15)  # and back up
+        self.assertLess(measured["most"], 0.2)                 # without a jump
 
     def test_a_long_walk(self):
         """Starts, stops, curves, sideways, back, work, a load and a leap."""
@@ -361,6 +393,31 @@ class People(unittest.TestCase):
                     self.assertGreater(got["knees"], 0, "a knee bends the wrong way")
                     self.assertLess(got["drags"], 0.03, "a foot is dragged over the ground")
                     self.assertLess(got["air"], 0.15 if route == "eight" else 0.55, "the feet hardly ever stand")
+
+    def test_the_ways_for_films_stay_in_the_picture(self):
+        for name, got in self.measured("filmed").items():
+            with self.subTest(way=name):
+                script = json.loads((UNREAL / f"Data/routes_{name}.json").read_text())
+                self.assertEqual(script["with"], [f"-FFRoutes={name}"])
+                self.assertGreater(script["seconds"], got["seconds"] + 2)
+                self.assertGreater(got["back"], -2)
+                self.assertLess(got["ahead"], 14)
+                self.assertLess(got["side"], 4)
+                self.assertLess(got["apart"], 0.05, "another rate of pictures, another way (metres)")
+                self.assertAlmostEqual(got["size"], 1)
+                self.assertEqual(got["ate"] >= 0, name == "sizes")
+
+    def test_a_body_changes_its_size_about_its_feet(self):
+        for rate in (30, 60, 144):
+            got = self.measured("sizes", rate)
+            with self.subTest(rate=rate):
+                self.assertAlmostEqual(got["small"], got["tall"] / 12, delta=0.002)
+                self.assertAlmostEqual(got["again"], got["tall"], delta=0.02)
+                self.assertLess(got["off"], 1e-6, "the feet leave their place (metres)")
+                self.assertLess(got["slides"], 0.03, "a standing foot slides (the body's metres a second)")
+                self.assertLess(max(got["rises"], got["falls"]), 0.002, "the head goes up and down on the way (metres)")
+                self.assertLess(got["quick"], 9, "the change of size makes the legs run (the body's metres a second)")
+                self.assertGreater(got["steps"], 3, "somebody small makes no steps")
 
     def test_a_swimmer_keeps_the_head_out(self):
         for rate in (30, 144):

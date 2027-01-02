@@ -10,6 +10,7 @@
 #include "FFLinkSubsystem.h"
 #include "FFPeople.h"
 #include "FFPlace.h"
+#include "FFSize.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -151,7 +152,7 @@ void AFFStandIns::Tick(float DeltaTime)
 	const bool bDrawnElsewhere = In->People.IsValid() && In->People->Draws();
 	TSet<uint32> There;
 
-	const auto Stand = [this, &There, DeltaTime](uint32 Player, uint32 Team, const FfPoint& Feet, double Yaw) -> FOne&
+	const auto Stand = [this, &There, DeltaTime](uint32 Player, uint32 Team, const FfPoint& Feet, double Yaw, double Size) -> FOne&
 	{
 		const int32* Has = In->Of.Find(Player);
 		const bool bNew = !Has;
@@ -159,7 +160,7 @@ void AFFStandIns::Tick(float DeltaTime)
 		There.Add(Player);
 		FOne& One = In->All[Index];
 		const FVector At = FFPlace::Vector(Feet);
-		const double Went = bNew ? 0.0 : FVector::Dist2D(At, One.Was);
+		const double Went = bNew ? 0.0 : FVector::Dist2D(At, One.Was) / Size;
 		One.Was = At;
 		if (Went < 200.0) // further in one picture is a jump, not a step
 		{
@@ -168,6 +169,7 @@ void AFFStandIns::Tick(float DeltaTime)
 		}
 		One.Root->SetVisibility(true, true);
 		One.Root->SetWorldLocationAndRotation(At, FRotator(0.0, Yaw, 0.0));
+		One.Root->SetWorldScale3D(FVector(Size));
 		if (One.Team != Team)
 		{
 			One.Team = Team;
@@ -221,7 +223,7 @@ void AFFStandIns::Tick(float DeltaTime)
 			{
 				continue;
 			}
-			FOne& One = Stand(Is.player, Is.team, Is.feet, FFPlace::Yaw(Is.turn));
+			FOne& One = Stand(Is.player, Is.team, Is.feet, FFPlace::Yaw(Is.turn), FFPerson::SizeOf(Is));
 			Dress(One, Is);
 			One.Held->SetVisibility(Is.in_hand >= 0);
 			const Work Now = FFPerson::Of(Is, *Frame);
@@ -241,11 +243,13 @@ void AFFStandIns::Tick(float DeltaTime)
 				break;
 			}
 			case Does::Chopping:
-			case Does::Mining: Left = Right = 95.0 + 50.0 * FMath::Sin(T * UE_PI * 1.2); break;
+			case Does::Mining:
+			case Does::Digging: Left = Right = 95.0 + 50.0 * FMath::Sin(T * UE_PI * 1.2); break;
 			case Does::TakingAway: Left = Right = 80.0 + 20.0 * FMath::Sin(T * UE_PI * 2.0); break;
 			case Does::Working: Right = 75.0 + 25.0 * FMath::Sin(T * UE_PI * 1.25); Left = 60.0; break;
 			case Does::Listening:
 			case Does::Carrying: Left = Right = 70.0; break;
+			case Does::Reaping:
 			case Does::Gathering: Bend = 50.0 + 12.0 * FMath::Sin(T * UE_PI); Left = 40.0; Right = 70.0 + 25.0 * FMath::Sin(T * UE_PI * 2.0); break;
 			case Does::Crafting: Left = 55.0; Right = 55.0 + 15.0 * FMath::Sin(T * UE_PI * 3.0); break;
 			case Does::Climbing: Left = 130.0 + 35.0 * FMath::Sin(T * UE_PI * 2.0); Right = 130.0 - 35.0 * FMath::Sin(T * UE_PI * 2.0); break;
@@ -258,7 +262,8 @@ void AFFStandIns::Tick(float DeltaTime)
 		for (size_t I = 0; !bDrawnElsewhere && I < Frame->fights->sword_count; ++I)
 		{
 			const FfSword& Is = Frame->fights->swords[I];
-			FOne& One = Stand(Is.player, Is.team, Is.feet, Is.turn);
+			const FfBody* Body = MakeArrayView(Frame->bodies, int32(Frame->body_count)).FindByPredicate([&Is](const FfBody& One) { return One.player == Is.player; });
+			FOne& One = Stand(Is.player, Is.team, Is.feet, Is.turn, Body ? FFPerson::SizeOf(*Body) : 1.0);
 			const bool bLies = Is.doing == FF_LIES;
 			for (size_t B = 0; !Is.own && B < Frame->body_count; ++B)
 			{

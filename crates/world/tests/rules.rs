@@ -205,10 +205,10 @@ fn locked_things_are_refused() {
     let iron = g.item("iron_bar");
     g.act(PlayerCommand::GiveForUnlock { unlock: g.unlock("first_tools"), item: iron, amount: 1 });
     let bench = g.place("shaping_bench", x + 5000, z, 0);
-    let rope = Some(g.recipe("rope"));
-    assert_eq!(g.attempt(PlayerCommand::SetRecipe { entity: bench, recipe: rope }), locked);
+    let strap = Some(g.recipe("iron_strap"));
+    assert_eq!(g.attempt(PlayerCommand::SetRecipe { entity: bench, recipe: strap }), locked);
     let line =
-        PlayerCommand::PlaceLine { kind: g.line("belt_1"), from: port(bench, 1), to: port(bench, 0), via: vec![] };
+        PlayerCommand::PlaceLine { kind: g.line("lift_1"), from: port(bench, 1), to: port(bench, 0), via: vec![] };
     assert_eq!(g.attempt(line), locked);
     g.assert_balanced();
 }
@@ -404,6 +404,10 @@ fn the_market_sells_and_buys() {
     assert_eq!(g.has(&c.item(offer.item).unwrap().id), 1);
     let b = g.w.balance();
     assert_eq!((b[&item].sold, b[&offer.item].bought), (u64::from(amount), 1));
+    // The shop takes coins out of the world, and a save remembers how many.
+    assert_eq!(g.w.money(), (coins, offer.price));
+    let later = World::from_sections(g.w.content().clone(), g.w.map().clone(), &g.w.sections()).unwrap();
+    assert_eq!(later.money(), g.w.money());
     g.assert_balanced();
 }
 
@@ -770,7 +774,7 @@ fn a_body_is_put_away_and_comes_back() {
     let now = g.w.players().get(bob).unwrap().pos;
     assert!((now.x, now.z) == (at.x, at.z) && now.y > at.y, "{now:?}");
     let mut inside = 0;
-    g.w.building().solids(&ff_players::body(now), &mut |_| inside += 1);
+    g.w.building().solids(&ff_players::body(now, 1), &mut |_| inside += 1);
     assert_eq!(inside, 0);
 }
 

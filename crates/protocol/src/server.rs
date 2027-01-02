@@ -34,6 +34,9 @@ pub const MOST_NOISES: usize = 3;
 const MOST_BEDS: usize = 32;
 /// So many of other teams can stand at one hall and be told about.
 pub const MOST_DEALS: usize = 32;
+/// No list of public works is longer, and no stage of one asks for more kinds.
+pub const MOST_WORKS: usize = 16;
+pub const MOST_WORK_GOODS: usize = 8;
 const MOST_BODIES: usize = 128;
 /// A road has at most 16 points between two yards.
 const MOST_WAY: usize = 18;
@@ -76,6 +79,9 @@ pub const MOST_FALLEN: usize = 4000;
 /// So far off a player is told what grass burns or is burnt, and so many squares at most.
 pub const BURNT_MM: i32 = 400_000;
 pub const MOST_BURNT: usize = 1000;
+/// So far around them a player is told of worn tracks, and of no more patches than this.
+pub const TRACKS_MM: i32 = 100_000;
+pub const MOST_TRACKS: usize = 1500;
 /// The safe pocket of an expedition holds no more kinds.
 pub const MOST_IN_POCKET: usize = 8;
 
@@ -88,10 +94,11 @@ messages! {
         /// since the last connection, so the numbers up to `done` mean the same to both
         /// sides. `map` is the hash of the map pack: walking is only predicted
         /// rightly on the same land. `code` lets others into this team. `world` is the number of
-        /// the world this is: when it is another than before, the player has crossed over.
+        /// the world this is: when it is another than before, the player has crossed over. `scale`
+        /// is how many steps of `Pos` a millimetre of the land is in this world.
         1 Welcome {
             player: PlayerId, team: TeamId, step: u64, done: u32, same_run: bool, map: StateHash, code: JoinCode,
-            world: u64,
+            world: u64, scale: u8,
         } Reliable 128;
         /// What became of commands. Sent only when it is safely on the server's disk.
         2 Answers { list: Vec<Answered> } Reliable 2048;
@@ -124,8 +131,8 @@ messages! {
         /// `Buildings`, and those that have moved.
         15 Doors { list: Vec<(EntityId, bool)> } Reliable LIST_BYTES;
         /// The answer to `Ask`. Strangers can ask, too, so it holds no names of players. `teams`
-        /// are those that were founded, at most `MOST_TEAMS_TOLD`.
-        16 World { name: String, teams: Vec<TeamCount> } Reliable 512;
+        /// are those that were founded, at most `MOST_TEAMS_TOLD`. `private`: the home of one team for good.
+        16 World { name: String, teams: Vec<TeamCount>, private: bool } Reliable 512;
         /// Horses and hand carts that came into sight, whose luggage or rider changed, or that
         /// lay down or got up, and those that are gone.
         20 Mounts { step: u64, list: Vec<Mount>, gone: Vec<EntityId> } Reliable LIST_BYTES;
@@ -186,6 +193,9 @@ messages! {
         /// The old machines the team has learned from, by x and z, and the one this player
         /// stands at with how far the search is in percent, whenever that changes.
         40 OldMachines { searched: Vec<(i32, i32)>, at: Option<(i32, i32)>, percent: u8 } Reliable 16 * 1024;
+        /// What the own team has seen with its own eyes: the clocks looked at closely, each with whether the eye was
+        /// a small one, and for each place it had to find the season it was last there, 0 to 3 from spring.
+        82 Discoveries { clocks: Vec<(ClockId, bool)>, places: Vec<(i32, i32, u8)> } Reliable 16 * 1024;
         /// Before a `Bye` with `Crossing`: the other world's server is at `address`, and
         /// `ticket` is the token to come in with. Its next `Bye` with `Crossing` means home.
         45 Abroad { address: String, ticket: String } Reliable 512;
@@ -233,11 +243,16 @@ messages! {
         58 Waking { bed: Option<EntityId>, beds: Vec<(EntityId, Pos)> } Reliable 512;
         /// The players of other teams who stand at the same Market Hall, and what is laid out between them and you.
         74 Deals { list: Vec<DealSeen> } Reliable 16 * 1024;
+        /// The public works, whenever one changes. Each list replaces the one before.
+        84 Works { list: Vec<WorkSeen> } Reliable 4 * 1024;
         /// Trees and rocks within `FALLEN_MM` that are down: those that fell or came into that reach, and those that
         /// stand again or are out of it. One that is near when it is told for the first time falls just now.
         59 Fallen { list: Vec<Fallen>, up: Vec<Pos> } Reliable LIST_BYTES;
         /// All grass within `BURNT_MM` that burns or is burnt, whenever a square takes fire, goes out or is green again.
         76 Burnt { list: Vec<BurntSeen> } Reliable LIST_BYTES;
+        /// All patches within `TRACKS_MM` that carts have worn and this player may know of, whenever one comes, goes
+        /// or looks different, and whenever they reach another part of the land.
+        83 Tracks { list: Vec<TrackSeen> } Reliable LIST_BYTES;
         /// How the hour of the world was turned, whenever that changes, and after `Welcome` unless it never was.
         77 Hour { hour: HourSeen } Reliable 64;
         /// What the own team is raising, in sight: what is new or had something fitted, and what stands now or was
@@ -256,6 +271,9 @@ messages! {
         /// The factories of other teams that this player hears, the loudest first, whenever that changes. Empty once
         /// none is within hearing.
         68 Noises { list: Vec<NoiseSeen> } Reliable 32;
+        /// Who in sight is small, and who of them just became something else: only what is new to this player. Whoever
+        /// was never named is full size.
+        85 Sizes { step: u64, list: Vec<SizeNews> } Reliable 4096;
         /// The clockwork apprentices of the own team and those in sight, whenever one of them does something else.
         /// The list replaces the one before.
         69 Apprentices { list: Vec<ApprenticeSeen> } Reliable 8 * 1024;
@@ -267,6 +285,12 @@ messages! {
         /// The gear of others near by, cloth and clouds, whenever one of them changes.
         71 GearSight { sight: GearSight } Reliable 32 * 1024;
     }
+}
+
+wire_struct! {
+    /// `changed`: it happened just now before this player's eyes, so it is shown as a change.
+    #[derive(Copy)]
+    pub struct SizeNews { pub player: PlayerId, pub small: bool, pub changed: bool }
 }
 
 wire_struct! {
@@ -315,6 +339,10 @@ wire_enum! {
         5 TakesTooLittle { by: BuiltAt },
         6 FullStore { store: BuiltAt },
         7 WrongGoods { item: ItemId },
+        /// Its liquid is there, but nothing brings it as high as its opening.
+        8 TooHigh {},
+        /// The belt or lift that ends here is slower than others on the way and is at its limit.
+        9 SlowPiece { into: BuiltAt },
     }
 }
 
@@ -433,11 +461,23 @@ wire_struct! {
 }
 
 wire_struct! {
-    /// A felled tree or broken rock by its foot, and where it fell to: 0 north, 64 east.
+    /// A patch of 2 m that carts have worn, by its number east and north, and how deep: 1 to 4.
+    #[derive(Copy)]
+    pub struct TrackSeen {
+        pub x: i32,
+        pub z: i32,
+        pub wear: u8,
+    }
+}
+
+wire_struct! {
+    /// A felled tree or broken rock by its foot, and where it fell to: 0 north, 64 east. `lies`: its trunk is still
+    /// there and can be sawn up. Told again when that changes.
     #[derive(Copy)]
     pub struct Fallen {
         pub at: Pos,
         pub turn: u8,
+        pub lies: bool,
     }
 }
 
@@ -930,6 +970,18 @@ wire_struct! {
 }
 
 wire_struct! {
+    pub struct WorkSeen {
+        /// Its number in `GiveForWork`.
+        pub work: u8,
+        /// Stages that stand, and all of them.
+        pub stage: u8,
+        pub stages: u8,
+        /// Of the stage being built: item, pieces in all, pieces there, hundredths of a coin for a piece.
+        pub goods: Vec<(ItemId, u32, u32, u32)>,
+    }
+}
+
+wire_struct! {
     pub struct OrderNews {
         pub item: ItemId,
         /// Pieces in all, and those due by the half hour.
@@ -1255,6 +1307,7 @@ impl ServerMessage {
             }
             Self::Bag { slots } => slots.len() <= MOST_SLOTS,
             Self::Pieces { list } => list.len() <= MOST_PIECES,
+            Self::Sizes { list, .. } => list.len() <= MOST_BODIES,
             Self::GearNews { news } => news.fits(),
             Self::GearSight { sight } => sight.fits(),
             Self::Bodies { list, .. } => list.len() <= MOST_BODIES && list.iter().all(|b| good_look(b.look_up)),
@@ -1316,6 +1369,9 @@ impl ServerMessage {
             Self::Calls { list } => list.len() <= MOST_CALLS,
             Self::Finds { list } => list.len() <= MOST_FINDS && list.iter().all(|f| f.percent <= 100),
             Self::OldMachines { searched, percent, .. } => searched.len() <= MOST_ENTRIES && *percent <= 100,
+            Self::Discoveries { clocks, places } => {
+                clocks.len() <= MOST_ENTRIES && places.len() <= MOST_ENTRIES && places.iter().all(|p| p.2 < 4)
+            }
             Self::Said { name, text, .. } => name.len() <= LONGEST_NAME_BYTES && text.len() <= crate::MOST_SAID_BYTES,
             Self::Pointed { name, .. } => name.len() <= LONGEST_NAME_BYTES,
             Self::Mates { list } => {
@@ -1362,7 +1418,7 @@ impl ServerMessage {
             }
             Self::Bye { reason, .. } => reason.len() <= LONGEST_REASON,
             Self::Abroad { address, ticket } => address.len() <= crate::LONGEST_ADDRESS && ticket.len() <= 128,
-            Self::World { name, teams } => name.len() <= LONGEST_WORLD_NAME && teams.len() <= MOST_TEAMS_TOLD,
+            Self::World { name, teams, .. } => name.len() <= LONGEST_WORLD_NAME && teams.len() <= MOST_TEAMS_TOLD,
             Self::Welcome { code, .. } => code.fits(),
             Self::Party { ready, open, .. } => ready.len() <= MOST_PARTY && crate::kinds::rising(open.iter()),
             Self::Round { chests, pocket, .. } => chests.len() <= MOST_CHESTS && pocket.len() <= MOST_IN_POCKET,
@@ -1370,6 +1426,7 @@ impl ServerMessage {
             Self::Fallen { list, up } => list.len() + up.len() <= MOST_FALLEN,
             Self::Hour { hour: h } => [h.ahead, h.run, h.from, h.storm].iter().all(|n| *n <= 1 << 47),
             Self::Burnt { list } => list.len() <= MOST_BURNT,
+            Self::Tracks { list } => list.len() <= MOST_TRACKS && list.iter().all(|t| (1..=4).contains(&t.wear)),
             Self::WallStores { list } => {
                 let lists = |s: &WallStoreSeen| s.walls.len().max(s.eats.len()).max(s.parts.len()).max(s.tools.len());
                 list.len() <= MOST_STORES && list.iter().all(|s| s.health_pct <= 100 && lists(s) <= MOST_WANTED)
@@ -1393,6 +1450,7 @@ impl ServerMessage {
                     && makers.iter().all(|(_, people)| people.len() <= MOST_FOES && people.iter().all(name))
             }
             Self::Waking { beds, .. } => beds.len() <= MOST_BEDS,
+            Self::Works { list } => list.len() <= MOST_WORKS && list.iter().all(|w| w.goods.len() <= MOST_WORK_GOODS),
             Self::Deals { list } => {
                 let lot = |l: &Option<Vec<(ItemId, u32)>>| l.as_ref().is_none_or(|l| l.len() <= ff_api::MOST_DEALT);
                 list.len() <= MOST_DEALS

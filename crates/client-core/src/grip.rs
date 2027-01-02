@@ -1,6 +1,7 @@
 //! The hands and the eyes of the player, as C sees them.
 
 use crate::c::{code, numbers, FfLook, FfPiece, FfPoint, Pieces, COPIER, REMOVER, SECTION, TURNS_BACK};
+use crate::camera::Seen;
 use crate::layout::c_structs;
 use crate::{Choice, Client, Eyes, Felt, Fingers, Sight};
 use std::ptr::null;
@@ -55,6 +56,13 @@ c_structs! {
         pub haste: f32,
         pub jolt: f32,
         pub place: FfPoint,
+    }
+
+    pub struct FfCamera {
+        pub size: u32,
+        pub behind: u32,
+        pub place: FfPoint,
+        pub aim: FfPoint,
     }
 }
 
@@ -130,7 +138,7 @@ impl Hands {
             id,
             kept: grip.locked().into(),
             fine: grip.tool().fine().into(),
-            removing: grip.removing() as f32,
+            removing: client.hands_progress() as f32,
             look,
             felt: self.felt.as_ptr(),
             felt_count: self.felt.len(),
@@ -165,6 +173,16 @@ fn one(felt: &Felt) -> FfFelt {
     new
 }
 
+pub fn camera(seen: Seen) -> FfCamera {
+    let point = |[x, y, z]: [f64; 3]| FfPoint { x, y, z };
+    FfCamera {
+        size: size_of::<FfCamera>() as u32,
+        behind: seen.behind.into(),
+        place: point(seen.place),
+        aim: point(seen.aim),
+    }
+}
+
 /// `feet` in millimetres, `turn` where the player looks.
 pub fn eyes(eyes: &Eyes, feet: [f64; 3], turn: u16) -> FfEyes {
     let (sin, cos) = (f64::from(turn) / 65536.0 * std::f64::consts::TAU).sin_cos();
@@ -175,9 +193,9 @@ pub fn eyes(eyes: &Eyes, feet: [f64; 3], turn: u16) -> FfEyes {
         haste: eyes.haste as f32,
         jolt: eyes.jolt as f32,
         place: FfPoint {
-            x: feet[0] / 1000.0 + aside * cos,
-            y: eyes.height + EYES_UP - eyes.low + up,
-            z: feet[2] / 1000.0 - aside * sin,
+            x: feet[0] / 1000.0 + aside * eyes.size * cos,
+            y: eyes.height + (EYES_UP - eyes.low + up) * eyes.size,
+            z: feet[2] / 1000.0 - aside * eyes.size * sin,
         },
     }
 }

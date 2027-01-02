@@ -2,16 +2,17 @@
 
 use crate::clock::House;
 use crate::far::Far;
+use crate::feet::Feet;
 use crate::looks::look;
 use crate::places::Places;
-use ff_api::{BuildKind, EntityId, Ground};
+use ff_api::{Box3, BuildKind, EntityId, Ground};
 use ff_base::Pos;
 use ff_client_core::carts;
 use ff_client_core::{Client, MachineState, Near, NearMachine, NearStore, Shape};
 use ff_content::{Content, Flow, Form, ItemId, MachineId, MachineKind, PortKind, RecipeId, TransportId, TransportKind};
 use ff_drawing::{
-    read, wrapped, Cycle, Load, Machine, Mover, OnBelt, Rope, Scene, State, Store, Table, Vec3, What, Work, ALL_GONE,
-    TICK,
+    read, wrapped, Cycle, Load, Machine, Mover, OnBelt, Rope, Scene, Sign, State, Store, Table, Vec3, What, Work,
+    ALL_GONE, TICK,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -25,6 +26,9 @@ const GOODS_WITHIN: f64 = 80.0;
 /// Whether machines and belts run is looked up as far as their movement is drawn, but less often.
 const STATES_WITHIN: f64 = 220.0;
 const STATES_EVERY: u64 = 10;
+/// So often the signs of all machines of the team are brought up to date, also those farther than
+/// `STATES_WITHIN`: every 3 seconds.
+const FAR_STATES_EVERY: u64 = 60;
 /// Signal ropes are drawn this near to the player, and looked at as often as signals move on.
 const ROPES_WITHIN: f64 = 100.0;
 const ROPES_EVERY: u64 = 5;
@@ -89,6 +93,7 @@ pub struct Drawing {
     far: Far,
     /// The look each machine shows that has several.
     looks: BTreeMap<u32, &'static str>,
+    feet: Feet,
     pub table: Table,
     pub land_table: Table,
 }
@@ -118,12 +123,20 @@ struct Known {
     /// Whether there is a model for it.
     drawn: bool,
     squares: Vec<(i32, i32)>,
+    /// What a block fills.
+    solid: Option<Box3>,
     /// The maker's mark that stands by it.
     crest: Option<u8>,
+    /// How often it has been improved, as far as that was asked.
+    tier: Option<u8>,
 }
 
 /// A sign is drawn as a thing of its own, under the number of its machine with this bit.
 const SIGN: u32 = 1 << 31;
+/// So is the post with a brass band for each time it was improved.
+const RANK: u32 = 1 << 30;
+/// A machine's tier is asked again at every this many looks at the states, a few machines each time.
+const RANKED_EVERY: u64 = 8;
 /// Numbers in the scene for what belongs to the land: far above any that a world gives out.
 const OLD_MACHINES: u32 = 0xf000_0000;
 
@@ -159,6 +172,7 @@ impl Drawing {
             house: House::default(),
             far: Far::default(),
             looks: BTreeMap::new(),
+            feet: Feet::default(),
             table: Table::default(),
             land_table: Table::default(),
         }
@@ -242,6 +256,7 @@ impl Drawing {
         // Lines last, because they stand on the others.
         new.sort_by_key(|(_, shape)| matches!(shape, Shape::Line { .. }));
         new.into_iter().for_each(|(e, shape)| self.put_up(client, e, shape));
+        self.feet.show(&mut self.scene, client, self.built);
         self.placed.extend(placed);
         let here: Vec<EntityId> = self.placed.iter().copied().filter(|e| self.known.contains_key(e)).collect();
         here.into_iter().for_each(|e| self.scene.stands_up(e.0));
@@ -446,8 +461,12 @@ impl Drawing {
     fn step_off(&mut self, client: &Client) {
         let post = |player: u32| player.checked_sub(ff_api::BASE_GUARDS).map(EntityId);
         let off: BTreeSet<EntityId> = client.others().iter().filter_map(|o| post(o.player.0)).collect();
-        off.difference(&self.off_post).for_each(|post| self.scene.raise(post.0, None));
-        self.off_post.difference(&off).for_each(|post| self.scene.raise(post.0, Some(0.0)));
+        for (posts, by) in [(off.difference(&self.off_post), None), (self.off_post.difference(&off), Some(0.0))] {
+            for post in posts {
+                self.scene.raise(post.0, by);
+                self.feet.step_off(*post, by.is_none());
+            }
+        }
         self.off_post = off;
     }
 
@@ -542,6 +561,10 @@ impl Drawing {
         if known.crest.is_some() {
             self.scene.remove(entity.0 | SIGN);
         }
+        known.solid.into_iter().for_each(|place| self.feet.changed(entity, place));
+        if known.tier.is_some_and(|t| t > 0) {
+            self.scene.remove(entity.0 | RANK);
+        }
         for square in known.squares {
             if let Some(here) = self.blocks.get_mut(&square) {
                 here.remove(&entity);
@@ -611,12 +634,17 @@ impl Drawing {
             }
         }
         let mut squares = vec![];
-        if let (Shape::Block { .. }, Some(b)) = (shape, client.building().solid(entity)) {
+        let solid = client.building().solid(entity).filter(|_| matches!(shape, Shape::Block { .. }));
+        if let Some(b) = solid {
+            self.feet.changed(entity, b);
             let (from, to) = (square(b.low.x, b.low.z), square(b.high.x, b.high.z));
             squares = (from.0..=to.0).flat_map(|x| (from.1..=to.1).map(move |z| (x, z))).collect();
             squares.iter().for_each(|s| _ = self.blocks.entry(*s).or_default().insert(entity));
         }
-        self.known.insert(entity, Known { shape: shape.clone(), drawn: model.is_some(), squares, crest: None });
+        self.known.insert(
+            entity,
+            Known { shape: shape.clone(), drawn: model.is_some(), squares, solid, crest: None, tier: None },
+        );
         self.sign(client, entity);
     }
 
@@ -685,12 +713,16 @@ impl Drawing {
     /// What machines do and what lies on belts, at a new tick.
     fn look(&mut self, client: &Client, tick: u64, first: bool) {
         let middle = client.me().feet;
+        if first || tick.is_multiple_of(FAR_STATES_EVERY) {
+            self.states(client.content(), &client.machine_states());
+        }
         if first || tick.is_multiple_of(STATES_EVERY) {
             let near = client.near(middle, STATES_WITHIN * 1000.0);
             self.states(client.content(), &near);
             self.shafts(client.content(), &near);
             self.flow(client.content(), &near);
             self.looks(client, &near);
+            self.ranks(client, &near, tick / STATES_EVERY);
         }
         if first || tick >= self.roped + ROPES_EVERY {
             self.roped = tick;
@@ -743,6 +775,12 @@ impl Drawing {
                 self.scene.machine_speed(m.entity, SHAFT * pace(speed, m) / 100.0);
             }
             self.scene.machine_state(m.entity, state(kind, m));
+            if kind != Some(MachineKind::Storage) {
+                self.scene.sign(m.entity, sign(kind, m));
+            }
+            if let Some(full) = held(content, self.machine(m.entity), near, m) {
+                self.scene.fill(m.entity, full);
+            }
             if kind == Some(MachineKind::Storage) {
                 let stores = &near.stores[m.first_store as usize..][..m.store_count as usize];
                 let liquid = stores.iter().filter(|s| s.most > 0).find_map(|s| Some((s, color(content, s.item)?)));
@@ -781,6 +819,40 @@ impl Drawing {
             self.scene.becomes(m.entity, now, ago);
             self.looks.insert(m.entity, now);
         }
+    }
+
+    /// Puts a post by each improved machine, outside the corner beside that of the maker's mark.
+    fn ranks(&mut self, client: &Client, near: &Near, round: u64) {
+        for m in &near.machines {
+            let content = client.content();
+            let Some(of) = self.machine(m.entity).and_then(|id| content.machine(id)) else { continue };
+            let Some(known) = self.known.get(&EntityId(m.entity)) else { continue };
+            let turn = u64::from(m.entity) % RANKED_EVERY == round % RANKED_EVERY;
+            if of.tiers.is_empty() || (known.tier.is_some() && !turn) {
+                continue;
+            }
+            let Some(view) = client.machine(EntityId(m.entity)) else { continue };
+            self.rank(client, EntityId(m.entity), view.tier);
+        }
+    }
+
+    fn rank(&mut self, client: &Client, entity: EntityId, tier: u8) {
+        let Some(known) = self.known.get_mut(&entity) else { return };
+        if known.tier == Some(tier) {
+            return;
+        }
+        if known.tier.replace(tier).is_some_and(|t| t > 0) {
+            self.scene.remove(entity.0 | RANK);
+        }
+        if tier == 0 {
+            return;
+        }
+        // There are posts for three bands, which is as far as any machine goes.
+        let model = self.scene.model(&format!("tier_mark_{}", tier.min(3)));
+        let (Some(model), Some(solid)) = (model, client.building().solid(entity)) else { return };
+        let (low, high) = (self.built.of(&solid.low), self.built.of(&solid.high));
+        let at = Vec3::new(high.x + 0.15, low.y, low.z - 0.15);
+        self.scene.build_structure(entity.0 | RANK, model, at, std::f32::consts::FRAC_PI_4);
     }
 
     /// A shaft turns while an engine on it runs, or while a machine works that needs one.
@@ -918,6 +990,46 @@ fn pace(set: u32, m: &NearMachine) -> f32 {
     set as f32 * power as f32 / 100.0
 }
 
+/// What its arm says. Every state of a machine has a sign of its own, but a wheel without a shaft to turn rests.
+fn sign(kind: Option<MachineKind>, m: &NearMachine) -> Sign {
+    let is = |state: MachineState| m.state == state as u32;
+    if is(MachineState::Slowed) {
+        Sign::Strained
+    } else if is(MachineState::SwitchedOff) {
+        Sign::Off
+    } else if is(MachineState::PinBroken) {
+        Sign::Broken
+    } else if is(MachineState::NoRecipe) || is(MachineState::NoExit) {
+        Sign::Asks
+    } else {
+        match state(kind, m) {
+            State::Running => Sign::Works,
+            State::Blocked => Sign::Full,
+            State::NoPower => Sign::NoPower,
+            State::Waiting if is(MachineState::Rests) => Sign::Rests,
+            State::Waiting => Sign::Hungry,
+        }
+    }
+}
+
+/// How full something is that turns meanwhile: the force in a tower or pond, the fuel beside an engine.
+fn held(content: &Content, id: Option<MachineId>, near: &Near, m: &NearMachine) -> Option<f32> {
+    let of = content.machine(id?)?;
+    if of.kind == MachineKind::PowerStorage {
+        return Some(m.progress.max(0) as f32 / 1000.0);
+    }
+    if of.fuels.is_empty() {
+        return None;
+    }
+    let stores = &near.stores[m.first_store as usize..][..m.store_count as usize];
+    let full = stores.iter().filter_map(|s| {
+        let item = ItemId(u16::try_from(s.item).ok()?);
+        let burns = of.fuels.iter().any(|f| f.item == item);
+        burns.then_some(s.amount as f32 / content.item(item)?.stack.max(1) as f32)
+    });
+    Some(full.sum::<f32>().min(1.0))
+}
+
 pub fn state(kind: Option<MachineKind>, m: &NearMachine) -> State {
     let is = |state: MachineState| m.state == state as u32;
     if works(m) {
@@ -1002,9 +1114,41 @@ fn belt_speed(content: &Content, kind: TransportId) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{pace, rests_on, state, works};
-    use ff_client_core::NearMachine;
-    use ff_drawing::State;
+    use super::{held, pace, rests_on, sign, state, works};
+    use ff_client_core::{MachineState, Near, NearMachine, NearStore};
+    use ff_content::MachineKind;
+    use ff_drawing::{Sign, State};
+
+    fn near(is: MachineState, progress: i32, store_count: u32) -> NearMachine {
+        NearMachine { entity: 1, state: is as u32, progress, power: 100, recipe: -1, first_store: 0, store_count }
+    }
+
+    #[test]
+    fn every_trouble_has_a_sign_of_its_own() {
+        use MachineState::*;
+        let of = |is| sign(Some(MachineKind::Crafter), &near(is, 0, 0)) as u8;
+        let all = [Runs, Slowed, WaitsForInput, OutputFull, NoPower, SwitchedOff, PinBroken, NoRecipe];
+        let signs: std::collections::BTreeSet<u8> = all.into_iter().map(of).collect();
+        assert_eq!(signs.len(), all.len());
+        // An engine that nobody needs isn't hungry, one without wood is.
+        assert_eq!(sign(Some(MachineKind::Generator), &near(Rests, -1, 0)), Sign::Rests);
+        assert_eq!(sign(Some(MachineKind::Generator), &near(NoFuel, -1, 0)), Sign::Hungry);
+    }
+
+    #[test]
+    fn what_turns_tells_how_full_it_is() {
+        let content = ff_client_core::content().unwrap();
+        let find = |name: &str| content.find_machine(name);
+        let engine = find("coal_engine");
+        let fuel = content.machine(engine.unwrap()).unwrap().fuels[0].item;
+        let amount = content.item(fuel).unwrap().stack / 4;
+        let mut all = Near::default();
+        all.stores.push(NearStore { port: 0, item: i32::from(fuel.0), amount, most: 0 });
+        let full = held(&content, engine, &all, &near(MachineState::Runs, 0, 1)).unwrap();
+        assert!((full - 0.25).abs() < 0.02, "{full}");
+        assert_eq!(held(&content, find("weight_tower"), &all, &near(MachineState::Rests, 400, 0)), Some(0.4));
+        assert_eq!(held(&content, find("mill"), &all, &near(MachineState::Runs, 400, 0)), None);
+    }
 
     #[test]
     fn a_machine_short_of_power_is_seen_working_slowly() {

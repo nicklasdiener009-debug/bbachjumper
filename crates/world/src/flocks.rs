@@ -94,7 +94,7 @@ impl World {
     /// Where it is at a step: a little further along its way for one that is to come.
     pub(crate) fn led_seen(&self, id: u16, step: u64) -> Option<Seen> {
         let l = self.flocks.led.get(&id)?;
-        let far = step.saturating_sub(self.step).min(STEPS_PER_SECOND) * self.number("flock_walk_mm_per_s", 2200);
+        let far = step.saturating_sub(self.step).min(STEPS_PER_SECOND) * self.length("flock_walk_mm_per_s", 2200);
         let (x, z) = toward((l.x, l.z), l.goal, far / STEPS_PER_SECOND);
         Some(Seen { id, kind: SHEEP, x, z, fleeing: false, up: 0 })
     }
@@ -118,14 +118,14 @@ impl World {
         }
         let seen = self.game(id, self.step).ok_or(Refusal::NoSuchThing {})?;
         let pos = Pos::new(seen.x, self.map.height(seen.x, seen.z), seen.z);
-        let reach = self.number("coax_reach_mm", 3000);
-        if flat((pos.x, pos.z), (who.pos.x, who.pos.z)) > reach || pos.y.abs_diff(who.pos.y) > UP_MM {
+        let reach = self.length("coax_reach_mm", 3000);
+        if flat((pos.x, pos.z), (who.pos.x, who.pos.z)) > reach || pos.y.abs_diff(who.pos.y) > self.far(UP_MM) {
             return Err(Refusal::TooFar {});
         }
         if seen.fleeing {
             return Err(Refusal::Busy {});
         }
-        if !ff_animals::free_way(who.pos, pos, &(&self.woods.cleared(&self.map), &self.building)) {
+        if !ff_animals::free_way(who.pos, pos, self.scale(), &(&self.woods.cleared(&self.map), &self.building)) {
             return Err(Refusal::Blocked {}); // not through a wall
         }
         match seen.kind {
@@ -148,9 +148,10 @@ impl World {
     /// The whole flock comes along, also when it follows somebody else just now.
     fn lead(&mut self, who: Who, fed: &Seen) -> Result<(), Refusal> {
         self.spend_fodder(who, self.number("flock_fodder", 1) as u32)?;
-        let near = self.game_near(self.step, &[(fed.x, fed.z)], FLOCK_MM);
+        let near = self.game_near(self.step, &[(fed.x, fed.z)], self.far(FLOCK_MM));
         let until = self.step + self.led_longest();
-        let comes = |s: &&Seen| s.kind == SHEEP && !s.fleeing && flat((s.x, s.z), (fed.x, fed.z)) <= FLOCK_MM;
+        let far = self.far(FLOCK_MM);
+        let comes = |s: &&Seen| s.kind == SHEEP && !s.fleeing && flat((s.x, s.z), (fed.x, fed.z)) <= far;
         for s in near.iter().filter(comes) {
             self.flocks.led.insert(s.id, Led { by: who.id, x: s.x, z: s.z, goal: (s.x, s.z), until });
         }
@@ -207,7 +208,7 @@ impl World {
     fn led_walks(&mut self, id: u16) {
         let Some(&l) = self.flocks.led.get(&id) else { return };
         let leader = self.players.get(l.by).filter(|p| p.here && !self.fights.has_fallen(l.by));
-        let lost = self.number("flock_loses_mm", 30_000);
+        let lost = self.length("flock_loses_mm", 30_000);
         let here = (l.x, l.z);
         let Some(to) = leader.map(|p| (p.pos.x, p.pos.z)).filter(|to| self.step < l.until && flat(here, *to) <= lost)
         else {
@@ -215,28 +216,29 @@ impl World {
         };
         // Each has its own place around them, or six sheep would stand in one spot.
         let own = mix(self.seed, u64::from(id), 5);
-        let beside = (BESIDE_MM.0 + (own >> 20) % (BESIDE_MM.1 - BESIDE_MM.0)) as i64;
+        let beside = (self.far(BESIDE_MM.0 + (own >> 20) % (BESIDE_MM.1 - BESIDE_MM.0))) as i64;
         let part = |n: i32| (beside * i64::from(n) / i64::from(ff_base::UNIT)) as i32;
         let spot = (to.0.saturating_add(part(sin(own as u16))), to.1.saturating_add(part(cos(own as u16))));
         let away = flat(here, to);
         let mut l = l;
-        if (BESIDE_MM.0..=BESIDE_MM.1).contains(&away) {
+        if (self.far(BESIDE_MM.0)..=self.far(BESIDE_MM.1)).contains(&away) {
             l.goal = here; // near enough: it grazes
         } else {
             let solids = (&self.woods.cleared(&self.map), &self.building);
             let land = Land { ground: &*self.map, solids: &solids };
             let corner = |from: Spot| {
-                let way = way::free_near(land, spot, SPOT_GIVES_MM).and_then(|s| Ways::default().find(land, from, s));
-                way.iter().flatten().copied().find(|c| flat(from, *c) > 200).unwrap_or(from)
+                let way = way::free_near(land, spot, self.far(SPOT_GIVES_MM))
+                    .and_then(|s| Ways::default().find(land, from, s));
+                way.iter().flatten().copied().find(|c| flat(from, *c) > self.far(200)).unwrap_or(from)
             };
             if (self.step + u64::from(id)).is_multiple_of(LOOK) {
                 l.goal = corner(here);
             }
             let left = flat(here, l.goal);
             if left > 0 {
-                let pace = match away > HURRY_MM {
-                    true => self.number("wild_sheep_run_mm_per_s", 6000),
-                    false => self.number("flock_walk_mm_per_s", 2200),
+                let pace = match away > self.far(HURRY_MM) {
+                    true => self.length("wild_sheep_run_mm_per_s", 6000),
+                    false => self.length("flock_walk_mm_per_s", 2200),
                 };
                 let next = toward(here, l.goal, pace / STEPS_PER_SECOND);
                 if self.map.inside(next.0, next.1) {
@@ -257,9 +259,11 @@ impl World {
         let Some(p) = self.players.get(l.by) else { return };
         let who = Who { id: l.by, team: p.team, pos: p.pos };
         let at = Pos::new(l.x, self.map.height(l.x, l.z), l.z);
-        let reach = self.number("flock_pen_mm", 8000).min(100_000) as i32;
-        let around =
-            Box3 { low: at.plus(Pos::new(-reach, -3000, -reach)), high: at.plus(Pos::new(reach, 3000, reach)) };
+        let reach = self.length("flock_pen_mm", 8000).min(1_000_000) as i32;
+        let around = Box3 {
+            low: at.plus(Pos::new(-reach, -self.far(3000), -reach)),
+            high: at.plus(Pos::new(reach, self.far(3000), reach)),
+        };
         let pen = self.content.find_machine(PEN);
         let is_pen = |entity| {
             self.building.get(entity).is_some_and(|b| {

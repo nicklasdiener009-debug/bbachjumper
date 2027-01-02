@@ -7,13 +7,13 @@ use crate::floating::Drift;
 use crate::mirror::Mirror;
 use crate::times::Times;
 use crate::view::{
-    AlarmKind, Animal, Cart, KnownGround, Note, Other, Outline, OwnRod, Parcel, Party, Rockfall, RoundNews, State,
-    TeamMap, Vehicle, View,
+    AlarmKind, Animal, Cart, KnownGround, Note, Other, Outline, OwnRod, Parcel, Party, Rockfall, RoundNews, Sized,
+    State, TeamMap, Vehicle, View,
 };
 use crate::voices::VoicePiece;
 use crate::walker::{fade, offset, Limp, Riding, Walker};
 use ff_animals::{Gait, Rules};
-use ff_api::{Box3, EntityId, Ground, PlayerCommand, PlayerId, SiteId, Stack, TeamId};
+use ff_api::{BodySize, Box3, EntityId, Ground, PlayerCommand, PlayerId, SiteId, Stack, TeamId};
 use ff_base::{Pos, StateHash, STEPS_PER_SECOND, STEPS_PER_TICK, TICKS_PER_SECOND};
 use ff_building::{Built, Shape};
 use ff_combat::Fighter;
@@ -394,7 +394,7 @@ impl Online {
             held: Input::default(),
             ahead: VecDeque::new(),
             then: None,
-            fights: Fights::new(&view.content)?,
+            fights: Fights::new(&view.content, view.land.scale())?,
             words: (0, 0),
             times: Times::default(),
             others: BTreeMap::new(),
@@ -404,7 +404,7 @@ impl Online {
             carts: BTreeMap::new(),
             game: BTreeMap::new(),
             game_told: 0,
-            rules: Rules::new(&view.content)?,
+            rules: Rules::new(&view.content, view.land.scale())?,
             mirrors: BTreeMap::new(),
             asked: BTreeMap::new(),
             sent_sites: BTreeSet::new(),
@@ -675,7 +675,7 @@ impl Online {
 
     fn news(&mut self, view: &mut View, message: ServerMessage) {
         match message {
-            ServerMessage::Welcome { player, team, step, done, same_run, map, code, world } => {
+            ServerMessage::Welcome { player, team, step, done, same_run, map, code, world, scale } => {
                 if done > u32::MAX / 2 {
                     return self.impossible(view);
                 }
@@ -684,11 +684,18 @@ impl Online {
                     view.end(End::Map {}, "this server has another map than your game".into());
                     return;
                 };
+                // The pack is the same at every scale; the world says how much finer it is built on.
+                let Ok((land, fights, rules)) = at_scale(view, land, scale.into()) else {
+                    return self.impossible(view);
+                };
                 if self.world.replace(world).is_some_and(|before| before != world) {
                     self.cross(view);
                 }
-                view.land = land;
+                (view.land, self.fights, self.rules) = (land, fights, rules);
                 (view.player, view.team) = (Some(player), team);
+                // The server names the small ones anew.
+                view.sizes.clear();
+                view.walker.size = BodySize::Tall;
                 view.join_code(code);
                 self.come_in(view, step, done, same_run);
             }
@@ -868,13 +875,20 @@ impl Online {
                 for p in up {
                     view.fallen.remove(&(p.x, p.y, p.z));
                     view.felled.remove(&(p.x, p.y, p.z));
+                    view.trunks.remove(&(p.x, p.y, p.z));
                 }
                 for f in list {
                     view.fallen.insert((f.at.x, f.at.y, f.at.z), f.turn);
                     view.felled.insert((f.at.x, f.at.y, f.at.z));
+                    if f.lies {
+                        view.trunks.insert((f.at.x, f.at.y, f.at.z));
+                    } else {
+                        view.trunks.remove(&(f.at.x, f.at.y, f.at.z));
+                    }
                 }
             }
             ServerMessage::Hour { hour } => view.hour = hour,
+            ServerMessage::Tracks { list } => view.tracks = list.into_iter().map(|t| ((t.x, t.z), t.wear)).collect(),
             ServerMessage::Burnt { list } => {
                 let now = self.moment().0;
                 let before = std::mem::take(&mut view.burnt);
@@ -905,6 +919,7 @@ impl Online {
             ServerMessage::RaidSight { sight } => view.raid_sight = sight,
             ServerMessage::Waking { bed, beds } => view.waking = (bed, beds),
             ServerMessage::Deals { list } => view.deals = list,
+            ServerMessage::Works { list } => view.works = list,
             ServerMessage::Doors { list } => list.into_iter().for_each(|(e, shut)| view.set_door(e, shut)),
             ServerMessage::Bodies { step, your_move, you, list } => {
                 if self.phase != Phase::Playing {
@@ -916,7 +931,7 @@ impl Online {
                     return self.broken(view, Reason::Lost);
                 }
                 let places = list.iter().map(|b| b.pos).chain([you.pos]);
-                if !motion.possible() || !places.into_iter().all(|p| view.in_the_world(p)) {
+                if !motion.possible(view.land.scale()) || !places.into_iter().all(|p| view.in_the_world(p)) {
                     self.impossible(view);
                 } else {
                     self.bodies(view, step, your_move, &you, list.0);
@@ -959,6 +974,10 @@ impl Online {
             ServerMessage::OldMachines { searched, at, percent } => {
                 view.searched = searched.into_iter().collect();
                 view.searching = at.map(|at| (at, percent));
+            }
+            ServerMessage::Discoveries { clocks, places } => {
+                view.clocks_seen = clocks.into_iter().collect();
+                view.places_seen = places.into_iter().map(|(x, z, season)| ((x, z), season)).collect();
             }
             ServerMessage::Parcels { list, gone } => {
                 gone.iter().for_each(|e| drop(view.parcels.remove(e)));
@@ -1011,6 +1030,26 @@ impl Online {
             ServerMessage::Dams { dams, wheels } => {
                 view.dams = dams.into_iter().map(|d| (d.dam, d)).collect();
                 view.wheels = wheels.into_iter().map(|w| (w.wheel, w)).collect();
+            }
+            ServerMessage::Sizes { step, list } => {
+                if step.saturating_sub(self.times.last()) > MOST_JUMP {
+                    return self.impossible(view);
+                }
+                let tick = step / STEPS_PER_TICK + 1;
+                for news in list {
+                    let was = view.sizes.get(&news.player).is_some_and(|s| s.small);
+                    // A bite works after 0.8 s; growing shows at once.
+                    let changed = match (news.changed, news.small) {
+                        (false, _) => 0,
+                        (true, true) => tick + TICKS_PER_SECOND * 4 / 5,
+                        (true, false) => tick,
+                    };
+                    let before = if news.changed { was } else { news.small };
+                    view.sizes.insert(news.player, Sized { small: news.small, before, changed });
+                    if view.player == Some(news.player) {
+                        view.walker.size = if news.small { BodySize::Small } else { BodySize::Tall };
+                    }
+                }
             }
             ServerMessage::Apprentices { list } => {
                 let (tick, mut before) = (self.moment().0, std::mem::take(&mut view.apprentices));
@@ -1076,9 +1115,9 @@ impl Online {
             // Turned away over there: that doesn't end the game, we go home.
             ServerMessage::Bye { again: false, .. } if self.away_from.is_some() => self.crossing = true,
             ServerMessage::Bye { reason, again: false, end } => view.end(end, reason),
-            ServerMessage::World { name, teams } => {
+            ServerMessage::World { name, teams, private } => {
                 self.answered = true;
-                view.world = Some((name, teams));
+                (view.world, view.private) = (Some((name, teams)), private);
             }
             ServerMessage::Bye { again: true, end: End::WorldFull {} | End::Other {}, .. } => {
                 self.wait_us = TURNED_AWAY_US;
@@ -1172,6 +1211,8 @@ impl Online {
         view.finds.clear();
         view.searched.clear();
         view.searching = None;
+        view.clocks_seen.clear();
+        view.places_seen.clear();
         view.calls.clear();
         self.asked.clear();
         self.sent_sites.clear();
@@ -1235,7 +1276,7 @@ impl Online {
             let (x, y, z) = r.rest;
             (r.entity, Gait { heading: r.heading, speed: r.speed, x, y, z, up: r.up })
         });
-        let ride = ride.filter(|(_, gait)| gait.possible());
+        let ride = ride.filter(|(_, gait)| gait.possible(view.land.scale()));
         let then = self.seen_until(your_move).map(|a| (a.pos, a.motion, a.ride));
         let crawls = you.crawls.then(|| view.spider_pace());
         if then == Some((you.pos, motion, ride)) && crawls == view.walker.crawls {
@@ -1243,7 +1284,7 @@ impl Online {
         }
         // Walk again from there what the server hasn't seen yet.
         let mut again = Walker::at(you.pos);
-        (again.motion, again.crawls) = (motion, crawls);
+        (again.motion, again.crawls, again.size) = (motion, crawls, view.walker.size);
         (again.knack, again.limp) = (view.walker.knack, view.walker.limp);
         again.riding = you.ride.zip(ride).map(|(r, (entity, gait))| {
             let pace = self.vehicles.get(&entity).map_or(100, |v| v.what.traits.0);
@@ -1533,6 +1574,18 @@ fn keep_way(new: &mut CartSeen, old: CartSeen, now: f64) {
 }
 
 /// A cart at a moment, in ticks: on the straight line between two points of its way.
+/// The land at this scale, and what is worked out from it.
+fn at_scale(view: &View, land: Arc<Map>, scale: i32) -> Result<(Arc<Map>, Fights, Rules), ff_base::Bad> {
+    let land = match land.scale() == scale {
+        true => land,
+        false => Arc::new(land.at_scale(&view.content, scale)?),
+    };
+    let bad = |_| ff_base::Bad::Value;
+    let fights = Fights::new(&view.content, scale).map_err(bad)?;
+    let rules = Rules::new(&view.content, scale).map_err(bad)?;
+    Ok((land, fights, rules))
+}
+
 fn drive(seen: &CartSeen, now: f64, land: &ff_terrain::Map) -> Cart {
     let next = seen.way.iter().position(|(at, _)| *at as f64 > now);
     let last = seen.way.len().saturating_sub(1);
