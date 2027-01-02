@@ -1010,6 +1010,9 @@ def stand_marks(parts, shaped):
 # (`Map::spring`) gives water to drink and no goods. So many metres from the middle, to the south, clear of each other.
 FIRST_MOVED, FIRST_NEW = ("branches", "stones", "branches", "stones"), ("flax_tufts", "flax_tufts")
 FIRST_FAR, FIRST_TURN = (7.0, 9.5), math.radians(24)
+# And two different small meals within two minutes' walk of each home: where fewer grow within `MEAL_WITHIN` metres, the
+# nearest of another kind comes to `MEAL_FAR` of it.
+MEALS, MEALS_LEAST, MEAL_WITHIN, MEAL_FAR = ("berries", "nest", "mushrooms", "nuts"), 2, 35.0, (26.0, 30.0)
 
 
 def first_goods(parts):
@@ -1025,12 +1028,17 @@ def first_goods(parts):
         if head["site_kinds"][kind] != "home":
             continue
         x, z = x / 1000, z / 1000
-        places = [(x + math.sin(a) * far, z + math.cos(a) * far)
-                  for k in range(24) for far in [FIRST_FAR[k % 2]] for a in [math.pi + FIRST_TURN * ((k + 1) // 2) * (-1) ** k]]
         fits = lambda p: built.query(p)[0] > 2.5 and np.ptp([float(heights_at(h, p[0] + a, p[1] + b)) for a in (-1, 1) for b in (-1, 1)]) < .35
-        places = iter([p for p in places if fits(p)])
 
-        def free():
+        def around(rings):
+            for k in range(24):
+                a, far = math.pi + FIRST_TURN * ((k + 1) // 2) * (-1) ** k, rings[k % 2]
+                p = (x + math.sin(a) * far, z + math.cos(a) * far)
+                if fits(p):
+                    yield p
+        places = around(FIRST_FAR)
+
+        def free(places=places):
             while True:
                 p = next(places)
                 if pack.hypot(lie[:, 0] - p[0], lie[:, 1] - p[1]).min() > 2.2:
@@ -1047,6 +1055,15 @@ def first_goods(parts):
             lie = np.concatenate([lie, [(a, b)]])
             new.append((group, f"{name}_{len(new)}", 1, [round(v * 1000) for v in (a, float(heights_at(h, a, b)), b)]))
         kinds, gone = np.append(kinds, [""] * (len(lie) - len(kinds))), np.append(gone, [True] * (len(lie) - len(gone)))
+        away = pack.hypot(lie[:, 0] - x, lie[:, 1] - z)
+        nearest = {what: int(np.argmin(np.where(kinds == what, away, FAR))) for what in MEALS}
+        meals = sorted(MEALS, key=lambda what: away[nearest[what]])
+        farther = around(MEAL_FAR)
+        for what in [m for m in meals[:MEALS_LEAST] if away[nearest[m]] > MEAL_WITHIN]:
+            near = nearest[what]
+            a, b = lie[near] = free(farther)
+            spots_, here = (spots, near) if near < len(spots) else (new, near - len(spots))
+            spots_[here] = (*spots_[here][:3], [round(v * 1000) for v in (a, float(heights_at(h, a, b)), b)])
     return head, cm, ground, home, water, props, (standing, spots + new), models
 
 
