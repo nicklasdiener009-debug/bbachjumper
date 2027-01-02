@@ -173,8 +173,10 @@ wire_enum! {
         /// Sets how much a Mill Dam holds back, in percent, in steps of 5. Its own team sets what it likes;
         /// anybody else may only force it open (0), and only while a wheel of theirs loses water to it.
         95 Sluice { dam: EntityId, held: u8 },
-        /// Takes a small find that lies or grows here, or what is in a chest of the land. Walking over it does the
-        /// same. `NoRoom` when the bag is full.
+        /// The hands let go of what they gather, at once and in the middle of a stroke. Fine when they gather nothing.
+        118 StopGathering {},
+        /// Takes a small find that lies or grows here, or what is in a chest of the land. Nothing is taken by walking
+        /// past. `NoRoom` when the bag is full.
         109 PickUpFind { at: Pos },
         /// The next step at an own outline: goods go in, or a blow of the hammer falls.
         88 Raise { outline: EntityId },
@@ -391,6 +393,9 @@ wire_enum! {
         105 DealAgree { with: PlayerId, seen: u64 },
         /// Takes the own lot back, or turns theirs down. Nothing moves.
         106 DealEnd { with: PlayerId },
+        /// Hands goods from the bag over for the team at the great event where the player stands: no more than it still
+        /// asks for.
+        119 GiveToCall { item: ItemId, amount: u32 },
     }
 }
 
@@ -637,20 +642,21 @@ impl Wire for Look {
 }
 
 /// Where each choice of a `Look` lies: which byte, from which bit on, how many bits.
-const PLACES: [(usize, u8, u8); 8] =
-    [(0, 0, 3), (1, 0, 1), (2, 0, 3), (0, 3, 3), (1, 1, 2), (2, 3, 3), (1, 5, 3), (1, 3, 2)];
+const PLACES: [(usize, u8, u8); 9] =
+    [(0, 0, 3), (1, 0, 1), (2, 0, 3), (0, 3, 3), (1, 1, 2), (2, 3, 3), (1, 5, 3), (1, 3, 2), (0, 6, 2)];
 
 impl Look {
-    /// How long each list of choices is: skin, without the cap, dye of the clothes, face, build, hair, its colour, beard.
-    pub const CHOICES: [u8; 8] = [5, 2, 6, 5, 3, 5, 5, 4];
+    /// How long each list of choices is: skin, without the cap, dye of the clothes, face, build, hair, its colour, beard,
+    /// figure. The Smith and the Millwright have a face and hair of their own, so for them those choices only wait.
+    pub const CHOICES: [u8; 9] = [5, 2, 6, 5, 3, 5, 5, 4, 3];
 
     /// Each a place in its list, in the order of `CHOICES`.
-    pub fn choices(self) -> [u8; 8] {
+    pub fn choices(self) -> [u8; 9] {
         let bytes = self.bytes();
         PLACES.map(|(byte, from, bits)| bytes[byte] >> from & ((1 << bits) - 1))
     }
 
-    pub fn of(choices: [u8; 8]) -> Option<Self> {
+    pub fn of(choices: [u8; 9]) -> Option<Self> {
         let mut bytes = [0; 3];
         for ((n, of), (byte, from, _)) in choices.into_iter().zip(Self::CHOICES).zip(PLACES) {
             if n >= of {

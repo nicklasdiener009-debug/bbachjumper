@@ -6,7 +6,7 @@ Start at `docs/plan/MAP.md`, then read only the part of `docs/plan/STRUCTURE.md`
 - **Everything here is public.** No personal details, chat texts, tokens or paths of our own machines, in files, commit messages or pull requests. Assets only when their licence allows sharing the files themselves.
 - **Never push to main.** Only the builds and merging thread merges.
 - **Push to a pull request only when a piece is finished**, not after each step: every push takes 10 of GitHub's machines and cancels the run before it. The merging thread bundles finished pull requests.
-- **Pull request ready?** Send its number to the thread "Merge all finished work". It merges what is green and complete. Not ready yet: open it as a draft.
+- **Pull request ready?** Send its number to the thread "Merge the overhaul work". It merges what is green and complete. Not ready yet: open it as a draft.
 - **Something new to see?** Put a clip (mp4) or picture made from the game in the project's shared folder and name it in the pull request, for the person's progress page.
 - **Only model scripts, texts or engine scripts changed?** Keep them in a pull request without code: that one is checked in a minute. `check.py --since origin/main` runs only what your commits can affect.
 - **A new number** (protocol, command, message, save section): take it first with `take.sh` in the project's shared folder, `builds/numbers/`, so that no two branches use the same.

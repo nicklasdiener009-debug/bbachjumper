@@ -17,6 +17,9 @@ def gaps(data, possible):
     stages = sorted(data["stages"], key=lambda s: data["stages"][s]["order"])
     # Hands gather everything solid, also what no machine digs yet.
     have = {r["item"] for r in data["resources"].values() if r["id"] in possible["resources"] or data["items"][r["item"]]["form"] == "solid"}
+    # And what lies about on the land, such as wild food: raw, solid and given by no resource.
+    dug = {r["item"] for r in data["resources"].values()}
+    have |= {i for i, item in data["items"].items() if item.get("raw") and item["form"] == "solid" and i not in dug}
     open_recipes = {r for u in data["unlocks"].values() if u["how"] == "start" for r in u["gives"].get("recipes", ())}
     machines = {m for u in data["unlocks"].values() if u["how"] == "start" for m in u["gives"].get("machines", ())}
     done, report = {u["id"] for u in data["unlocks"].values() if u["how"] == "start"}, {}

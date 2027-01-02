@@ -1,4 +1,4 @@
-//! Trees that fall and rocks that break. Each gives so many pieces, then it is down for everybody: it stops nobody,
+//! Trees that fall, rocks that break and bushes that are picked bare. Each gives so many pieces, then it is down for everybody: it stops nobody,
 //! whoever felled it gets some more, and after a while it stands again. What is built on goes down as well, without
 //! giving anything.
 //!
@@ -98,8 +98,8 @@ impl World {
             .filter_map(|foot| Some((Pos::new(foot.0, foot.1, foot.2), self.woods.hurt.get(foot)?.turn)))
     }
 
-    /// What the tree or rock with its foot here gives, and after how many pieces it falls. None where there is none
-    /// that can be felled, or it is down.
+    /// What the tree, rock or bush with its foot here gives, and after how many pieces it is down. None where there
+    /// is none that gives anything, or it is down, or it is a bush that something is built over.
     pub(crate) fn to_fell(&self, at: Pos) -> Option<(ItemId, u16)> {
         if self.woods.felled.contains(&(at.x, at.y, at.z)) {
             return None;
@@ -110,7 +110,17 @@ impl World {
                 found = found.or(self.content.felled(&kind.name));
             }
         });
-        found
+        if found.is_some() {
+            return found;
+        }
+        // A bush has no box, so what is built over it is looked for just above its foot.
+        let above = Box3 { low: at.plus(Pos::new(-1, 0, -1)), high: at.plus(Pos::new(1, 200, 1)) };
+        let mut built = false;
+        self.building.solids(&above, &mut |b| built |= b.overlaps(&above));
+        self.map.land().growing(&Box3 { low: at, high: at }, &mut |kind, _| {
+            found = found.or(self.content.felled(&kind.name));
+        });
+        found.filter(|_| !built)
     }
 
     pub(crate) fn chops(&mut self, player: PlayerId, at: Option<Pos>) {

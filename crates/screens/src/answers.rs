@@ -20,6 +20,9 @@ fn until(reach: &str) -> Option<&str> {
     reach.strip_prefix("stage:")
 }
 
+/// What makes a tall player small. It is no food: nothing but a wish of its own ever eats it.
+pub const BITE: &str = "millcap_bite";
+
 /// The one machine where goods are sold and bought.
 const MARKET: &str = "market_hall";
 
@@ -73,6 +76,8 @@ impl Screens {
             "wall_store" => self.wall_store(entity),
             "products" => Some(self.products(question["reach"].as_str().unwrap_or_default())),
             "plan" => self.plan(question),
+            "source" => Some(self.source(question)),
+            "pinned" => self.pinned(question),
             "book" => Some(self.book(question["item"].as_str())),
             "lines" => Some(json!({"lines": self.game.lines.iter()
                 .map(|l| json!({"id": l.id, "name": l.name, "product": l.product})).collect::<Vec<_>>()})),
@@ -386,11 +391,55 @@ impl Screens {
                 let (inputs, _) = self.price(&r.inputs);
                 let times = r.inputs.iter().map(|i| (f64::from(self.game.carries(&i.item)) / i.amount).floor());
                 let category = r.outputs.first().and_then(|o| self.all.items.get(&o.item)).map(|i| &*i.category);
+                let have = r.outputs.first().map_or(0, |o| self.game.carries(&o.item));
                 let bench = r.hand_at.as_ref().filter(|_| at.is_none() && !skilled.contains(&&r.id));
                 json!({"recipe": r.id, "bench": bench, "category": category, "inputs": inputs, "outputs": r.outputs, "seconds": r.duration_ms / 1000.0,
-                    "times": times.fold(f64::INFINITY, f64::min)})
+                    "times": times.fold(f64::INFINITY, f64::min), "have": have, "room": self.room_for(r)})
             })
             .collect()
+    }
+
+    /// Whether the bag takes what one run makes, once its goods have left.
+    fn room_for(&self, r: &crate::Recipe) -> bool {
+        let stack = |item: &str| self.all.items.get(item).map_or(1, |i| i.stack).max(1);
+        let places = |item: &str, n: u32| n.div_ceil(stack(item)) as usize;
+        let now = |item: &str| self.game.carries(item);
+        let freed = |i: &Amount| {
+            places(&i.item, now(&i.item)).saturating_sub(places(&i.item, now(&i.item).saturating_sub(i.amount as u32)))
+        };
+        let taken = |o: &Amount| {
+            let beside: u32 = self
+                .game
+                .bag
+                .iter()
+                .filter(|s| s.item == o.item)
+                .map(|s| stack(&o.item).saturating_sub(s.amount))
+                .sum();
+            places(&o.item, (o.amount as u32).saturating_sub(beside))
+        };
+        let free = self.game.bag_slots.saturating_sub(self.game.bag.len());
+        r.outputs.iter().map(taken).sum::<usize>() <= free + r.inputs.iter().map(freed).sum::<usize>()
+    }
+
+    /// Where more of a thing comes from: the next step to it from here, and everything that makes it.
+    fn source(&self, question: &Value) -> Value {
+        let item = question["item"].as_str().unwrap_or_default();
+        let (need, have) = (question["need"].as_u64().unwrap_or(1) as u32, self.game.carries(item));
+        let step = if have >= need { Value::Null } else { self.step_to(item, need - have) };
+        let mut made = self.book(Some(item))["made"].take();
+        for way in made.as_array_mut().into_iter().flatten().filter(|w| w["locked"] == true) {
+            way["unlock"] =
+                json!(self.all.given_by("recipe", way["recipe"].as_str().unwrap_or_default()).map(|u| &u.id));
+        }
+        json!({"item": item, "need": need, "have": have, "step": step, "made": made})
+    }
+
+    /// A recipe that stays in sight during play, with what it still takes.
+    fn pinned(&self, question: &Value) -> Option<Value> {
+        let r = self.all.recipes.get(question["recipe"].as_str()?)?;
+        let times = question["times"].as_f64().unwrap_or(1.0);
+        let goods: Vec<Amount> = r.inputs.iter().map(|i| Amount { amount: i.amount * times, ..i.clone() }).collect();
+        Some(json!({"recipe": r.id, "goods": self.price(&goods).0}))
     }
 
     fn bag(&self) -> Value {
@@ -647,7 +696,22 @@ impl Screens {
             })
             .collect();
         json!({"parts": parts, "life": self.game.life, "food": self.game.food, "water": self.game.water,
-            "treating": self.game.treating})
+            "treating": self.game.treating, "small": self.game.small,
+            "clear": self.game.clear.map(|(m, eighth)| json!({"m": m, "eighth": eighth})), "bite": self.bite()})
+    }
+
+    /// Where players have two sizes: the bite that makes one small, how many are carried, and what goes into it, by the
+    /// recipe of which the least is missing.
+    fn bite(&self) -> Value {
+        if !self.game.two_sizes {
+            return Value::Null;
+        }
+        let missing =
+            |r: &&crate::Recipe| r.inputs.iter().filter(|i| (self.game.carries(&i.item) as f64) < i.amount).count();
+        let made = self.all.recipes.values().filter(|r| r.by_hand && r.outputs.iter().any(|o| o.item == BITE));
+        let from: Vec<&str> =
+            made.min_by_key(missing).into_iter().flat_map(|r| &r.inputs).map(|i| i.item.as_str()).collect();
+        json!({"item": BITE, "have": self.game.carries(BITE), "from": from})
     }
 
     /// Everything that some machine can make, for the planner's list.

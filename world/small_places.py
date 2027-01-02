@@ -435,3 +435,45 @@ def scatter(plan, height, water, ground, names, slope, free, index, roads, block
         kind = "lost_bundle" if lost else kinds[rng.integers(len(kinds))]
         out.append(("forage", f"{kind}_{len(out)}", 1, [round(v * 1000) for v in (x, height(x, z), z)]))
     return out
+
+
+# Around the middle of each home: so many Millcap patches between so many metres. The first ring is a minute's walk.
+MILLCAPS_HOME = ((4, 38, 72), (4, 78, 108), (4, 114, 146))
+# And on the rest of the land, on the kinds of ground where a bough may lie.
+MILLCAPS, MILLCAPS_ON = 2_600, ("forest", "heath", "marsh", "sand")
+
+
+def millcaps(plan, height, water, ground, names, slope, free, index, blocks, others):
+    """The Millcap patches, after all `others` and with their own numbers, so that no other find moves for them."""
+    rng = np.random.default_rng(plan["seed"] + 7300)
+    boxes = np.array([b for _, b in blocks]) / 1000
+    built = cKDTree((boxes[:, [0, 2]] + boxes[:, [3, 5]]) / 2)
+    taken = cKDTree(np.array([at[::2] for *_, at in others]) / 1000)
+    out = []
+
+    def fits(x, z, apart):
+        row, col = index((x, z))
+        return (free[row, col] and slope[row, col] < .30 and built.query((x, z))[0] > 3 and taken.query((x, z))[0] > 3
+                and not water(x, z) > height(x, z) - .15 and all(math.hypot(x - a, z - b) > apart for a, b in out[-40:]))
+
+    for home in (s for s in plan["sites"] if s["kind"] == "home"):
+        for many, near, far in MILLCAPS_HOME:
+            first = rng.uniform(0, math.tau)
+            for k in range(many):                                               # one to each side
+                for _ in range(400):
+                    a, d = first + (k + rng.uniform(-.35, .35)) * math.tau / many, rng.uniform(near, far)
+                    x, z = home["x"] + math.sin(a) * d, home["z"] + math.cos(a) * d
+                    if fits(x, z, 12):
+                        out.append((x, z))
+                        break
+                else:
+                    raise SystemExit(f"no room for a Millcap patch between {near} and {far} m from {home['id']}")
+    wild, tries = 0, 0
+    while wild < MILLCAPS and tries < 200_000:
+        x, z = rng.uniform(-3800, 3800, 2)
+        row, col = index((x, z))
+        tries += 1
+        if names[ground[row, col]] in MILLCAPS_ON and fits(x, z, 30):
+            out.append((x, z))
+            wild += 1
+    return [("forage", f"millcaps_{i}", 1, [round(v * 1000) for v in (x, height(x, z), z)]) for i, (x, z) in enumerate(out)]

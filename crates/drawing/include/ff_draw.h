@@ -1,6 +1,6 @@
 /* What there is to draw of a factory. The client core hands it out, see ff_client.h.
  *
- * Places are metres, x east, y up, z north. Turns go clockwise from north, `rise` up from
+ * Places are metres, x east, y up, z north, from the nought that FfDraw gives. Turns go clockwise from north, `rise` up from
  * level, both in radians. The Rust side is crates/drawing/src/table.rs; keep both alike.
  */
 #ifndef FF_DRAW_H
@@ -13,7 +13,8 @@
 enum { FF_DRAW_MACHINE = 0, FF_DRAW_BELT = 1, FF_DRAW_FIRE = 2, FF_DRAW_SMOKE = 3, FF_DRAW_LIGHT = 4,
     /* under a belt */ FF_DRAW_LEG = 5,
     FF_DRAW_STEAM = 6, FF_DRAW_SPARKS = 7, FF_DRAW_DUST = 8 };
-/* FfRow.data[2] of everything but belts */
+/* FfRow.data[2] of everything but belts. A machine's own model (FF_DRAW_MACHINE) has more in this number: below the
+ * point how full it is, and 16 times what its arm says, see `Sign` in scene.rs. Lights and effects never have. */
 enum { FF_DRAW_RUNNING = 0, FF_DRAW_WAITING = 1, FF_DRAW_STUCK = 2, FF_DRAW_NO_POWER = 3 };
 
 /* One copy of a model. `data` is made for the material:
@@ -75,8 +76,15 @@ typedef struct FfDraw {
     size_t pile_count;
     const FfGood *goods;
     size_t good_count;
-    const FfMoved *moved; /* only if `size` says that it is there */
+    const FfMoved *moved;
     size_t moved_count;
+    /* So many metres of this list are one of the land: 1 in most worlds. */
+    int32_t scale;
+    /* Where nought is, in squares of 64 m of this list. When this or `scale` is another than in the picture before, all
+     * that was given is gone, and everything comes anew. */
+    int32_t east, north;
+    /* Where `scale` is not 1: another such list, of what is as large as the land, with a scale of 1. Else NULL. */
+    const struct FfDraw *land;
 } FfDraw;
 
 #endif

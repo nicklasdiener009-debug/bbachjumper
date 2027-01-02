@@ -172,13 +172,13 @@ fn a_network_says_what_it_gives_and_needs() {
     l.put(4, "barley", 5).unwrap();
     l.put(1, "iron_ore", 30).unwrap();
     l.run(21);
-    assert_eq!(l.power(1), [60_000, 5_000, 10_000]);
+    assert_eq!(l.power(1), [64_000, 5_000, 10_000]);
     // Half the speed takes 44% of the power: 2,200 W.
     l.change(SiteChange::SetSpeed { entity: IT, speed: 50 });
-    assert_eq!([1, 2, 4, 5].map(|e| l.power(e)), [[60_000, 2_200, 7_200]; 4]);
+    assert_eq!([1, 2, 4, 5].map(|e| l.power(e)), [[64_000, 2_200, 7_200]; 4]);
     l.switch(2, false);
     l.switch(1, false);
-    assert_eq!(l.power(1), [20_000, 0, 7_200]);
+    assert_eq!(l.power(1), [24_000, 0, 7_200]);
     // It counts what hangs together now, also before the next tick has weighed it.
     l.change(SiteChange::Remove { entity: EntityId(7) });
     assert_eq!(l.power(1), [0, 0, 7_200]);

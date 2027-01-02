@@ -13,6 +13,8 @@ DRY = -(10 ** 9)    # no water here
 GROUNDS = ["grass", "forest", "heath", "rock", "sand", "road", "bed", "marsh", "flowers", "pale_rock", "red_rock", "snow"]
 # Name, half the width in millimetres, height in millimetres: what stops a body.
 PROPS = [("oak", 350, 6000), ("pine", 300, 9000), ("birch", 200, 6000), ("dead_tree", 300, 5000), ("boulder", 1100, 1500), ("stone", 500, 600)]
+# Bushes that players pick, in maps that have any. They stop nobody: their box is empty.
+BUSHES = ["hazel", "bramble", "shrub"]
 
 
 @functools.lru_cache(maxsize=None)
@@ -119,7 +121,12 @@ def check(heights, ground, land, water, props, regions):
     assert int(heights.max()) - base <= 65535 and abs(base) <= 1_000_000, "heights too far apart"
     assert not len(wet) or (wet.min() >= base and wet.max() - base < 65535), "water below or far above all land"
     assert ground.min() >= 0 and ground.max() < len(GROUNDS) and 0 <= land.min() and land.max() <= regions <= 255, "unknown kind or region"
-    assert ((props >= 0) & (props < [len(PROPS), wide, wide, 256, 256])).all(), "a tree or rock outside the map or its numbers"
+    assert ((props >= 0) & (props < [len(PROPS) + len(BUSHES), wide, wide, 256, 256])).all(), "a tree or rock outside the map or its numbers"
+
+
+def kinds(props):
+    """The things that a map lists."""
+    return PROPS + [(name, 0, 0) for name in BUSHES] * bool((props[:, 0] >= len(PROPS)).any())
 
 
 def write(head, heights, ground, land, water, props):
@@ -135,7 +142,7 @@ def write(head, heights, ground, land, water, props):
            many(varints(d[:3]) + signed(d[3:]) for d in head["deposits"]),
            many(text(k) + signed([x, z]) for k, x, z in head["places"]),
            many(many(signed(p) for p in road) for road in head["roads"]),
-           many(text(n) + varints([w, h]) for n, w, h in PROPS)]
+           many(text(n) + varints([w, h]) for n, w, h in kinds(props))]
     cm = TILE * 200
     where = (props[:, 2] // cm) * side + props[:, 1] // cm
     order = np.lexsort((props[:, 4], props[:, 3], props[:, 0], props[:, 1], props[:, 2], where))

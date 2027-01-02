@@ -16,7 +16,7 @@ pub use crate::swords::{FfBlow, FfFights, FfSpell, FfSword};
 use crate::texts::{text, Lists};
 use crate::{
     Choice, Client, Delivery, Ghost, Me, Moving, Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Note,
-    Offer, Part, Run, Shape, Sight, State, SwordDoing, Unread,
+    Offer, Part, Run, Shape, Sight, SizeSeen, State, SwordDoing, Unread,
 };
 use ff_animals::carts;
 use ff_api::{
@@ -32,7 +32,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr::{null, null_mut};
 use std::sync::Arc;
 
-pub const VERSION: u32 = 7;
+pub const VERSION: u32 = 8;
 const BAD_CALL: i32 = -1;
 /// `FF_TURNS_BACK` and `FF_REMOVER`.
 pub(crate) const TURNS_BACK: i32 = 100;
@@ -255,6 +255,9 @@ c_structs! {
         pub arm: u8,
         pub arm_does: u8,
         pub arm_reserved: u8,
+        pub body: f32,
+        pub body_before: f32,
+        pub body_changed: u64,
     }
 
     pub struct FfBody {
@@ -276,6 +279,9 @@ c_structs! {
         pub arm: u8,
         pub arm_does: u8,
         pub arm_reserved: u8,
+        pub body: f32,
+        pub body_before: f32,
+        pub body_changed: u64,
     }
 
     pub struct FfBuilt {
@@ -358,6 +364,7 @@ c_structs! {
         pub tools: *const FfTool,
         pub tool_count: usize,
         pub own_tool: FfTool,
+        pub scale: u32,
     }
 
     pub struct FfDoor {
@@ -871,12 +878,24 @@ fn tool(player: u32, make: Option<[u8; 4]>) -> FfTool {
     FfTool { player, head, metal, haft, binding }
 }
 
+/// How large a body is beside the land, in this picture and before its last change, and the tick of that.
+fn body(client: &Client, size: SizeSeen) -> (f32, f32, u64) {
+    let (tick, part) = client.moment();
+    let scale = f64::from(client.scale());
+    let drawn = size.drawn(tick as f64 + f64::from(part)) / scale;
+    (drawn as f32, (f64::from(size.before) / scale) as f32, size.changed)
+}
+
 /// `FF_CLIMBING` of the header.
 const CLIMBING: u32 = 8;
 
 fn me(client: &Client, me: &Me) -> FfMe {
     let gear = me.player.map_or_else(Default::default, |p| client.view.kit.shown(&client.view.content, p));
+    let (body, body_before, body_changed) = body(client, client.size_of(None));
     FfMe {
+        body,
+        body_before,
+        body_changed,
         arm_at: (&gear.arm_at).into(),
         arm_carries: item_or_none(gear.arm_goods),
         plates: gear.plates,
@@ -1033,6 +1052,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
         46 => PlayerCommand::ChooseGuild { guild: *Guild::ALL.get(usize::from(id.ok()?).checked_sub(1)?)? },
         14 => PlayerCommand::Buy { market: entity, item: item(w.id)?, amount: w.amount },
         15 => PlayerCommand::StopCrafting {},
+        118 => PlayerCommand::StopGathering {},
         54 => PlayerCommand::SetCrest { crest: w.amount.try_into().ok()? },
         16 => PlayerCommand::SetSpeed { entity, speed: w.amount.try_into().ok()? },
         17 => PlayerCommand::ResetPin { entity },
@@ -1188,6 +1208,7 @@ impl FfClient {
             tools: null(),
             tool_count: 0,
             own_tool: FfTool::default(),
+            scale: client.scale().unsigned_abs(),
             doors: null(),
             door_count: 0,
             end: 0,
@@ -1287,7 +1308,11 @@ impl FfClient {
         let other = |o: &crate::Other| {
             let gear = shown(o.player);
             let moving = u32::from(o.moving.to_bytes().first().copied().unwrap_or(0));
+            let (body, body_before, body_changed) = body(&self.client, self.client.size_of(Some(o.player.0)));
             let mut body = FfBody {
+                body,
+                body_before,
+                body_changed,
                 arm_at: (&gear.arm_at).into(),
                 arm_carries: item_or_none(gear.arm_goods),
                 plates: gear.plates,
@@ -1316,6 +1341,10 @@ impl FfClient {
         self.bodies = self.client.others().iter().map(other).collect();
         self.bodies.extend(self.client.apprentices_drawn().map(|a| FfBody {
             player: APPRENTICES + a.stand.0,
+            // Built, like their stands.
+            body: 1.0 / self.client.scale() as f32,
+            body_before: 1.0 / self.client.scale() as f32,
+            body_changed: 0,
             turn: a.turn.into(),
             moving: 0,
             team: a.team.0.into(),

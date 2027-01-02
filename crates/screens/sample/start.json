@@ -1,5 +1,6 @@
 {
 	"now": 1797930000,
+	"saved": 12,
 	"older": [
 		{"step": 7181000, "minutes": 5, "days": 0},
 		{"step": 7127000, "minutes": 20, "days": 0},
@@ -13,7 +14,9 @@
 		"worlds": [
 			{"id": 1, "name": "Copper Valley", "mine": true, "token": "sample", "played": 1797900000},
 			{"id": 2, "name": "", "mine": false, "address": "play.example:4020#0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "code": "ABCDEFGH", "token": "sample too", "played": 1797750000},
-			{"id": 3, "name": "The old mill", "mine": true, "friends": true, "open": true, "token": "sample three", "played": 1797300000}
+			{"id": 3, "name": "The old mill", "mine": true, "friends": true, "open": true, "token": "sample three", "played": 1797300000},
+			{"id": 4, "name": "Hollow Oak", "mine": true, "private": true, "friends": true, "who": "Ada", "token": "sample four", "played": 1797200000},
+			{"id": 5, "name": "Ash and Ada", "mine": false, "private": true, "address": "ash.example:4021#1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "who": "Ada", "token": "sample five", "played": 1797100000}
 		]
 	}
 }

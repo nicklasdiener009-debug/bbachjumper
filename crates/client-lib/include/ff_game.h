@@ -236,7 +236,7 @@ size_t ff_lodes(FfClient *client, FfOre *list, size_t room);
  * the southernmost row, each from west to east. For the eye only; the game's rules don't know it. */
 typedef struct FfCover {
     uint32_t size;
-    int32_t east, north; /* the south-west corner in millimetres */
+    int32_t east, north; /* the south-west corner in millimetres of the land, like `cell` */
     int32_t cell;
     uint32_t cells;
     float trees; /* comes back: the share of it that is forest */

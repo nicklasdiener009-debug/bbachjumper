@@ -30,6 +30,16 @@ enum Page {
     Older,
     Begin,
     Join,
+    /// A land for one team alone.
+    Private(Way),
+}
+
+/// The ways into a private world.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Way {
+    Resume,
+    Create,
+    Join,
 }
 
 #[derive(Default)]
@@ -55,6 +65,8 @@ pub struct Start {
     far: bool,
     open: bool,
     invitation: String,
+    /// When the chosen world of our own was saved: its number and the answer.
+    saved: (u64, Value),
     /// What the invitation says, and for which text.
     read: (String, Value),
 }
@@ -65,6 +77,9 @@ impl Start {
         self.link = door.ask(&json!({"ask": "link"}));
         if self.name.is_none() {
             self.name = Some(text_of(&self.about["name"]).to_owned());
+        }
+        if self.saved.0 != self.chosen {
+            self.saved = (self.chosen, door.ask(&json!({"ask": "saved", "world": self.chosen})));
         }
         if self.page != Page::Older {
             self.older = None;
@@ -84,7 +99,7 @@ impl Start {
 
     /// Text from the clipboard. False: this screen has no use for it.
     pub fn paste(&mut self, text: &str) -> bool {
-        let ours = self.page == Page::Join;
+        let ours = matches!(self.page, Page::Join | Page::Private(Way::Join));
         if ours {
             self.invitation = text.trim().chars().take(LONGEST_MESSAGE).collect();
         }
@@ -123,18 +138,23 @@ impl Start {
             Page::Manage => 440.0,
             Page::Older => 240.0 + 54.0 * list(self.older.as_ref().unwrap_or(&Value::Null)).len().max(1) as f32,
             Page::Begin => 516.0,
+            Page::Private(_) => place.height(),
             _ => 482.0,
         };
         // From the height of the title down.
         let place = Rect::from_min_size(place.min, vec2(place.width(), tall.min(place.height())));
-        let room = place.shrink2(vec2(34.0, 26.0));
+        let mut room = place.shrink2(vec2(34.0, 26.0));
         let acted = match self.page {
             Page::None => Next::Stay,
             Page::Worlds => self.worlds(ui, kit, room),
             Page::Manage => self.manage(ui, kit, room),
             Page::Older => self.older(ui, kit, room),
             Page::Begin => self.begin(ui, kit, room),
-            Page::Join => self.join(ui, kit, room),
+            Page::Join => {
+                head(ui, kit, &mut room, "start.join");
+                self.join(ui, kit, room)
+            }
+            Page::Private(way) => self.private(ui, kit, room, way),
         };
         if acted != Next::Stay {
             next = acted;
@@ -147,10 +167,13 @@ impl Start {
         let p = ui.painter().clone();
         let left = screen.left() + WORDS;
         let last = list(&self.about["worlds"]).iter().find(|w| w["days"].is_number() && w["deleted"].is_null());
+        let known = list(&self.about["worlds"]).iter().any(ours_alone);
+        let private = self.a_private_one();
         let mut items: Vec<(&str, Option<Page>)> = vec![
             ("worlds", Some(Page::Worlds)),
             ("begin", Some(Page::Begin)),
             ("join", Some(Page::Join)),
+            ("private", Some(Page::Private(if known { Way::Resume } else { Way::Create }))),
             ("settings", None),
             ("leave", None),
         ];
@@ -180,13 +203,16 @@ impl Start {
                     (Some(page), _) => {
                         self.page = *page;
                         self.sure = 0;
+                        if let Page::Private(_) = page {
+                            self.chosen = private;
+                        }
                     }
                     (_, "settings") => next = Next::Open(Screen::Settings),
                     (_, "leave") => next = Next::Want(Want::Leave),
                     _ => next = Next::Wish(json!({"do": "play_world", "world": last.map(|w| &w["id"])})),
                 }
             }
-            let here = page.is_some_and(|page| page == shown);
+            let here = page.is_some_and(|page| std::mem::discriminant(&page) == std::mem::discriminant(&shown));
             if here || i == 0 && aim.is_none() {
                 aim = Some((y, place.height()));
             }
@@ -253,7 +279,7 @@ impl Start {
                     Some(1) => kit.say("start.deleted_last"),
                     Some(n) => kit.words.with("start.deleted", &[("n", &n.to_string())]),
                     None if yes(&w["mine"]) => kit.say("start.here"),
-                    None => kit.words.with("start.there", &[("host", text_of(&w["host"]))]),
+                    None => kit.words.with("start.there", &[("host", &kit.secret(text_of(&w["host"])))]),
                 };
                 kit.write_in(p, on.min + vec2(18.0, 33.0), wide, &place, SMALL, SOFT, Weight::Regular);
                 let side = on.right_center() - vec2(18.0, 0.0);
@@ -369,7 +395,8 @@ impl Start {
                 let minutes = m["minutes"].as_u64().unwrap_or(0);
                 let (h, left) = ((minutes / 60).to_string(), (minutes % 60).to_string());
                 let ago = match minutes {
-                    0..60 => kit.words.with("start.ago_minutes", &[("m", &left)]),
+                    0 => kit.say("start.ago_now"),
+                    1..60 => kit.words.with("start.ago_minutes", &[("m", &left)]),
                     _ => kit.words.with("start.ago_hours", &[("h", &h), ("m", &left)]),
                 };
                 let kind = if step == self.moment { Card::Chosen } else { Card::Plain };
@@ -430,8 +457,163 @@ impl Start {
         Next::Stay
     }
 
+    /// The one that is chosen, if it is a private one, else the first of those.
+    fn a_private_one(&self) -> u64 {
+        let all = || list(&self.about["worlds"]).iter().filter(|w| ours_alone(w)).filter_map(|w| w["id"].as_u64());
+        all().find(|id| *id == self.chosen).or(all().next()).unwrap_or(self.chosen)
+    }
+
+    /// A land for one team alone: on with one, a new one, or that of a friend. Beside it, it stands under glass.
+    fn private(&mut self, ui: &mut Ui, kit: &Kit, mut room: Rect, way: Way) -> Next {
+        let screen = ui.ctx().content_rect();
+        let picture = kit.look.private_world(ui.ctx());
+        let size = picture.resolution_vec2();
+        // To the right of the page; on a narrow screen it is left out.
+        let free = Rect::from_min_max(pos2(room.right() + 10.0, screen.top()), screen.right_bottom());
+        let wide = free.width().min(330.0);
+        // The great machine steps back for it.
+        let (l, r) = (screen.left(), screen.right());
+        measured::fade_across(ui.painter(), screen, &[(l + 360.0, 0.0), (r - 380.0, 0.35), (r - 200.0, 0.6), (r, 0.6)]);
+        if wide > 180.0 {
+            let on = Rect::from_center_size(free.center(), vec2(wide, wide * size.y / size.x));
+            let p = ui.painter();
+            measured::pool(kit, p, on.center() + vec2(0.0, 20.0), on.size() * 0.75, 0.7);
+            p.image(picture.id(), on, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+        }
+        head(ui, kit, &mut room, "start.private");
+        room.min.y -= 10.0;
+        let about = cut_top(&mut room, 46.0);
+        inside(ui, about, "about", |ui| kit.text(ui, kit.say("start.private_about"), BODY, TEXT, Weight::Regular));
+        let ways = cut_top(&mut room, 44.0);
+        let known = list(&self.about["worlds"]).iter().any(ours_alone);
+        let mut x = ways.left();
+        for (one, key) in [
+            (Way::Resume, "start.private_resume"),
+            (Way::Create, "start.private_create"),
+            (Way::Join, "start.private_join"),
+        ] {
+            if one == Way::Resume && !known {
+                continue;
+            }
+            let r =
+                measured::word_button(ui, kit, pos2(x, ways.top()), &kit.say(key), measured::ITEM, one == way, true);
+            x = r.rect.right() + 26.0;
+            if r.clicked() {
+                self.page = Page::Private(one);
+            }
+        }
+        room.min.y += 6.0;
+        let risk = cut_bottom(&mut room, 26.0);
+        kit.write_in(
+            ui.painter(),
+            risk.min + vec2(0.0, 6.0),
+            risk.width(),
+            &kit.say("start.private_risk"),
+            SMALL,
+            SOFT,
+            Weight::Regular,
+        );
+        match way {
+            Way::Resume => self.resume_private(ui, kit, room),
+            Way::Create => self.create_private(ui, kit, room),
+            Way::Join => self.join(ui, kit, room),
+        }
+    }
+
+    fn resume_private(&mut self, ui: &mut Ui, kit: &Kit, mut room: Rect) -> Next {
+        let worlds: Vec<Value> = list(&self.about["worlds"]).iter().filter(|w| ours_alone(w)).cloned().collect();
+        let foot = cut_bottom(&mut room, 40.0);
+        let mut facts = cut_bottom(&mut room, 96.0);
+        let mut next = Next::Stay;
+        scrolled(ui, room, "private worlds", |ui| {
+            ui.spacing_mut().item_spacing.y = 10.0;
+            for w in &worlds {
+                let id = w["id"].as_u64().unwrap_or(0);
+                let (on, _) = ui.allocate_exact_size(vec2(ui.available_width() - 12.0, 62.0), Sense::hover());
+                let name = name_of(kit, w);
+                let kind = if id == self.chosen { Card::Chosen } else { Card::Plain };
+                let r = kit.card(ui, on, ui.scope_id().with(id), &name, kind);
+                if r.clicked() {
+                    self.chosen = id;
+                }
+                if r.double_clicked() {
+                    next = Next::Wish(json!({"do": "play_world", "world": id}));
+                }
+                let p = ui.painter();
+                let wide = on.width() - 200.0;
+                kit.write_in(p, on.min + vec2(18.0, 8.0), wide, &name, 19.0, HEAD, Weight::Bold);
+                // In a world that was never entered we become who we are now.
+                let who = Some(text_of(&w["who"])).filter(|w| !w.is_empty()).or(self.name.as_deref());
+                let who = kit.words.with("start.as", &[("name", &kit.secret(who.unwrap_or_default()))]);
+                kit.write_in(p, on.min + vec2(18.0, 33.0), wide, &who, SMALL, SOFT, Weight::Regular);
+                let minutes =
+                    Some(&self.saved).filter(|s| s.0 == id && yes(&w["mine"])).and_then(|s| s.1["minutes"].as_u64());
+                let when = minutes.map_or_else(|| when(kit, &w["days"]), |m| saved(kit, m));
+                kit.write(
+                    p,
+                    on.right_center() - vec2(18.0, 0.0),
+                    Align2::RIGHT_CENTER,
+                    &when,
+                    SMALL,
+                    TEXT,
+                    Weight::Regular,
+                );
+            }
+        });
+        let Some(w) = worlds.iter().find(|w| w["id"] == self.chosen) else { return next };
+        let (mine, friends) = (yes(&w["mine"]), yes(&w["friends"]));
+        facts.min.y += 12.0;
+        // In our own the tick below says who comes in.
+        let here = [("start.runs", "start.runs_here")];
+        let there = [("start.runs", "start.runs_there"), ("start.visitors", "start.visitors_team")];
+        let about = if mine { &here[..] } else { &there[..] };
+        for (key, words) in about {
+            let line = cut_top(&mut facts, 30.0);
+            let p = ui.painter();
+            kit.write(p, line.left_center(), Align2::LEFT_CENTER, &kit.say(key), SMALL, SOFT, Weight::Regular);
+            let at = line.left_center() + vec2(118.0, 0.0);
+            kit.write(p, at, Align2::LEFT_CENTER, &kit.say(words), BODY, TEXT, Weight::Regular);
+        }
+        let play = Rect::from_min_max(pos2(foot.right() - 170.0, foot.top()), foot.max);
+        if kit.button_at(ui, play, &kit.say("start.private_play"), Kind::Main, true).clicked() {
+            next = Next::Wish(json!({"do": "play_world", "world": self.chosen}));
+        }
+        if mine {
+            let place = Rect::from_min_max(foot.min + vec2(0.0, 6.0), pos2(play.left() - 12.0, foot.max.y));
+            if inside(ui, place, "friends", |ui| kit.check(ui, &kit.say("start.private_friends"), friends)).clicked() {
+                next = Next::Wish(json!({"do": "let_friends_in", "world": self.chosen, "friends": !friends}));
+            }
+        }
+        next
+    }
+
+    fn create_private(&mut self, ui: &mut Ui, kit: &Kit, mut room: Rect) -> Next {
+        let button = foot(&mut room);
+        self.own_name(ui, kit, &mut room);
+        label(ui, kit, &mut room, "start.world_name");
+        let place = cut_top(&mut room, 38.0);
+        let entered = field(ui, kit, place, &mut self.world, "start.world_name_hint", LONGEST);
+        room.min.y += 14.0;
+        let tick = cut_top(&mut room, 30.0);
+        if inside(ui, tick, "friends", |ui| kit.check(ui, &kit.say("start.private_friends"), self.friends)).clicked() {
+            self.friends = !self.friends;
+        }
+        room.min.y += 4.0;
+        let tick = cut_top(&mut room, 30.0);
+        if self.friends && inside(ui, tick, "far", |ui| kit.check(ui, &kit.say("start.far"), self.far)).clicked() {
+            self.far = !self.far;
+        }
+        let place =
+            Rect::from_min_max(pos2(room.left(), button.top() - 4.0), pos2(button.left() - 18.0, button.bottom()));
+        inside(ui, place, "alone", |ui| kit.text(ui, kit.say("start.private_alone"), BODY, SOFT, Weight::Regular));
+        if kit.button_at(ui, button, &kit.say("start.begin_now"), Kind::Main, true).clicked() || entered {
+            return self
+                .go(json!({"do": "start_world", "name": self.world, "friends": self.friends, "far": self.far, "private": true}));
+        }
+        Next::Stay
+    }
+
     fn join(&mut self, ui: &mut Ui, kit: &Kit, mut room: Rect) -> Next {
-        head(ui, kit, &mut room, "start.join");
         let button = foot(&mut room);
         self.own_name(ui, kit, &mut room);
         label(ui, kit, &mut room, "start.invitation");
@@ -536,6 +718,7 @@ pub(crate) fn field(ui: &mut Ui, kit: &Kit, place: Rect, text: &mut String, hint
     let edit = egui::TextEdit::singleline(text)
         .id_salt(hint)
         .char_limit(most)
+        .password(kit.hides)
         .font(Weight::Regular.font(BODY))
         .text_color(TEXT)
         .frame(egui::Frame::NONE)
@@ -548,10 +731,25 @@ pub(crate) fn field(ui: &mut Ui, kit: &Kit, place: Rect, text: &mut String, hint
     r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
 }
 
+/// A private world that can be entered.
+fn ours_alone(world: &Value) -> bool {
+    yes(&world["private"]) && world["deleted"].is_null()
+}
+
+fn saved(kit: &Kit, minutes: u64) -> String {
+    let with = |key, n: u64| kit.words.with(key, &[("n", &n.to_string())]);
+    match minutes {
+        0 => kit.say("start.saved_now"),
+        1..60 => with("start.saved_minutes", minutes),
+        60..2880 => with("start.saved_hours", minutes / 60),
+        _ => with("start.saved_days", minutes / 1440),
+    }
+}
+
 fn name_of(kit: &Kit, world: &Value) -> String {
     match text_of(&world["name"]) {
         "" => kit.say("start.friends_world"),
-        name => name.to_owned(),
+        name => kit.secret(name),
     }
 }
 

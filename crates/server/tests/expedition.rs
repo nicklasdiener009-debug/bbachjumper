@@ -731,3 +731,80 @@ fn whoever_sets_off_again_and_again_gains_nothing() {
     let plank = t.s.players[0].conjuring("plank");
     assert_eq!(t.s.attempt(0, plank), Ok(()));
 }
+
+/// The world stops in good order and opens again: as it is, or as it was at this step.
+fn again(t: &mut Trip, recover_to: Option<u64>) {
+    let listen = t.s.server().address();
+    t.s.server.take().unwrap().stop().unwrap();
+    let round_maps = vec![t.round_map.clone()];
+    t.s.start(Options { listen, round_maps, recover_to, recover_only_there: recover_to.is_some(), ..open() });
+    t.s.run(60);
+    t.s.until(60, "an answer", |s| s.players.iter().all(|p| *p.client.state() == State::Playing));
+}
+
+fn newest(t: &Trip) -> u64 {
+    ff_save::moments(&t.s.folder.0)[0].step
+}
+
+/// Whoever goes back to an older save of their home has what they had then, and the trips since then
+/// bring nothing on top: neither one that is still under way nor one that is over.
+#[test]
+fn going_back_behind_a_trip_gives_nothing_twice() {
+    let mut t = Trip::with("expedition-back", 4);
+    let ada = t.join("Ada");
+    t.home = t.client(ada).world_id().unwrap();
+    t.s.conjure(ada, &["plank"]);
+    again(&mut t, None);
+    let (before, planks) = (newest(&t), t.s.players[ada].has("plank"));
+    let all = |t: &Trip| t.client(ada).bag().values().map(|n| u64::from(*n)).sum::<u64>();
+    let bag = all(&t);
+    let go_there = |t: &mut Trip| {
+        t.s.players[ada].client.ready(true);
+        t.s.until(60, "a round", |s| s.players[ada].client.round().is_some());
+    };
+    let over = |s: &Stage| s.server().ledger().unwrap().lines().all(|l| l.state != (LineState::Open {}));
+
+    // She is over there with the planks.
+    go_there(&mut t);
+    assert_eq!(t.s.players[ada].has("plank"), planks);
+    again(&mut t, Some(before));
+    assert!(t.at_home(ada));
+    assert_eq!((all(&t), t.travellers()), (bag, 0));
+    t.s.until(90, "the end of the trip", over);
+    t.s.run(120);
+    assert_eq!(all(&t), bag, "what she took along on a trip that never was");
+
+    // Now she gets out with something from the chest.
+    go_there(&mut t);
+    again(&mut t, None);
+    let on_the_way = newest(&t);
+    assert!(t.away(ada));
+    t.s.until(20, "a chest", |s| s.players[ada].client.round().is_some_and(|r| !r.chests.is_empty()));
+    assert_eq!(use_key(&mut t, ada), Use::Loot);
+    t.s.until(20, "loot", |s| s.players[ada].client.bag().values().map(|n| u64::from(*n)).sum::<u64>() > bag);
+    let exit = t.round_map.places().iter().find(|p| p.kind == "exit").unwrap().x;
+    go(&mut t.s, ada, exit);
+    take_the_exit(&mut t, ada);
+    t.s.until(60, "home", |s| {
+        s.players[ada].client.world_id() == Some(t.home) && *s.players[ada].client.state() == State::Playing
+    });
+    t.s.until(60, "the end of the trip", over);
+    t.s.run(60);
+    let rich = all(&t);
+    assert!(rich > bag);
+
+    // Back to when she was away: the ledger knows how it ended, and she gets that once.
+    again(&mut t, Some(on_the_way));
+    t.s.until(60, "home", |s| {
+        s.players[ada].client.world_id() == Some(t.home) && *s.players[ada].client.state() == State::Playing
+    });
+    t.s.run(120);
+    assert_eq!((all(&t), t.travellers()), (rich, 0));
+    // And back to before all of it, further than the last time: nothing of it is left.
+    again(&mut t, None);
+    let before = ff_save::moments(&t.s.folder.0).into_iter().map(|m| m.step).find(|s| *s <= before).unwrap();
+    again(&mut t, Some(before));
+    t.s.run(120);
+    assert!(all(&t) <= bag && t.travellers() == 0);
+    assert_eq!(t.s.server().game().world.imbalance(), []);
+}

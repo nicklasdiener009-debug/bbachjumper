@@ -179,7 +179,8 @@ fn trees_and_rocks_like_a_plain_search() {
         land.solids(&everything, &mut |b| all.push(*b));
         all
     };
-    let stored: usize = (0..4).map(|i| land.things(i % 2, i / 2).len()).sum();
+    let solid = |t: &&Thing| land.thing_kinds()[usize::from(t.kind)].half_mm > 0;
+    let stored: usize = (0..4).map(|i| land.things(i % 2, i / 2).iter().filter(solid).count()).sum();
     assert_eq!(all.len(), stored);
     assert!(stored > 300);
     let mut rng = Rng::new(5, "land test");
@@ -268,6 +269,38 @@ fn numbers_out_of_range_are_refused() {
 }
 
 #[test]
+fn bushes_are_found_by_their_foot_and_stop_nobody() {
+    let mut land = Land::made_up(2, |x, _| x / 40);
+    land.plant("oak", 350, 6000, 0, 0);
+    land.plant("bramble", 0, 0, 1000, -2000);
+    land.plant("hazel", 0, 0, 3000, -2000);
+    let everywhere = Box3 { low: Pos::new(-100_000, -100_000, -100_000), high: Pos::new(100_000, 100_000, 100_000) };
+    let found = |area: &Box3| {
+        let mut found = vec![];
+        land.growing(area, &mut |kind, foot| found.push((kind.name.clone(), foot)));
+        found
+    };
+    let bramble = ("bramble".to_string(), land.on_ground(1000, -2000));
+    assert_eq!(found(&everywhere), [bramble.clone(), ("hazel".to_string(), land.on_ground(3000, -2000))]);
+    let mut small = Box3 { low: bramble.1, high: bramble.1 };
+    assert_eq!(found(&small), [bramble]);
+    small.low.x += 1;
+    small.high.x += 1;
+    assert_eq!(found(&small), []);
+    let mut stands = vec![];
+    land.standing(&everywhere, &mut |kind, _, _| stands.push(kind.name.clone()));
+    assert_eq!(stands, ["oak"]);
+
+    // The tool writes them too.
+    let mut many = 0;
+    golden().land.growing(
+        &Box3 { low: Pos::new(-1 << 30, -1 << 30, -1 << 30), high: Pos::new(1 << 30, 1 << 30, 1 << 30) },
+        &mut |_, _| many += 1,
+    );
+    assert_eq!(many, 60);
+}
+
+#[test]
 fn as_many_ore_places_as_allowed_can_be_counted() {
     let mut pack = golden();
     pack.deposits = vec![pack.deposits[0]; 65_534];
@@ -340,6 +373,19 @@ fn a_finer_land_is_the_same_land() {
             }
             let (low, high) = (at.plus(Pos::new(-9000, -9000, -9000)), at.plus(Pos::new(9000, 9000, 9000)));
             assert_eq!(count(&plain, low, high), count(&fine, big(low), big(high)), "solids at {x}, {z}");
+        }
+        // Bushes stand where they stood, and are found by their foot there, too.
+        let bushes = |m: &Map, area: &Box3| {
+            let mut found = vec![];
+            m.land().growing(area, &mut |kind, foot| found.push((kind.name.clone(), foot)));
+            found
+        };
+        let all = Box3 { low: Pos::new(-1 << 30, -1 << 30, -1 << 30), high: Pos::new(1 << 30, 1 << 30, 1 << 30) };
+        let (one, other) = (bushes(&plain, &all), bushes(&fine, &all));
+        assert_eq!(one.len(), other.len());
+        for ((name, a), (same, b)) in one.iter().zip(&other) {
+            assert_eq!((name, a.x * N, a.z * N), (same, b.x, b.z));
+            assert!(bushes(&fine, &Box3 { low: *b, high: *b }).contains(&(name.clone(), *b)));
         }
         for ((_, a), (_, b)) in plain.deposits().zip(fine.deposits()) {
             assert_eq!((a.resource, plain.storey(a.pos)), (b.resource, fine.storey(b.pos)));
