@@ -1434,8 +1434,9 @@ impl World {
     fn at_clock(&self, who: Who, clock: ClockId) -> Result<(), Refusal> {
         let c = self.content.clock(clock).ok_or(Refusal::NoSuchThing {})?;
         // Over the ground: the content gives a clock no height.
-        let at = Pos::new(c.x, who.pos.y, c.z);
-        if at.within(who.pos, CLOCK_REACH_MM) {
+        // The content knows the clock by millimetres of the land.
+        let at = Pos::new(c.x * self.scale(), who.pos.y, c.z * self.scale());
+        if at.within(who.pos, CLOCK_REACH_MM * self.scale() as u64) {
             Ok(())
         } else {
             Err(Refusal::TooFar {})
