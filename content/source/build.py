@@ -65,6 +65,9 @@ GROUP = {p: [r["id"] for r in resources if r["id"].endswith("_"+p)] for p in ("v
 # id: name, stage, kind, size cm, watts, solid in, liquid in, solid out, liquid out, build cost, extra
 G = lambda **k: k
 MACH = {
+"work_bench": ("Work Bench",1,"special",(200,100,100),0,0,0,0,0,"4 plank, 6 peg",G(note="Needs no power and has no belts: small parts, tools and plain armour are made at it by hand.")),
+"clay_hearth": ("Clay Hearth",1,"special",(200,150,200),0,0,0,0,0,"10 loose_stone, 8 clay",G(note="Metal and charcoal are made at it by hand, a little at a time.")),
+"camp_chest": ("Camp Chest",1,"storage",(100,100,100),0,0,0,0,0,"4 plank, 4 peg",G(slots=8,note="Filled and emptied by hand only.")),
 "hearth": ("Smelting Hearth",1,"crafter",(600,700,500),5000,1,0,1,0,"12 plank, 8 iron_strap, 20 limestone",{}),
 "shaping_bench": ("Shaping Bench",1,"crafter",(500,500,700),3000,1,0,1,0,"15 plank, 5 iron_bar",{}),
 "mill": ("Trip Mill",1,"crafter",(700,800,700),6000,1,0,2,0,"25 plank, 20 nail, 6 iron_strap",{}),
@@ -185,10 +188,10 @@ recipes = []
 def recipe(i, name, st, mach, t, ins, outs, **k):
     e = {"id":i,"name":name,"stage":SID[st-1],"machines":mach,"inputs":ins,"outputs":[dict(o, **({"by_product":True} if n else {})) for n,o in enumerate(outs)],"duration_ms":t*1000}
     e.update(k); recipes.append(e)
-HAND = "millcap_bite nut_bite mushroom_bite egg_bite hazel_rod copper_rod stick loose_stone stone_axe stone_pick iron_axe iron_pick steel_axe steel_pick seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre linen_thread rope copper_bar charcoal wet_brick cut_stone linen_cloth cog_wheel linen_bandage splint".split()
-# Basics are made anywhere; these by hand only near their bench.
-AT = {i: "shaping_bench" for i in "iron_axe iron_pick peg nail iron_strap linen_thread rope linen_cloth linen_bandage".split()}
-AT.update(hazel_rod="joiner_bench", copper_rod="joiner_bench", cog_wheel="joiner_bench", splint="joiner_bench", steel_axe="joiner_bench", steel_pick="joiner_bench")
+HAND = "millcap_bite nut_bite mushroom_bite egg_bite hazel_rod copper_rod stick loose_stone stone_axe stone_pick iron_axe iron_pick steel_axe steel_pick seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre linen_thread rope copper_bar charcoal wet_brick cut_stone linen_cloth cog_wheel linen_bandage splint felling_hatchet miners_pick field_sickle digging_spade arrow iron_axle iron_fitting pulley belt_roller gear_shaft timber_frame padded_cap padded_jack padded_hose".split()
+# Three ways to make things: anywhere out of the bag; by hand at a small bench without power; and by machine, which needs no hands.
+AT = {i: "work_bench" for i in "iron_axe iron_pick steel_axe steel_pick felling_hatchet miners_pick field_sickle digging_spade copper_rod arrow nail iron_strap iron_axle iron_fitting linen_thread linen_cloth cog_wheel pulley belt_roller gear_shaft timber_frame padded_cap padded_jack padded_hose".split()}
+AT.update({i: "clay_hearth" for i in "iron_bar copper_bar charcoal".split()})
 GEAR = ("padded_", "riveted_", "plate_helm", "plate_breast", "plate_legs", "fine_longsword", "fine_axe", "fine_mace", "fine_dagger", "fine_bow", "fine_shield", "repeating_crossbow", "spring_gauntlet", "sprint_greaves", "gale_staff", "frost_staff", "ember_staff", "felling_hatchet", "miners_pick", "field_sickle", "digging_spade", "tuned_rod", "arm_")
 # What the weathering yard makes comes out right only in one country, or only high up.
 RIPENS = {"bog_oak": {"region": "tar_marsh"}, "hone_stone": {"region": "iron_hills"}, "fullers_earth": {"region": "stonevale"},

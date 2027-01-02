@@ -20,6 +20,11 @@
      "timber_beam",
      "peg"
     ],
+    "machines": [
+     "work_bench",
+     "clay_hearth",
+     "camp_chest"
+    ],
     "structures": [
      "timber_foundation",
      "timber_foundation_stairs"
@@ -45,9 +50,14 @@
      "text": "unlock.first_camp.task_2",
      "done_when": [
       {
-       "kind": "by_hand",
-       "item": "plank",
-       "amount": 20
+       "kind": "build",
+       "machine": "work_bench",
+       "amount": 1
+      },
+      {
+       "kind": "build",
+       "machine": "clay_hearth",
+       "amount": 1
       },
       {
        "kind": "by_hand",
@@ -5170,8 +5180,10 @@
    "woven_belting"
   ],
   "machines": [
+   "camp_chest",
    "charcoal_clamp",
    "chest",
+   "clay_hearth",
    "expedition_gate",
    "farmstead",
    "foresters_lodge",
@@ -5189,7 +5201,8 @@
    "trencher_table",
    "wall_store",
    "water_wheel",
-   "weaving_shed"
+   "weaving_shed",
+   "work_bench"
   ],
   "transports": [
    "belt_1",

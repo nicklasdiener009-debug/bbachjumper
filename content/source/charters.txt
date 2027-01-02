@@ -1,7 +1,7 @@
 # Unlocks per stage, in order. Name | cost | recipes | machines | transports | the one of these that stands for it
 # "barrels:x" gives filling and emptying barrels of liquid x.
 ## start
-First Camp | | stick, loose_stone, millcap_bite, nut_bite, mushroom_bite, egg_bite, stone_axe, stone_pick, iron_bar, plank, timber_beam, peg | timber_foundation, timber_foundation_stairs | | stone_axe
+First Camp | | stick, loose_stone, millcap_bite, nut_bite, mushroom_bite, egg_bite, stone_axe, stone_pick, iron_bar, plank, timber_beam, peg | work_bench, clay_hearth, camp_chest, timber_foundation, timber_foundation_stairs | | stone_axe
 ## stage 1
 First Tools | 20 plank, 10 iron_bar | nail, iron_axe, iron_pick | shaping_bench, horse_mill, plank_floor, timber_stairs, timber_ladder, timber_post, timber_wall, timber_door, timber_belt_wall, plank_belt_floor, shingle_roof, shingle_ridge, timber_gable, timber_gable_half, name_board, fingerpost, raising_crane, fire_stack, sounding_stake, flood_gate, log_slide, log_boom, lamp_post, rail_fence, hedge, flower_box, bench, trestle_table, boardwalk | shaft_1 | shaping_bench
 The First Field | 40 plank, 30 nail | birch_plank, pine_plank | farmstead, chest, trencher_table | | farmstead

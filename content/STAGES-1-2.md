@@ -15,7 +15,10 @@ Delivery made in 2 hours: 3 Joiner's Bench, 2 Shaping Bench, 1 Smelting Hearth, 
 You start with bare hands. Break sticks off a tree and knock loose stones off a rock, then make an axe and a pickaxe of them. An axe fells trees, a pickaxe breaks stone and ore, and from there on you build.
 
 1. Gather sticks and loose stones, and make a Stone Axe and a Stone Pickaxe.
-2. Fell trees and break ore, and make planks and iron bars of them by hand.
+2. Make planks and pegs by hand and put up a Work Bench. Build a Clay Hearth of loose stones and clay, and smelt iron bars at it.
+- **Machine, Work Bench:** built from 4 Plank, 6 Oak Peg
+- **Machine, Clay Hearth:** built from 10 Loose Stone, 8 Clay
+- **Machine, Camp Chest:** built from 4 Plank, 4 Oak Peg; holds 8 places
 - **To build, Timber Foundation:** 6 Plank, 2 Timber Beam; 600 health
 - **To build, Timber Foundation Steps:** 3 Plank, 2 Oak Peg; 300 health
 
@@ -207,8 +210,8 @@ A Joiner's Bench needs two different parts. Look at how much of each it uses a m
 |---|---|---|---|
 | Lime Mortar | Joiner's Bench | 20 Quicklime, 50 Sand | 60 Lime Mortar |
 | Wooden Cog (also by hand) | Joiner's Bench | 30 Plank, 60 Oak Peg | 15 Wooden Cog |
-| Rope Pulley | Joiner's Bench | 18 Plank, 12 Laid Rope | 12 Rope Pulley |
-| Pegged Frame | Joiner's Bench | 20 Timber Beam, 60 Oak Peg | 10 Pegged Frame |
+| Rope Pulley (also by hand) | Joiner's Bench | 18 Plank, 12 Laid Rope | 12 Rope Pulley |
+| Pegged Frame (also by hand) | Joiner's Bench | 20 Timber Beam, 60 Oak Peg | 10 Pegged Frame |
 
 ### 1.9 Splitting and Joining
 
@@ -257,9 +260,9 @@ A river gives more force than a horse and eats nothing. But it's where it is, so
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
-| Iron Axle | Shaping Bench | 30 Iron Bar | 15 Iron Axle |
-| Cog Axle | Joiner's Bench | 10 Wooden Cog, 5 Iron Axle | 10 Cog Axle |
-| Belt Roller | Joiner's Bench | 6 Iron Axle, 18 Plank | 18 Belt Roller |
+| Iron Axle (also by hand) | Shaping Bench | 30 Iron Bar | 15 Iron Axle |
+| Cog Axle (also by hand) | Joiner's Bench | 10 Wooden Cog, 5 Iron Axle | 10 Cog Axle |
+| Belt Roller (also by hand) | Joiner's Bench | 6 Iron Axle, 18 Plank | 18 Belt Roller |
 | Fodder Bale | Joiner's Bench | 20 Barley, 40 Chaff | 30 Fodder Bale |
 | Barley Bread | Draught Kiln | 30 Barley, 7.5 Charcoal | 22.5 Barley Bread |
 | Barley Pottage | Draught Kiln | 36 Barley, 6 Charcoal | 18 Barley Pottage |
@@ -287,7 +290,7 @@ For the first time, your wood line and your iron line have to meet. Leave room w
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
-| Iron Fitting | Joiner's Bench | 18 Iron Strap, 6 Iron Axle | 18 Iron Fitting |
+| Iron Fitting (also by hand) | Joiner's Bench | 18 Iron Strap, 6 Iron Axle | 18 Iron Fitting |
 | Braced Frame | Joiner's Bench | 6 Pegged Frame, 9 Iron Fitting | 6 Braced Frame |
 
 ### 1.14 Faster Belts
@@ -314,17 +317,17 @@ Machines have a slot for a tool, and you choose what goes in. Nothing is best ev
 |---|---|---|---|
 | Broad Cutter | Joiner's Bench | 22.5 Iron Strap, 7.5 Cog Axle | 3.75 Broad Cutter |
 | Fine Cutter | Joiner's Bench | 33.75 Iron Bar, 11.25 Dressed Stone | 3.75 Fine Cutter |
-| Arrow | Joiner's Bench | 15 Plank, 30 Forged Nail | 60 Arrow |
-| Padded Cap | Weaving Shed | 15 Linen Cloth, 15 Linen Thread | 7.5 Padded Cap |
-| Padded Jack | Weaving Shed | 18.75 Linen Cloth, 15 Linen Thread | 3.75 Padded Jack |
-| Padded Sleeves and Hose | Weaving Shed | 15 Linen Cloth, 15 Linen Thread | 5 Padded Sleeves and Hose |
+| Arrow (also by hand) | Joiner's Bench | 15 Plank, 30 Forged Nail | 60 Arrow |
+| Padded Cap (also by hand) | Weaving Shed | 15 Linen Cloth, 15 Linen Thread | 7.5 Padded Cap |
+| Padded Jack (also by hand) | Weaving Shed | 18.75 Linen Cloth, 15 Linen Thread | 3.75 Padded Jack |
+| Padded Sleeves and Hose (also by hand) | Weaving Shed | 15 Linen Cloth, 15 Linen Thread | 5 Padded Sleeves and Hose |
 | Riveted Coif | Joiner's Bench | 15 Iron Strap, 5 Linen Cloth | 5 Riveted Coif |
 | Riveted Shirt | Joiner's Bench | 22.5 Iron Strap, 5 Linen Cloth | 2.5 Riveted Shirt |
 | Riveted Sleeves and Chausses | Joiner's Bench | 20 Iron Strap, 6.667 Linen Cloth | 3.333 Riveted Sleeves and Chausses |
-| Felling Hatchet | Joiner's Bench | 12 Iron Bar, 6 Plank | 6 Felling Hatchet |
-| Miner's Pick | Joiner's Bench | 15 Iron Bar, 5 Plank | 5 Miner's Pick |
-| Field Sickle | Joiner's Bench | 15 Iron Bar, 15 Oak Peg | 7.5 Field Sickle |
-| Digging Spade | Joiner's Bench | 18 Iron Bar, 18 Oak Peg | 6 Digging Spade |
+| Felling Hatchet (also by hand) | Joiner's Bench | 12 Iron Bar, 6 Plank | 6 Felling Hatchet |
+| Miner's Pick (also by hand) | Joiner's Bench | 15 Iron Bar, 5 Plank | 5 Miner's Pick |
+| Field Sickle (also by hand) | Joiner's Bench | 15 Iron Bar, 15 Oak Peg | 7.5 Field Sickle |
+| Digging Spade (also by hand) | Joiner's Bench | 18 Iron Bar, 18 Oak Peg | 6 Digging Spade |
 | Tuned Rod | Joiner's Bench | 6 Iron Bar, 12 Oak Peg | 6 Tuned Rod |
 | Copper Rod (also by hand) | Joiner's Bench | 25.71 Copper Bar, 8.571 Linen Thread | 4.286 Copper Rod |
 
