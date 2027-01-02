@@ -178,6 +178,22 @@ def make_clock():
     return clock
 
 
+def make_weather():
+    """How much snow lies, for what is built. Of its own and not the land's, which is made anew with the land. Made once,
+    so that the materials go on finding it. AFFFactory sets it as the game goes."""
+    path = TO + "/Weather"
+    if files.does_asset_exist(path):
+        return files.load_asset(path)
+    made = create("Weather", TO, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    snow = unreal.CollectionScalarParameter()
+    snow.set_editor_property("parameter_name", "Snow")
+    snow.set_editor_property("default_value", 0.0)
+    made.set_editor_property("scalar_parameters", [snow])
+    if not files.save_loaded_asset(made, False):
+        fail(f"{path} could not be saved")
+    return made
+
+
 def make_surface(clock, pictures, layered):
     """One material for machines, belts and goods: how they look, and movement. `layered`: a scanned
     surface with traces of use, as in layers.py. Without: the painted look, for plain pieces."""
@@ -209,7 +225,10 @@ def make_surface(clock, pictures, layered):
     g.end(normal, "NORMAL")
 
     def ends(colour, light):
-        """The arm of a machine has the colour of what it says."""
+        """The arm of a machine has the colour of what it says. Snow lies on what of a machine or belt looks up."""
+        colour = g.code("return lerp(C, float3(0.72, 0.76, 0.82), Snow * smoothstep(0.7, 0.93, N.z) * step(What, 1.5));",
+                        {"C": colour, "N": normal, "What": what,
+                         "Snow": g.node("CollectionParameter", collection=make_weather(), parameter_name="Snow")}, name="snow")
         painted = g.custom("painted", C=colour, Slide=slides, Time=time, What=what)
         g.end(painted, "BASE_COLOR")
         both = g.node("Add")
