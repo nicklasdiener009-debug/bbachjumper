@@ -6,6 +6,7 @@ use crate::fields::{self, Bed};
 use crate::power::Pin;
 use crate::share::Share;
 use crate::slab::Slab;
+use crate::tally::Tally;
 use crate::Flows;
 use ff_api::{Deposit, EntityId, Filter, PlayerId, Signal, TeamId};
 use ff_base::TICKS_PER_SECOND;
@@ -411,6 +412,8 @@ pub struct Works {
     pub job: Job,
     pub run: Run,
     pub share: Share,
+    /// What it has made of its first product, for showing.
+    pub made: Tally,
 }
 
 /// What only some machines have to look after.
@@ -582,6 +585,9 @@ pub struct Store {
     /// How the player has arranged the goods, only for showing: these first. `items` stays
     /// in its rising order.
     pub order: Vec<ItemId>,
+    /// Set by a player: the most of a good, `None` for all goods without a number of their own.
+    /// In rising order, no two of the same.
+    pub limits: Vec<(Option<ItemId>, u32)>,
 }
 
 /// Stores force: a weight that is wound up with what the others leave, or a mill pond that
@@ -734,6 +740,7 @@ impl Floor {
     fn take(&mut self, belt: u32) -> Option<ItemId> {
         let b = &mut self.belts[belt];
         let item = b.pop(self.clock.now);
+        b.got.add(self.clock.now, 1);
         if std::mem::take(&mut b.waiting) {
             self.clock.call(b.from, b.free());
         }
@@ -743,6 +750,7 @@ impl Floor {
         let b = &mut self.belts[belt];
         let was_empty = b.first().is_none();
         b.push(item, self.clock.now);
+        b.sent.add(self.clock.now, 1);
         if was_empty {
             self.clock.call(b.to, b.ready());
         }
@@ -1018,6 +1026,7 @@ impl Works {
             }
             let made: Vec<u32> = self.outputs.iter().enumerate().map(|(i, p)| self.makes(i, p.per)).collect();
             let more = self.gives_more();
+            self.made.add(now, made.first().copied().unwrap_or(0));
             if self.extra_every > 0 && self.outputs.len() > 1 {
                 self.extras = if more { 0 } else { self.extras + 1 };
             }
@@ -1207,7 +1216,13 @@ impl Store {
         let slots = |i: ItemId, n: u32| u64::from(n.div_ceil(stack(content, i)));
         let used: u64 = self.items.iter().filter(|(i, _)| *i != item).map(|(i, n)| slots(*i, *n)).sum();
         let most = u64::from(self.slots).saturating_sub(used) * u64::from(stack(content, item));
+        let most = self.limit(item).map_or(most, |l| most.min(l.into()));
         most.min(u64::from(u32::MAX)).saturating_sub(u64::from(self.count(item))) as u32
+    }
+    /// The limit that holds for this good.
+    fn limit(&self, item: ItemId) -> Option<u32> {
+        let of = |item| self.limits.binary_search_by_key(&item, |e| e.0).ok().map(|i| self.limits[i].1);
+        of(Some(item)).or_else(|| of(None))
     }
     fn count(&self, item: ItemId) -> u32 {
         self.items.binary_search_by_key(&item, |e| e.0).map_or(0, |i| self.items[i].1)

@@ -202,3 +202,14 @@ is worked out on the client from its copy of the team's sites, so nothing new is
 **2027-01-02, a flywheel.** Stage 2, with carts and roads: 60 kJ, 20 kW in and out, shafts on both sides. It is the weight
 tower's rule in small, so nothing new in the simulation. 60 kJ instead of 30 so that the first iron line (12 kW) runs on for
 5 seconds when its drive stops. A spring store was left out: it would be the same rule a third time.
+
+**2027-01-02, limits of a store.** A store holds a number for single goods and one for all others; zero there keeps
+everything else out, so one rule covers choosing goods and capping them. It is one check in the store's own room, so belts,
+hands and wagons obey it alike. Goods already inside stay. No priorities between stores: belts decide where goods go, and
+the sorter's overflow exit stays the way to send a surplus on.
+
+**2027-01-02, doubled lines and rings.** This replaces "only a shaft that is the one way between two parts can slip": a
+second way round let a line carry any load. Now every part of a network counts: what it asks and doesn't give itself has to
+come through the shafts around it, and what flows into flywheels and towers gets only the room that is left. Ends of lines
+are folded away in one pass; the flow is worked out only among rings of weak shafts. A very large grid of weak shafts full
+of rings would be slow to weigh; nothing builds one yet.

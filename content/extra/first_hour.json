@@ -223,6 +223,7 @@
     "recipes": [
      "iron_strap",
      "flax_fibre",
+     "oak_bast",
      "linen_thread",
      "rope"
     ],
@@ -5130,6 +5131,7 @@
    "mushroom_bite",
    "nail",
    "nut_bite",
+   "oak_bast",
    "padded_cap",
    "padded_hose",
    "padded_jack",

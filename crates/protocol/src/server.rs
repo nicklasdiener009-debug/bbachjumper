@@ -329,6 +329,10 @@ wire_enum! {
         5 TakesTooLittle { by: BuiltAt },
         6 FullStore { store: BuiltAt },
         7 WrongGoods { item: ItemId },
+        /// Its liquid is there, but nothing brings it as high as its opening.
+        8 TooHigh {},
+        /// The belt or lift that ends here is slower than others on the way and is at its limit.
+        9 SlowPiece { into: BuiltAt },
     }
 }
 

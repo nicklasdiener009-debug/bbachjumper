@@ -1105,3 +1105,81 @@ fn a_blocked_line_fills_every_piece_and_the_posts_hold_nothing() {
     assert_eq!(on_the_line(&l)[..9], [11; 9]);
     assert_conserved(&l.f, "with an open end");
 }
+
+/// The second the pin breaks in, to the tick: 15 seconds of too little hold, the 16th does not.
+#[test]
+fn a_pin_holds_for_15_seconds_and_no_longer() {
+    let mut l = benches(5);
+    l.online(0, true);
+    l.run(15 * 20);
+    assert_eq!(l.state(200), State::Slowed);
+    l.run(20);
+    assert_eq!(l.state(200), State::PinBroken);
+}
+
+/// When the last piece of fuel is burnt there is no supply at all, and that strains nothing.
+#[test]
+fn the_last_piece_of_fuel_breaks_no_pin() {
+    let mut l = Lab::new();
+    l.online(0, true);
+    l.machine(1, "horse_mill");
+    l.machine(2, "hearth");
+    l.recipe(2, "iron_bar").unwrap();
+    l.put(2, "iron_ore", 90).unwrap();
+    l.shaft(3, (1, 1), (2, 2)).unwrap();
+    l.put(1, "barley", 1).unwrap();
+    assert_eq!(l.breaks_after(2, 1000), None);
+    assert_eq!((l.state(2), l.state(1)), (State::NoPower, State::NoFuel));
+}
+
+/// Made, left and arrived are three counts. What leaves a mine arrives a belt's length later.
+#[test]
+fn made_left_and_arrived_are_counted_apart() {
+    let mut l = Lab::new();
+    l.machine(1, "water_wheel");
+    l.extractor(2, "mine_head_1", "iron_ore", 100).unwrap();
+    l.machine(3, "chest");
+    l.shaft(4, (1, 0), (2, 1)).unwrap();
+    l.belt(5, (2, 0), (3, 0), 20).unwrap();
+    l.run(20 * 20);
+    let (mine, chest) = (l.f.counted(EntityId(2)).unwrap(), l.f.counted(EntityId(3)).unwrap());
+    let (made, left) = (mine.made.unwrap(), mine.left);
+    assert!(left > 0 && made >= left && chest.arrived < left, "made {made}, left {left}, arrived {}", chest.arrived);
+    assert_eq!((chest.made, mine.whole, chest.arrived), (None, false, l.count(3, "iron_ore")));
+    l.run(6 * 60 * 20);
+    assert!(l.f.counted(EntityId(2)).unwrap().whole);
+    assert_eq!(l.loaded().counted(EntityId(3)).unwrap().arrived, 0, "counting starts anew after loading");
+}
+
+/// A store takes no more of a good than its limit says, from hands and belts alike, and keeps
+/// what it has. The limit is saved.
+#[test]
+fn a_store_takes_no_more_than_its_limit() {
+    let mut l = Lab::new();
+    l.machine(1, "chest");
+    l.machine(2, "chest");
+    let (ore, nail) = (l.item("iron_ore"), l.item("nail"));
+    let limit = |item, most| SiteChange::SetStoreLimit { entity: EntityId(2), item, most };
+    l.put(1, "iron_ore", 30).unwrap();
+    l.change(limit(Some(ore), Some(5)));
+    l.change(limit(None, Some(0)));
+    assert_eq!(l.put(2, "nail", 1), Err(Refusal::NoRoom {}), "nothing else");
+    assert_eq!(l.put(2, "iron_ore", 6), Err(Refusal::NoRoom {}));
+    l.belt(3, (1, 1), (2, 0), 20).unwrap();
+    l.run(40 * 20);
+    assert_eq!(l.count(2, "iron_ore"), 5);
+    assert_eq!(l.loaded().limits(EntityId(2)), [(None, 0), (Some(ore), 5)]);
+    // A wider limit wakes what waits on the belt.
+    l.change(limit(Some(ore), Some(8)));
+    l.run(40 * 20);
+    assert_eq!(l.count(2, "iron_ore"), 8);
+    l.change(limit(Some(ore), Some(2)));
+    assert_eq!(l.count(2, "iron_ore"), 8, "what is in it stays");
+    l.change(limit(None, None));
+    l.put(2, "nail", 1).unwrap();
+    assert_eq!(l.try_change(limit(Some(nail), None)), Err(Refusal::Invalid {}), "there is none");
+    assert_eq!(
+        l.try_change(SiteChange::SetStoreLimit { entity: EntityId(3), item: None, most: Some(1) }),
+        Err(Refusal::NotPossibleHere {})
+    );
+}

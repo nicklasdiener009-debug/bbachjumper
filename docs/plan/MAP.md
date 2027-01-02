@@ -97,7 +97,7 @@ commands (`crates/api`), in fixed steps.
 | What stands of a kind, what is joined to what | `crates/building/src/ways.rs`; use it instead of `building.all()` in anything that runs every tick. Where each team has something, for its map: `marks.rs` |
 | What a team has seen with its own eyes (traces at the stopped clocks, season it last saw a place) | `crates/world/src/traces.rs`, called once a second from `marks.rs`; told to the team as `ServerMessage::Discoveries`; client `clocks_seen`, `places_seen` |
 | What belongs to one workshop, its ground, what it keeps from other teams | `crates/building/src/workshop.rs`; not yet asked by `crates/world/src/sites.rs`. The skin of a Hedgeweaver over it, as a field of heights, with the way out: `crates/building/src/cover.rs`; tests of both in `crates/building/tests/workshop.rs` |
-| Factory simulation | `crates/factory/src/` (slow reference for tests: `tests/common/slow.rs`) |
+| Factory simulation | `crates/factory/src/` (slow reference for tests: `tests/common/slow.rs`; what a thing made, sent and received lately: `Factory::counted`, `tally.rs`) |
 | Own world, invitations, joining from the menu | `crates/client-lib/src/lobby.rs`, `crates/screens/src/start.rs` (the invitation), `crates/client-core/src/online.rs` (`Address`) |
 | What a machine page says to do when it stands or gets too little | `crates/client-lib/src/steps.rs` (next steps), flows a minute `flows` in `crates/screens/src/answers.rs`, side `Flow` in `crates/menus/src/screens/machine.rs` |
 | Friends while the world runs: who may come in, sending out, the router | `crates/server/src/owner.rs`, `crates/client-lib/src/host.rs`, `router.rs`, page `crates/menus/src/screens/friends.rs`; tests `crates/server/tests/owner.rs`, `crates/client-lib/tests/lobby.rs` |
@@ -136,6 +136,7 @@ commands (`crates/api`), in fixed steps.
 | Photo mode | `SetPhoto` in `unreal/Source/FFPlayer/Private/FFPlayerController.cpp` |
 | Made only at a bench | `at_its_bench` in `crates/world/src/abbey.rs`, `AT` in `content/source/build.py` |
 | Order of the bag and chests | `Arrange` in `crates/world/src/commands.rs`, `Bag::arrange`, `SiteChange::Arrange` in `crates/factory`; test `crates/server/tests/chests.rs` |
+| Limits on what a store takes | `PlayerCommand::SetStoreLimit`, `SiteChange::SetStoreLimit`, `Store::limits` in `crates/factory/src/node.rs`, wish `limit` in `crates/client-lib/src/real.rs` (no page shows it yet); two players: `crates/server/tests/chests.rs` |
 | Splitting a stack of the bag, laying things down | `Bag::split`, `drop_from_bag` in `crates/world/src/parcels.rs` (at home a parcel of the team), `drop_items` in `round.rs` (expedition) |
 | Subtitles | the ear keeps what was heard (`Ear::take_heard`), words `news.caption_<sound>` in `crates/menus/text/news.json` |
 | Pictures in the menus, and the player's figure | `assets/source/models/fine/menu_pictures.py` and `figure_pictures.py`, shown by `crates/menus/src/look.rs` and `figure.rs` |
@@ -145,7 +146,7 @@ commands (`crates/api`), in fixed steps.
 | Team page | `crates/menus/src/screens/team.rs`, told by `team_here` in `crates/client-lib/src/real.rs` |
 | Copy, undo, blueprints | `crates/hands` (`section.rs`, `blueprint.rs`), `crates/client-core/src/work.rs`, kept by `crates/client-lib/src/shelf.rs`, screen in `crates/menus` |
 | Ways round walls and buildings for what walks by itself | `crates/animals/src/way.rs` (stairs and floors: `way/climb.rs`); wild game `animals/src/wild.rs` |
-| Power: how a network is weighed, shafts that slip, one answer for a power page | `crates/factory/src/power.rs`, `slip.rs`, `network.rs`; ask `network` in `crates/client-lib/src/glance.rs`; two players: `both_read_how_the_shafts_stand` in `crates/client-lib/tests/two_players.rs`; the page: `crates/menus/src/screens/power.rs`, opened from a machine's window |
+| Power: how a network is weighed, shafts that slip (lines and rings, `slip.rs`), one answer for a power page | `crates/factory/src/power.rs`, `slip.rs`, `network.rs`; ask `network` in `crates/client-lib/src/glance.rs`; two players: `both_read_how_the_shafts_stand` in `crates/client-lib/tests/two_players.rs` |
 | Belts and shafts that come along by themselves, copies pulled into rows | `crates/hands/src/join.rs`, `repeated` in `tool.rs` |
 | Materials for a plan out of a chest (use key) | `fetches` in `crates/client-core/src/hands.rs` |
 | Junction into a belt, a whole line anew, a sample's settings | `crates/hands/src/onto.rs`, undone in `crates/client-core/src/work.rs` |

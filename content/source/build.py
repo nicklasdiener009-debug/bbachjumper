@@ -187,7 +187,7 @@ recipes = []
 def recipe(i, name, st, mach, t, ins, outs, **k):
     e = {"id":i,"name":name,"stage":SID[st-1],"machines":mach,"inputs":ins,"outputs":[dict(o, **({"by_product":True} if n else {})) for n,o in enumerate(outs)],"duration_ms":t*1000}
     e.update(k); recipes.append(e)
-HAND = "millcap_bite nut_bite mushroom_bite egg_bite hazel_rod copper_rod stick loose_stone stone_axe stone_pick iron_axe iron_pick steel_axe steel_pick seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre linen_thread rope copper_bar charcoal wet_brick cut_stone linen_cloth cog_wheel linen_bandage splint".split()
+HAND = "millcap_bite nut_bite mushroom_bite egg_bite hazel_rod copper_rod stick loose_stone stone_axe stone_pick iron_axe iron_pick steel_axe steel_pick seed_tray iron_bar plank timber_beam peg nail iron_strap flax_fibre oak_bast linen_thread rope copper_bar charcoal wet_brick cut_stone linen_cloth cog_wheel linen_bandage splint".split()
 # Basics are made anywhere; these by hand only near their bench.
 AT = {i: "shaping_bench" for i in "iron_axe iron_pick peg nail iron_strap linen_thread rope linen_cloth linen_bandage".split()}
 AT.update(hazel_rod="joiner_bench", copper_rod="joiner_bench", cog_wheel="joiner_bench", splint="joiner_bench", steel_axe="joiner_bench", steel_pick="joiner_bench")

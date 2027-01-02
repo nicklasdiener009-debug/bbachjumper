@@ -1569,6 +1569,16 @@ impl Client {
         near::near(&self.view, self.moment(), site, middle, radius)
     }
 
+    /// The machines of the own team at every distance, without belts and pipes: for the signs that
+    /// are seen from a hill. Costs a look at each of them, so not for every tick.
+    pub fn machine_states(&self) -> Near {
+        let site = |site: SiteId| match &self.source {
+            Source::Offline(s) => Some((s.factory().0, s.moment().0)),
+            Source::Online(s) => s.mirrors.get(&site)?.shown(),
+        };
+        near::machines(&self.view, self.moment(), site, self.me().feet)
+    }
+
     /// The signal ropes that lead to something of the own team within a ball of `radius` around `middle`, in
     /// millimetres.
     pub fn ropes(&self, middle: [f64; 3], radius: f64) -> Vec<Roped> {
@@ -1622,6 +1632,11 @@ impl Client {
     /// belongs to another team.
     pub fn machine(&self, entity: EntityId) -> Option<MachineView> {
         self.factory(entity)?.0.view(&self.view.content, entity)
+    }
+
+    /// The limits set on a store of the own team: see `PlayerCommand::SetStoreLimit`.
+    pub fn store_limits(&self, entity: EntityId) -> Vec<(Option<ItemId>, u32)> {
+        self.factory(entity).map_or(vec![], |(f, _)| f.limits(entity).to_vec())
     }
 
     /// What a lever, watcher or signal gate says, and what hangs on it. The same for whatever has a switch.

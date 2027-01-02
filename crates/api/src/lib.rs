@@ -31,7 +31,7 @@ pub use gear::*;
 pub use ground::{GroundAct, Reading};
 pub use site::{
     Barter, Deposit, Filter, PortRef, RouteStop, Signal, SiteChange, Stack, LONGEST_WAIT, MOST_ARRANGED, MOST_INPUTS,
-    TILL_FULL,
+    MOST_LIMITS, TILL_FULL,
 };
 pub use space::{BodySize, Box3, Ground, Solids};
 
@@ -194,6 +194,10 @@ mod tests {
             (PlayerCommand::Arrange { entity: Some(EntityId(300)), order: vec![ItemId(2)] }, &[94, 1, 172, 2, 1, 2]),
             (PlayerCommand::SetSpeed { entity: EntityId(1), speed: 200 }, &[16, 1, 200, 1]),
             (PlayerCommand::ResetPin { entity: EntityId(200) }, &[17, 200, 1]),
+            (
+                PlayerCommand::SetStoreLimit { entity: EntityId(1), item: Some(ItemId(2)), most: Some(30) },
+                &[123, 1, 1, 2, 1, 30],
+            ),
             (PlayerCommand::SetFilter { entity: EntityId(1), port: 2, filter: Filter::Overflow {} }, &[18, 1, 2, 5]),
             (
                 PlayerCommand::SetFilter { entity: EntityId(1), port: 2, filter: Filter::Share { parts: 3 } },
@@ -336,7 +340,7 @@ mod tests {
         tags::<Aim>(2);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 119), (122, 122)],
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 119), (122, 123)],
         );
         golden(vec![
             (
@@ -692,6 +696,7 @@ mod tests {
             ),
             (SiteChange::SetSpeed { entity, speed: 250 }, &[11, 172, 2, 250, 1]),
             (SiteChange::ResetPin { entity }, &[12, 172, 2]),
+            (SiteChange::SetStoreLimit { entity, item: None, most: Some(0) }, &[39, 172, 2, 0, 1, 0]),
             (SiteChange::BreakPin { entity }, &[35, 172, 2]),
             (SiteChange::Online { team: TeamId(3), online: true }, &[13, 3, 1]),
             (
@@ -733,7 +738,7 @@ mod tests {
                 &[21, 172, 2, 4, 5, 0, 1, 6, 7, 8, 9],
             ),
         ]);
-        tags_with::<SiteChange>(23, &[(28, 37)]);
+        tags_with::<SiteChange>(23, &[(28, 37), (39, 39)]);
         tags::<Filter>(6);
         tags::<Signal>(7);
     }

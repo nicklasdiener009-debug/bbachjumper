@@ -73,7 +73,7 @@ item.copper_bar.description | Warm in colour and soft in the hand. Good for pots
 item.copper_foil.description | Copper beaten thin. It lines vats and becomes pipe.
 item.braced_frame.description | Wood and iron, finally on the same side. Needed for almost everything bigger than a shed.
 # ---- cloth, rope and leather
-item.flax_fibre.description | Flax with the straw combed out. Soft, pale and ready to spin.
+item.flax_fibre.description | Long fibres, combed clean and ready to spin. Flax gives the most, oak bark will do.
 item.chaff.description | Straw left over from combing. Horses eat it, and it keeps the horse mill turning.
 item.raw_meat.description | Fresh from the pen or the hunt. Smoke it before it turns.
 item.smoked_meat.description | Cured over charcoal. It keeps for weeks and sells well.
