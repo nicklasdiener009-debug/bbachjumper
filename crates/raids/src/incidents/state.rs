@@ -69,7 +69,7 @@ pub enum No {
     OwnRespite,
     /// The own home is under attack.
     UnderAttack,
-    /// The own home already stands for another incident.
+    /// The own home is raiding elsewhere, or rests after a raid.
     Busy,
     /// An alert pauses raids, or will before this could be settled.
     Pause,
@@ -134,6 +134,8 @@ wire_struct! {
         pub peace: BTreeSet<PlayerId>,
         /// Nobody begins anything here before this.
         pub respite: u64,
+        /// Its members begin no raid before this.
+        pub rests: u64,
         /// When it last lost a key part for good.
         pub lost: Option<u64>,
         pub harms: BTreeMap<IncidentId, Harm>,

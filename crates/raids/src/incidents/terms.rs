@@ -25,6 +25,8 @@ pub struct Terms {
     /// The same attackers stay away from it for this long, and for `again` when nothing came of it.
     pub same: u64,
     pub again: u64,
+    /// How long a home waits after its raid before it begins another.
+    pub rest: u64,
     /// A part that lies on the ground goes back after this.
     pub lies: u64,
     /// All times run so much longer after the server was away, and nobody counts as gone.
@@ -51,6 +53,7 @@ impl Terms {
             respite: time("incident_respite_seconds")?,
             same: time("incident_same_seconds")?,
             again: time("incident_again_seconds")?,
+            rest: time("incident_rest_seconds")?,
             lies: time("raid_dropped_returns_seconds")?,
             back: time("incident_back_seconds")?,
             tier: u8::try_from(some("raid_steal_tier")?).map_err(|_| "raid_steal_tier")?,

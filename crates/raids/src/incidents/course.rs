@@ -29,7 +29,7 @@ impl Incidents {
         self.homes.get(&team)
     }
 
-    /// The incident this home stands for.
+    /// The raid this home is making.
     pub fn backs(&self, team: TeamId) -> Option<(IncidentId, &Incident)> {
         self.running().find(|(_, i)| i.of == team)
     }
@@ -75,6 +75,9 @@ impl Incidents {
         if self.wants_peace(homes, act.of) {
             return Err(No::NotOpen);
         }
+        if self.homes[&act.of].rests > now {
+            return Err(No::Busy);
+        }
         if self.is_attacked(act.of) {
             return Err(No::UnderAttack);
         }
@@ -96,8 +99,8 @@ impl Incidents {
         if home.respite > now || homes.were_together(act.of, act.on) {
             return false;
         }
-        // Who wants peace is spared new raids, unless a raid of their own still runs.
-        if self.backs(act.on).is_none() && self.wants_peace(homes, act.on) {
+        // Who wants peace is spared new raids at once, also while a raid of their own still runs.
+        if self.wants_peace(homes, act.on) {
             return false;
         }
         let stays_away = |h: &Harm| {
@@ -351,6 +354,8 @@ impl Incidents {
     fn end(&mut self, terms: &Terms, now: u64, id: IncidentId, out: &mut Vec<Settled>) {
         let Some(i) = self.running.remove(&id) else { return };
         let on = i.on;
+        // The raiders rest a while, so that nobody goes from one home straight to the next.
+        self.homes.entry(i.of).or_default().rests = now + terms.rest;
         if let Some(p) = i.prize {
             out.push(Settled::Back { home: on, machine: p.machine, part: p.part });
         }
@@ -441,7 +446,7 @@ impl Incidents {
         }
         for home in self.homes.values() {
             let late = home.harms.values().any(|h| h.at > now) || home.lost.is_some_and(|at| at > now);
-            if late || home.respite > latest {
+            if late || home.respite > latest || home.rests > latest {
                 return Err("harm in the future");
             }
             if home.harms.values().any(|h| h.breach > ABSURD || h.stop > ABSURD) {

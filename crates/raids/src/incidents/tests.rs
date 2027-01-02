@@ -23,6 +23,7 @@ fn terms() -> Terms {
         respite: 300,
         same: 600,
         again: 50,
+        rest: 40,
         lies: 12,
         back: 20,
         tier: 3,
@@ -336,6 +337,7 @@ fn scratches_give_no_protection_and_cost_nothing() {
     p.give_up(C).unwrap();
     assert!(p.is_quiet());
     assert_eq!(p.won(), []);
+    p.wait(40);
     assert_eq!(p.scratch(one(A), B, 10), Err(No::Protected), "the same ones wait a little");
     assert_eq!(p.act(one(D), B, Deed::Breach { harm: 2000, opens: true }), Ok(2000), "all of it is there for others");
     p.wait(50);
@@ -375,6 +377,25 @@ fn friends_stage_nothing_for_each_other() {
     p.world.friends.insert((A, C));
     assert_eq!(p.open(one(C), A), Err(No::Protected));
     assert_eq!(p.open(one(A), C), Err(No::Protected));
+}
+
+#[test]
+fn nobody_goes_from_one_home_straight_to_the_next() {
+    let mut p = Play::new();
+    p.rob(one(A), B, 1);
+    assert_eq!(p.take(two(A), C, 1), Err(No::Busy));
+    p.wait(39);
+    assert_eq!(p.take(one(A), C, 1), Err(No::Busy));
+    p.wait(1);
+    assert_eq!(p.take(one(A), C, 1), Ok(0));
+}
+
+#[test]
+fn who_wants_peace_is_spared_also_while_raiding() {
+    let mut p = Play::new();
+    p.take(one(A), B, 1).unwrap();
+    p.ask_peace(two(A)).unwrap();
+    assert_eq!(p.take(one(D), A, 3), Err(No::Protected));
 }
 
 #[test]

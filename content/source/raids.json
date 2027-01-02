@@ -116,5 +116,6 @@
   {"id": "incident_respite_seconds", "value": 172800, "unit": "seconds", "min": 3600, "max": 1209600, "note": "So long a home is left alone after real harm."},
   {"id": "incident_same_seconds", "value": 604800, "unit": "seconds", "min": 3600, "max": 2419200, "note": "So long the same attackers stay away from it."},
   {"id": "incident_again_seconds", "value": 3600, "unit": "seconds", "min": 60, "max": 86400, "note": "The same when nothing came of it."},
+  {"id": "incident_rest_seconds", "value": 600, "unit": "seconds", "min": 60, "max": 7200, "note": "After a raid so long until the same home begins another."},
   {"id": "incident_back_seconds", "value": 300, "unit": "seconds", "min": 1, "max": 1800, "note": "All times run so much longer after the server was away."}
 ]
