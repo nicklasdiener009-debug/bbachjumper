@@ -338,6 +338,14 @@ impl Client {
         })
     }
 
+    /// Add a land of the shelf of private homes. Each pack must be the host's.
+    pub fn with_shelf_land(mut self, land: Arc<Map>) -> Self {
+        if let Source::Online(s) = &mut self.source {
+            s.add_shelf_land(land);
+        }
+        self
+    }
+
     /// Append a destination in gate order. Each pack must match a server `--round-map`. Without
     /// it a game that is sent into a round ends with `Parting::Map`.
     pub fn with_round_land(mut self, land: Arc<Map>) -> Self {

@@ -8,7 +8,7 @@ use ff_api::{Axis, PlayerCommand};
 use ff_client_core::{Client, State};
 use ff_game::{Known, Lobby};
 use ff_menus::{Door, Menus, Screen};
-use ff_terrain::Map;
+use ff_terrain::{Map, Pack, Place};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::{Arc, PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
@@ -37,7 +37,11 @@ struct Home {
 fn lobby(folder: PathBuf) -> Lobby {
     let content = Arc::new(ff_client_core::content().unwrap());
     let land = Arc::new(Map::test_map(&content));
-    Lobby::new(folder, content, land).unwrap()
+    let mut pack = Pack::read(&land.to_pack()).unwrap();
+    let from = land.start(ff_api::TeamId(0));
+    pack.places.push(Place { kind: "entrance".into(), x: from.x, z: from.z + 40_000 });
+    let shelf = Arc::new(Map::from_pack(&content, &pack.write()).unwrap());
+    Lobby::new(folder, content, land).unwrap().with_shelf_land(shelf)
 }
 
 impl Home {
@@ -269,6 +273,15 @@ fn private_homes_and_a_shared_world_stay_apart() {
     }
     assert!(homes[0].0 != homes[1].0 && homes[1].0 != homes[2].0 && homes[0].0 != homes[2].0);
     drop((ada, bob));
+
+    // A private home is on the land from the shelf. A game without that pack does not open it, and says so.
+    let content = Arc::new(ff_client_core::content().unwrap());
+    let land = Arc::new(Map::test_map(&content));
+    let mut bare = Home { lobby: Lobby::new(folder.0.join("Ada"), content, land).unwrap(), game: None };
+    bare.send(json!({"do": "play_world", "world": 1}));
+    until(&mut [&mut bare], "the land is missing", |h| h[0].link()["state"] == "ended");
+    assert!(bare.link().to_string().contains("not in this game"), "{}", bare.link());
+    drop(bare);
 
     // Whatever the book says: a private home is none for others, and a shared world stays open.
     for file in ["worlds.json", "worlds.second.json"] {

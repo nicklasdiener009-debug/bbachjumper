@@ -57,7 +57,7 @@ impl Home {
         folder: PathBuf,
         content: Arc<Content>,
         land: Arc<Map>,
-        round: Vec<Arc<Map>>,
+        (round, shelf): (Vec<Arc<Map>>, Vec<Arc<Map>>),
         world: &World,
         before: Option<Self>,
         mend: bool,
@@ -71,7 +71,8 @@ impl Home {
         let work = move || {
             drop(before);
             let new = !ff_save::has_world(&folder);
-            let open = |how: How| open_at_a_port(&folder, &content, &land, &round, (&world, &owner), new, how);
+            let open =
+                |how: How| open_at_a_port(&folder, &content, &land, (&round, &shelf), (&world, &owner), new, how);
             let (second, word) = match back {
                 Some(step) => (How::Back(step), "went_back"),
                 None if mend => (How::Mend, "mended"),
@@ -175,7 +176,7 @@ fn open_at_a_port(
     folder: &Path,
     content: &Arc<Content>,
     land: &Arc<Map>,
-    round: &[Arc<Map>],
+    (round, shelf): (&[Arc<Map>], &[Arc<Map>]),
     (world, owner): (&World, &Owner),
     new: bool,
     how: How,
@@ -205,6 +206,7 @@ fn open_at_a_port(
             },
             recover_only_there: matches!(how, How::Back(_)),
             round_maps: round.to_vec(),
+            shelf: shelf.to_vec(),
             ..Options::default()
         };
         match Server::open(folder, content.clone(), land.clone(), options) {
@@ -226,7 +228,9 @@ fn names(folder: &Path) -> Vec<std::ffi::OsString> {
 
 /// Whether going back can help. Not when the trouble is not in what the folder holds.
 fn worth_rescuing(why: &str) -> bool {
-    !["newer build", CANT_LISTEN, "another server", "the disk is full"].iter().any(|other| why.contains(other))
+    !["newer build", "the land this world", CANT_LISTEN, "another server", "the disk is full"]
+        .iter()
+        .any(|other| why.contains(other))
 }
 
 /// `worlds/7` to `worlds/7.new`, which it gives.
@@ -390,6 +394,7 @@ pub struct Lobby {
     land: Arc<Map>,
     /// The land of the expeditions, for the worlds of our own and for every game we enter.
     round: Vec<Arc<Map>>,
+    shelf: Vec<Arc<Map>>,
     screens: Screens,
     start: Start,
     /// Where we are going or are.
@@ -429,6 +434,7 @@ impl Lobby {
             content,
             land,
             round: vec![],
+            shelf: vec![],
             screens,
             start,
             world: None,
@@ -480,6 +486,12 @@ impl Lobby {
         }
     }
 
+    /// One of the lands a new private world takes by its seed. The same packs let a friend into such a world.
+    pub fn with_shelf_land(mut self, land: Arc<Map>) -> Self {
+        self.shelf.push(land);
+        self
+    }
+
     /// Without this nobody can set off on an expedition.
     pub fn with_round_land(mut self, land: Arc<Map>) -> Self {
         self.round.push(land);
@@ -514,7 +526,7 @@ impl Lobby {
                 folder,
                 self.content.clone(),
                 self.land.clone(),
-                self.round.clone(),
+                (self.round.clone(), self.shelf.clone()),
                 &world,
                 before,
                 mend,
@@ -563,6 +575,7 @@ impl Lobby {
             Ok(mut client) => {
                 client.keep_blueprints_in(self.folder.join(shelf::FILE));
                 client.keep_muted_in(self.folder.join("muted.txt"));
+                let client = self.shelf.iter().cloned().fold(client, Client::with_shelf_land);
                 self.client = Some(self.round.iter().cloned().fold(client, Client::with_round_land));
             }
             Err(why) => self.end(ended(&why)),

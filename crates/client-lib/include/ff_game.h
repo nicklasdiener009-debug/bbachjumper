@@ -84,6 +84,10 @@ typedef struct FfStartHow {
     size_t round_map_size;
     const FfRoundMap *round_maps; /* additional packs, in gate order */
     size_t round_map_count;
+    /* The tested lands of private homes. A new private world takes one and keeps it; a friend
+     * needs the same packs to come in. */
+    const FfRoundMap *shelf_maps;
+    size_t shelf_map_count;
 } FfStartHow;
 
 /* `version` is FF_CLIENT_VERSION. NULL, and then `why` (may be NULL) says for a person what is wrong. */

@@ -210,6 +210,13 @@ def home_land(core):
     for file in (source, source.with_suffix(".ffblocks"), source.with_suffix(".ffmodels")):
         if file.exists():
             shutil.copyfile(file, HERE / "Data/Made" / file.name)
+    # The tested lands of private homes, made on one computer (world/build_map.py --variant N) and copied there.
+    shelf = source.parent / "shelf"
+    if shelf.is_dir():
+        (HERE / "Data/Made/shelf").mkdir(exist_ok=True)
+        for file in shelf.iterdir():
+            if file.suffix in (".ffmap", ".ffblocks", ".ffmodels"):
+                shutil.copyfile(file, HERE / "Data/Made/shelf" / file.name)
 
 
 def library():

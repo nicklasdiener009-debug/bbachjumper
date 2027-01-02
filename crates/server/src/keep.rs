@@ -4,6 +4,7 @@
 //! to start this one program.
 
 use crate::files::{make_private, random, write_private};
+use crate::invite::Rights;
 use crate::owner::{Owner, Wish};
 use crate::program::Failed;
 use crate::run::{run, Speed, Stop};
@@ -33,13 +34,19 @@ found-at =
 # yes: only one team, for friends who play together. no: up to all teams of the world, each with its own code.
 one-team = no
 
+# yes: a new world is a private home: one team, and only who is invited comes in, also the first. Write names into
+# invite.txt while the server runs. It counts only when the world is made.
+private = no
+
 # A copy of the world is made once a day when nobody plays. So many are kept, 0 for none.
 copies = 7
 
 # The line of a lobby, for raids between worlds. Empty: only raids inside this world.
 lobby =
 ";
-const KNOWN: [&str; 6] = ["name", "port", "found-at", "one-team", "copies", "lobby"];
+const KNOWN: [&str; 7] = ["name", "port", "found-at", "one-team", "private", "copies", "lobby"];
+/// So long holds an invitation from `invite.txt`.
+const INVITED_HOURS: u32 = 72;
 
 /// It has to be looked at by somebody. Whatever starts this program should not start it again.
 const NEEDS_YOU: u8 = 4;
@@ -101,16 +108,21 @@ impl Settings {
         if places.len() > ff_protocol::MOST_PLACES {
             return Err(format!("found-at can't have more than {} places", ff_protocol::MOST_PLACES));
         }
-        let one_team = match self.get("one-team") {
-            "yes" => true,
-            "no" | "" => false,
-            other => return Err(format!("one-team is yes or no, not {other}")),
+        let yes = |name: &str| match self.get(name) {
+            "yes" => Ok(true),
+            "no" | "" => Ok(false),
+            other => Err(format!("{name} is yes or no, not {other}")),
         };
+        let private = yes("private")?;
+        let one_team = yes("one-team")?;
         Ok(Options {
             listen: SocketAddr::from((Ipv4Addr::UNSPECIFIED, port)),
             name: self.get("name").to_owned(),
             found_at: places,
             one_team,
+            private,
+            // Whatever the setting says today: a world that is private stays so.
+            by_invitation: true,
             lobby: Some(self.get("lobby").to_owned()).filter(|l| !l.is_empty()),
             round_maps: rounds.to_vec(),
             build: crate::program::build(),
@@ -143,29 +155,14 @@ pub fn keep(folder: &Path, mend: bool, stay: bool) -> Result<(), Failed> {
 /// no further without the team's new code. `sent_out.txt` says what was done, with those codes: nobody
 /// else may be left to read one.
 fn send_out(folder: &Path, desk: &Owner) {
-    let file = folder.join("send_out.txt");
-    // Left until it has rested: it may still be written, and whoever just came in is not known yet.
-    let written = fs::metadata(&file).and_then(|m| m.modified()).ok();
-    if written.and_then(|at| at.elapsed().ok()).is_none_or(|age| age < RESTED) {
-        return;
-    }
-    let Ok(bytes) = fs::read(&file) else { return };
-    // Editors of Windows write UTF-8 with a mark before it, and its older shell UTF-16.
-    let text = match bytes.strip_prefix(&[0xff, 0xfe]) {
-        Some(wide) => String::from_utf16_lossy(
-            &wide.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>(),
-        ),
-        None => String::from_utf8_lossy(&bytes).into_owned(),
-    };
-    let names: Vec<&str> =
-        text.trim_start_matches('\u{feff}').lines().map(str::trim).filter(|n| !n.is_empty()).collect();
-    if names.is_empty() || fs::remove_file(&file).is_err() {
+    let names = take_names(&folder.join("send_out.txt"));
+    if names.is_empty() {
         return;
     }
     let mut done = String::new();
-    for name in names {
-        let line = if desk.people().iter().any(|p| p.name == name) {
-            desk.wish(Wish::SendOut(name.to_owned()));
+    for name in &names {
+        let line = if desk.people().iter().any(|p| &p.name == name) {
+            desk.wish(Wish::SendOut(name.clone()));
             match new_code(desk, name) {
                 Some(code) => format!("{name} is sent out. Only with the code {code} they come back."),
                 None => format!("{name} is being sent out"),
@@ -178,6 +175,68 @@ fn send_out(folder: &Path, desk: &Owner) {
     }
     let note = folder.join("sent_out.txt");
     write_private(&note, done.as_bytes()).unwrap_or_else(|e| say(&format!("{}: {e}", note.display())));
+}
+
+/// The owner of a private home writes who may come into `invite.txt`, a name a line, while the server runs.
+/// `invited.txt` gets a line for each, which only that person can use, once.
+fn invite(folder: &Path, desk: &Owner, options: &Options, secret: &str) {
+    let names = take_names(&folder.join("invite.txt"));
+    if names.is_empty() {
+        return;
+    }
+    let mut done = String::new();
+    for name in &names {
+        let code_of =
+            |name: &str| desk.invited().into_iter().find(|i| i.name == name).map(|i| i.code.text().to_owned());
+        // A waiting invitation is renewed: its old code is dead.
+        let before = code_of(name);
+        desk.wish(Wish::Invite { name: name.clone(), rights: Rights::ALL, hours: INVITED_HOURS });
+        let code = (0..30).find_map(|_| {
+            std::thread::sleep(Duration::from_millis(100));
+            code_of(name).filter(|code| Some(code) != before.as_ref())
+        });
+        let Some(code) = code else {
+            done += &format!("{name} can't be invited: no private home, no name to play under, playing here, or 32 invitations wait\n");
+            continue;
+        };
+        let port = options.listen.port();
+        let places = std::iter::once(format!("{}:{port}", own_address())).chain(options.found_at.iter().cloned());
+        done += &format!("{name}, within {INVITED_HOURS} hours, one of:\n");
+        places.for_each(|place| done += &format!("    {place}#{secret}/{code}\n"));
+    }
+    say(&format!("invitations written for {} names", names.len()));
+    // The newest last: lines that are not handed on yet stay.
+    let note = folder.join("invited.txt");
+    let done = fs::read_to_string(&note).unwrap_or_default() + &done;
+    write_private(&note, done.as_bytes()).unwrap_or_else(|e| say(&format!("{}: {e}", note.display())));
+}
+
+/// The names in such a file, a line each. The file is taken away.
+fn take_names(file: &Path) -> Vec<String> {
+    // Left until it has rested: it may still be written, and whoever just came in is not known yet.
+    let written = fs::metadata(file).and_then(|m| m.modified()).ok();
+    if written.and_then(|at| at.elapsed().ok()).is_none_or(|age| age < RESTED) {
+        return vec![];
+    }
+    let Ok(bytes) = fs::read(file) else { return vec![] };
+    // Editors of Windows write UTF-8 with a mark before it, and its older shell UTF-16.
+    let text = match bytes.strip_prefix(&[0xff, 0xfe]) {
+        Some(wide) => String::from_utf16_lossy(
+            &wide.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>(),
+        ),
+        None => String::from_utf8_lossy(&bytes).into_owned(),
+    };
+    let names: Vec<String> = text
+        .trim_start_matches('\u{feff}')
+        .lines()
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .map(str::to_owned)
+        .collect();
+    if names.is_empty() || fs::remove_file(file).is_err() {
+        return vec![];
+    }
+    names
 }
 
 /// The server does it in its next moments, and then tells.
@@ -214,6 +273,9 @@ fn keep_on(folder: &Path, mend: bool, stop: &Stop) -> Result<(), String> {
     let mut options = settings.options(&rounds).map_err(|e| format!("{}: {e}", file.display()))?;
     let desk = Owner::default();
     options.desk = Some(desk.clone());
+    // The lands of private homes, so that one that was moved here opens.
+    let shelf = files(&folder.join("maps/shelf"), ".ffmap");
+    options.shelf = shelf.iter().map(|f| map(&content, f).map(Arc::new)).collect::<Result<Vec<_>, _>>()?;
 
     let (world, kept) = (folder.join("world"), folder.join("copies"));
     let (mut wait, mut mend, mut copied) = (Duration::from_secs(1), mend, false);
@@ -238,9 +300,11 @@ fn keep_on(folder: &Path, mend: bool, stop: &Stop) -> Result<(), String> {
                 let _ = fs::remove_file(folder.join(PROBLEM));
                 println!("{lines}");
                 let rest = if copies > 0 { stop.but_rest_at(Instant::now() + DAY) } else { stop.clone() };
+                let secret = server.invitation().split_once('#').map_or_else(String::new, |l| l.1.to_owned());
                 let running = std::thread::spawn(move || run(server, Speed::Real, None, &rest, None));
                 while !running.is_finished() {
                     send_out(folder, &desk);
+                    invite(folder, &desk, &options, &secret);
                     std::thread::sleep(Duration::from_millis(200));
                 }
                 match running.join() {
@@ -341,7 +405,11 @@ fn invitation(server: &Server, options: &Options) -> String {
         text += "\nFrom outside:\n";
         options.found_at.iter().for_each(|place| text += &format!("    {place}#{secret}\n"));
     }
-    text += "\nWhoever comes first founds a team. Its page \"Playing together\" then has a line for the others.\n";
+    text += if server.is_private() {
+        "\nA private home: write a name into invite.txt, and invited.txt gets the line for that person.\n"
+    } else {
+        "\nWhoever comes first founds a team. Its page \"Playing together\" then has a line for the others.\n"
+    };
     if let Some(line) = server.lobby_line() {
         text += &format!("\nFor the owner of the lobby:\n    {line}\n");
     }

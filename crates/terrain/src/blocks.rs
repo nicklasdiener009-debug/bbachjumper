@@ -90,6 +90,11 @@ impl Blocks {
         self
     }
 
+    /// The same in millimetres of the land, as the files of the map have it: what an engine draws from.
+    pub fn unscaled(&self) -> Self {
+        self.clone().at_scale(1)
+    }
+
     /// Like `new`, for places in steps of a land of this scale.
     pub(crate) fn scaled(kinds: Vec<String>, all: Vec<Block>, spots: Vec<Spot>, scale: i32) -> Result<Self, Bad> {
         let far = FAR_MM.saturating_mul(scale);

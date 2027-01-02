@@ -7,6 +7,7 @@
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
+#include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
@@ -128,6 +129,24 @@ void UFFLinkSubsystem::Begin()
 		How.map_size = Land.Num();
 		How.round_maps = Rounds.GetData();
 		How.round_map_count = Rounds.Num();
+		// The tested lands of private homes, where unreal/make.py found some. The library reads them at once.
+		const FString ShelfFolder = FPaths::ProjectDir() / TEXT("Data/Made/shelf");
+		TArray<FString> ShelfNames;
+		IFileManager::Get().FindFiles(ShelfNames, *(ShelfFolder / TEXT("*.ffmap")), true, false);
+		ShelfNames.Sort();
+		TArray<TArray<uint8>> ShelfPacks;
+		TArray<FfRoundMap> Shelf;
+		for (const FString& Name : ShelfNames)
+		{
+			TArray<uint8> Bytes;
+			if (FFileHelper::LoadFileToArray(Bytes, *(ShelfFolder / Name), FILEREAD_Silent) && !Bytes.IsEmpty())
+			{
+				ShelfPacks.Add(MoveTemp(Bytes));
+				Shelf.Add(FfRoundMap{ShelfPacks.Last().GetData(), size_t(ShelfPacks.Last().Num())});
+			}
+		}
+		How.shelf_maps = Shelf.GetData();
+		How.shelf_map_count = Shelf.Num();
 		Start = Lib.start_open(FF_CLIENT_VERSION, &How, Why, sizeof(Why));
 		if (!Start)
 		{
