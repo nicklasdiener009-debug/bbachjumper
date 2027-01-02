@@ -922,3 +922,38 @@ fn the_squares_of_a_team_are_what_a_walk_through_everything_finds() {
     }
     assert_eq!(marks(&s.b), []);
 }
+
+#[test]
+fn feet_go_where_the_land_falls_away() {
+    let mut s = Site::new();
+    let bench = machine(&s.c, "shaping_bench");
+    let feet = |s: &Site, ground: &dyn Ground, kind: &BuildKind, y| s.b.feet(&s.c, ground, kind, Pos::new(0, y, 0), 0);
+    assert_eq!(feet(&s, &FLAT, &bench, 0), [], "level land needs none");
+    assert_eq!(feet(&s, &FLAT, &bench, 39), []);
+    // On a slope of 20%, upon its highest corner: none there, and the longer the lower the land lies.
+    let slope = Slope(20);
+    let found = feet(&s, &slope, &bench, 500);
+    assert!(found.iter().all(|f| f.at.y + f.high_mm == 500 && f.at.y == slope.height(f.at.x, f.at.z)), "{found:?}");
+    assert!(found.iter().map(|f| f.high_mm).max() == Some(950) && found.len() >= 4, "{found:?}");
+    assert!(s.b.plan_block(&s.c, &slope, &[], US, HERE, &bench, Pos::new(0, 500, 0), 0).is_ok());
+    // A floor in place of the land carries it, and what rests on walls gets no posts through the room.
+    let path = structure(&s.c, "gravel_path"); // 4 x 0.1 x 4 m
+    for (x, z) in [(-2000, -2000), (2000, -2000), (-2000, 2000), (2000, 2000)] {
+        s.put(path.clone(), x, 0, z, 0);
+    }
+    assert_eq!(feet(&s, &FLAT, &bench, 100), []);
+    assert!(feet(&s, &FLAT, &bench, 600).iter().all(|f| f.high_mm == 500 && f.at.y == 100));
+    assert_eq!(feet(&s, &FLAT, &structure(&s.c, "plank_floor"), 3000), [], "a storey");
+}
+
+#[test]
+fn the_worst_place_says_why_it_is_too_steep() {
+    let s = Site::new();
+    let bench = machine(&s.c, "shaping_bench");
+    let steep = |slope, y| s.b.steep(&s.c, &Slope(slope), &bench, Pos::new(0, y, 0), 0);
+    assert_eq!(steep(20, 0), None);
+    let high = steep(40, 0).unwrap();
+    assert_eq!((high.at.x, high.at.y, high.rises_mm, high.most_mm), (2500, 1000, 1000, 500));
+    let low = steep(100, 2500).unwrap();
+    assert_eq!((low.at.x, low.rises_mm, low.most_mm), (-2500, -5000, -3000));
+}

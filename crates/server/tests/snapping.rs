@@ -6,7 +6,7 @@ mod clocked;
 mod common;
 
 use common::*;
-use ff_api::{BuildKind, EntityId, Ground};
+use ff_api::{BuildKind, EntityId, Ground, PlayerCommand, QuarterTurn};
 use ff_base::Pos;
 use ff_client_core::{key, Choice, Fingers, Shape};
 
@@ -56,4 +56,25 @@ fn two_players_snap_a_base_together() {
         let seen: Vec<_> = s.players[who].client.building().all().map(|(e, b)| (e, b.shape.clone())).collect();
         assert_eq!(seen, server);
     }
+}
+
+/// A machine that hangs over the land stands on the same feet for both.
+#[test]
+fn both_see_the_same_feet_under_a_machine() {
+    let mut s = Stage::with("feet", FAST, easy_content());
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    for item in ["plank", "timber_beam", "peg", "nail"] {
+        s.conjure(ada, &[item]);
+    }
+    let (start, content) = (s.players[ada].client.me().pos, s.players[ada].client.content().clone());
+    let (x, z) = (start.x, start.z + 5000);
+    let land = s.players[ada].client.land().height(x, z);
+    let kind = BuildKind::Machine { id: content.find_machine("chest").unwrap() };
+    s.act(ada, PlayerCommand::Place { kind, pos: Pos::new(x, land + 700, z), turn: QuarterTurn::new(0) });
+    let stands = |s: &Stage, who: usize, n| s.players[who].client.building().all().count() == n;
+    s.until(10, "the chest, for both", |s| [ada, bob].iter().all(|who| stands(s, *who, 1)));
+    let chest = s.players[bob].client.building().all().next().unwrap().0;
+    let feet = [ada, bob].map(|who| s.players[who].client.feet_of(chest));
+    assert!(!feet[0].is_empty() && feet[0] == feet[1], "{feet:?}");
+    assert!(feet[0].iter().all(|f| f.at.y + f.high_mm == land + 700 && f.high_mm > 300), "{feet:?}");
 }
