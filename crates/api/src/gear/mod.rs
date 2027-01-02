@@ -52,7 +52,9 @@ impl GearAct {
     /// Whether it can be done on an expedition, or by a raider in another world. What needs a workshop can't.
     pub fn away(&self) -> bool {
         match self {
-            Self::Craft { act } => matches!(act, CraftAct::Wear { .. }),
+            Self::Craft { act } => {
+                matches!(act, CraftAct::Wear { .. } | CraftAct::Second { .. } | CraftAct::Change {})
+            }
             Self::Keep { act } => matches!(act, KeepAct::Plate { .. }),
             _ => self.in_a_fight(),
         }
@@ -79,6 +81,8 @@ mod tests {
             },
             GearAct::Craft { act: CraftAct::Swap { piece: 3, socket: 1, part: 24 } },
             GearAct::Craft { act: CraftAct::Wear { piece: 3, on: true } },
+            GearAct::Craft { act: CraftAct::Second { piece: 3, on: true } },
+            GearAct::Craft { act: CraftAct::Change {} },
             GearAct::Craft { act: CraftAct::Refit { piece: 3, base: 385, work: [1, 2, 3, 4, 5, 6] } },
             GearAct::Keep { act: KeepAct::Plate { piece: 3, plate: 1 } },
             GearAct::Keep { act: KeepAct::Mend { piece: 3 } },

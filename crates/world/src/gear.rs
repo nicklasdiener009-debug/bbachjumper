@@ -14,6 +14,7 @@
 use crate::beasts::is_beast;
 use crate::commands::Who;
 use crate::guards::is_guard;
+use crate::kit::SECOND;
 use crate::strays::is_stray;
 use crate::World;
 pub use ff_api::Piece;
@@ -256,7 +257,9 @@ impl World {
         // flasks are worn in no place, but hang on the belt
         let flasks = pieces.iter().filter(|p| self.is_flask(p.item));
         let worn = self.worn_places(player).into_iter().map(|(_, n)| &pieces[n]);
-        let mut all = self.marked_own(player, worn.chain(flasks).copied());
+        // after what is worn, so that of two weapons the one in the hand comes first
+        let second = self.second(player).map(|n| &pieces[n]);
+        let mut all = self.marked_own(player, worn.chain(second).chain(flasks).copied());
         all.extend(self.head_pieces(player));
         all
     }
@@ -298,6 +301,9 @@ impl World {
         let Some(team) = self.players.get(player).map(|p| p.team) else { return };
         let kinds: Vec<ItemId> = kinds(&self.content).collect();
         let mut come = vec![];
+        // of two weapons that come along, the second waits again
+        let second = on.iter().filter(|p| weapon_of(&self.content, p.item).is_some()).nth(1).copied();
+        let mut waits = None;
         for &p in new {
             if self.unpack_head(player, &p) {
                 continue;
@@ -313,7 +319,10 @@ impl World {
             // it may have to take another tag here
             self.tag_pieces(player);
             let tag = self.pieces(player).last().map_or(0, |p| p.works.tag);
-            if on.iter().any(|o| (o.item, o.parts, o.works.tag) == (p.item, p.parts, p.works.tag)) {
+            let same = |o: &Piece| (o.item, o.parts, o.works.tag) == (p.item, p.parts, p.works.tag);
+            if second.as_ref().is_some_and(same) {
+                waits = Some(tag);
+            } else if on.iter().any(same) {
                 come.push(tag);
             }
             self.leave_the_best(player, p.item, false);
@@ -340,6 +349,10 @@ impl World {
             self.choose_if_none(player, tag);
         }
         self.take_off_missing(player);
+        if let Some(tag) = waits.filter(|tag| self.fights.tagged(player, *tag).is_some()) {
+            self.fights.kit_mut(player).on.insert(SECOND as u8, tag);
+            self.retune(player);
+        }
     }
 
     /// With `make`, what is missing is made from the bag, and armour that can't be had refuses the whole wish. Without,
@@ -516,7 +529,8 @@ impl World {
         }
         self.tag_pieces(who);
         let mut gone = vec![];
-        for tag in self.worn_places(who).into_iter().map(|(_, n)| self.pieces(who)[n].works.tag).collect::<Vec<_>>() {
+        let taken = self.worn_places(who).into_iter().map(|(_, n)| n).chain(self.second(who));
+        for tag in taken.map(|n| self.pieces(who)[n].works.tag).collect::<Vec<_>>() {
             let Some(n) = self.fights.tagged(who, tag) else { continue };
             let item = self.pieces(who)[n].item;
             if self.on_further(who, &self.pieces(who)[n]) {

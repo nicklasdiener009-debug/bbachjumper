@@ -86,6 +86,10 @@ impl Kits {
     }
 }
 
+/// The place in [`PLACES`] of a second weapon. What is in it is neither worn nor held: it counts for nothing until it
+/// is taken in hand.
+pub(crate) const SECOND: usize = 11;
+
 /// Where a piece of these goods is worn, see [`PLACES`]. `None`: it isn't, like a flask.
 pub(crate) fn place_of(content: &Content, item: ItemId) -> Option<usize> {
     if let Some((part, _)) = armour_of(content, item) {
@@ -139,7 +143,8 @@ impl Fights {
                     let piece = self.tagged(*id, *tag).map(|n| &self.pieces[id][n]);
                     let chosen = |p: &Piece| Some(content.made(p.item, p.parts)?.kind as u8 + CHOSEN_TOOLS);
                     piece.is_some_and(|p| {
-                        place_of(content, p.item) == Some(usize::from(*place)) || chosen(p) == Some(*place)
+                        let second = usize::from(*place) == SECOND && ff_combat::weapon_of(content, p.item).is_some();
+                        place_of(content, p.item) == Some(usize::from(*place)) || chosen(p) == Some(*place) || second
                     })
                 })
         };
@@ -252,7 +257,7 @@ impl World {
             };
             n.map(|n| (place, n))
         };
-        (0..PLACES.len()).filter_map(find).collect()
+        (0..PLACES.len()).filter(|place| *place != SECOND).filter_map(find).collect()
     }
 
     /// The pieces that a player has on, with their places.
@@ -294,6 +299,11 @@ impl World {
             kit.on.retain(|_, tag| pieces.is_some_and(|all| all.iter().any(|p| p.works.tag == *tag)));
         }
         let worn = self.worn_places(id);
+        // one piece can't be in the hand and wait as well
+        let in_hand = worn.iter().find(|(place, _)| *place == 0).map(|(_, n)| self.pieces(id)[*n].works.tag);
+        if let Some(kit) = self.fights.kits.of.get_mut(&id) {
+            kit.on.retain(|place, tag| usize::from(*place) != SECOND || in_hand != Some(*tag));
+        }
         let before = self.fights.tuned(id);
         let under = self.lasting(id);
         if worn.is_empty() && under.is_empty() {
