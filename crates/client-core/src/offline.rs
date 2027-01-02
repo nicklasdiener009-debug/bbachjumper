@@ -340,6 +340,10 @@ impl Offline {
             | PlayerCommand::DealEnd { .. }
             // Nor anything great that calls.
             | PlayerCommand::GiveToCall { .. }
+            // The lists are kept by the server.
+            | PlayerCommand::SavePacking { .. }
+            | PlayerCommand::Pack { .. }
+            | PlayerCommand::Unpack { .. }
             // Nor hands that hold a crank.
             | PlayerCommand::Crank { .. }
             | PlayerCommand::RobCart { .. }

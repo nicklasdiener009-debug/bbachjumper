@@ -2149,6 +2149,9 @@ impl View {
             | PlayerCommand::Repair { .. }
             | PlayerCommand::Quench { .. }
             | PlayerCommand::Release { .. }
+            | PlayerCommand::SavePacking { .. }
+            | PlayerCommand::Pack { .. }
+            | PlayerCommand::Unpack { .. }
             // Answered above.
             | PlayerCommand::Raise { .. }
             | PlayerCommand::PickUpPart {}

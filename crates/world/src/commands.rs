@@ -201,6 +201,7 @@ impl World {
         self.settle_crest(team);
         self.events.push((Audience::World {}, Event::Joined { player, name: name.into(), team }));
         self.tell_homecoming(player);
+        self.tell_packing(player);
         self.tell_absence(player, team);
         self.tell_contest(player);
         Ok(player)
@@ -577,6 +578,9 @@ impl World {
             PlayerCommand::OfferTrade { yard, offer } => self.offer_trade(who, yard, offer),
             PlayerCommand::RobCart { cart } => self.rob_cart(who, cart),
             PlayerCommand::RobStore { store } => self.rob_store(who, store),
+            PlayerCommand::SavePacking { list } => self.save_packing(who, list),
+            PlayerCommand::Pack { list, ref take } => self.pack_list(who, list, take),
+            PlayerCommand::Unpack { list, chest } => self.unpack_list(who, list, chest),
             PlayerCommand::DigCellar { floor } => self.dig_cellar(who, floor),
             PlayerCommand::SteerSpider { on } => self.steer_spider(who, on),
             PlayerCommand::TakeSpider { spider } => self.take_spider(who, spider),

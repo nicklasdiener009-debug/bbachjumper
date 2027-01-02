@@ -13,7 +13,8 @@ mod trip;
 
 pub use command::{
     crest_of, Axis, BuildKind, Command, Deeds, GearCode, Look, Marked, Piece, PlayerCommand, QuarterTurn, RaidSide,
-    Refusal, ServerCommand, CRESTS, DEAL_ASKED, DEAL_OFF, DEAL_STRUCK, MARK_KINDS, MOST_DEALT, MOST_MARKS, OWN_MAKER,
+    Refusal, ServerCommand, CRESTS, DEAL_ASKED, DEAL_OFF, DEAL_STRUCK, MARK_KINDS, MOST_DEALT, MOST_MARKS,
+    MOST_PACKING_LISTS, OWN_MAKER,
 };
 /// The structure that holds a river back, see `PlayerCommand::Sluice`; its sluice is set in steps of so many
 /// percent.
@@ -333,6 +334,9 @@ mod tests {
             (PlayerCommand::DealAgree { with: PlayerId(5), seen: 300 }, &[105, 5, 172, 2]),
             (PlayerCommand::DealEnd { with: PlayerId(5) }, &[106, 5]),
             (PlayerCommand::GiveToCall { item: ItemId(2), amount: 300 }, &[119, 2, 172, 2]),
+            (PlayerCommand::SavePacking { list: 2 }, &[132, 2]),
+            (PlayerCommand::Pack { list: 1, take: vec![Stack { item: ItemId(5), amount: 6 }] }, &[133, 1, 1, 5, 6]),
+            (PlayerCommand::Unpack { list: 1, chest: EntityId(7) }, &[134, 1, 7]),
             (PlayerCommand::Grow {}, &[120]),
             (PlayerCommand::Crank { machine: EntityId(300), on: true }, &[126, 172, 2, 1]),
         ];
@@ -342,7 +346,18 @@ mod tests {
         tags::<Aim>(2);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 120), (122, 123), (126, 126)],
+            &[
+                (19, 58),
+                (60, 62),
+                (76, 77),
+                (79, 86),
+                (88, 90),
+                (92, 109),
+                (111, 120),
+                (122, 123),
+                (126, 126),
+                (132, 134),
+            ],
         );
         golden(vec![
             (
@@ -528,6 +543,7 @@ mod tests {
                 Event::Raised { entity, pos: Pos::new(1, -1, 2), sign: RaiseSign::Hammered { left: 2 } },
                 &[108, 172, 2, 2, 1, 4, 3, 2],
             ),
+            (Event::PackingList { list: 1, goods: vec![(ItemId(5), 6)] }, &[144, 1, 1, 5, 6]),
             (
                 Event::BroughtHome { goods: vec![(ItemId(5), 200)], learnt: vec![UnlockId(7)], places: 4 },
                 &[102, 1, 5, 200, 1, 1, 7, 4],
@@ -627,7 +643,7 @@ mod tests {
             (Event::Served { item: ItemId(300) }, &[134, 172, 2]),
             (Event::Needy { drink: true, empty: false }, &[135, 1, 0]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 142)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 142), (144, 144)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);

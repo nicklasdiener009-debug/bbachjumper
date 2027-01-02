@@ -1,7 +1,7 @@
 use crate::gear::{BrewAct, CraftAct, KeepAct};
 use crate::{
     Aim, Arrival, Barter, DepositId, EntityId, Filter, GearAct, GroundAct, GuildAct, PlayerId, PortRef, RouteStop,
-    Signal, Size, TeamId, TripId,
+    Signal, Size, Stack, TeamId, TripId,
 };
 use ff_base::{wire_enum, wire_struct, Bad, Pos, Reader, Wire};
 use ff_content::{
@@ -349,6 +349,13 @@ wire_enum! {
         /// A raider takes from a chest or machine of the raided team what the sack still holds.
         /// The raider's client never learns what is in there, so the world chooses.
         61 RobStore { store: EntityId },
+        /// Keeps what is in the bag now as packing list `list`, below `MOST_PACKING_LISTS`. An empty bag clears it.
+        132 SavePacking { list: u8 },
+        /// Moves goods of that list from own chests in reach into the bag, all of them or none: no more of a kind than
+        /// the list asks for and the bag lacks. The client names the amounts it showed, so that nothing else goes in.
+        133 Pack { list: u8, take: Vec<Stack> },
+        /// Puts what the bag holds of that list, up to its amounts, into this own chest. What doesn't fit stays.
+        134 Unpack { list: u8, chest: EntityId },
         /// Digs a cellar under an own floor: a store that no other team is told of. From then on `Put` and `Take` at that
         /// floor fill and empty it. Raiders find it only by knocking on the floor, which is `RobStore` too.
         93 DigCellar { floor: EntityId },
@@ -458,6 +465,8 @@ impl PlayerCommand {
             | Self::AcceptOrder { .. }
             | Self::DeliverOrder { .. }
             | Self::GiveForWork { .. }
+            | Self::Pack { .. }
+            | Self::Unpack { .. }
             | Self::AskVillage { .. }
             | Self::Quench { .. } => true,
             // What is made or changed at a built workshop or vat, and a hand lent to a machine.
@@ -524,6 +533,7 @@ impl PlayerCommand {
             | Self::SteerSpider { .. }
             | Self::TakeSpider { .. }
             | Self::Pocket { .. }
+            | Self::SavePacking { .. }
             | Self::DropItems { .. }
             | Self::DealOffer { .. }
             | Self::DealAgree { .. }
@@ -544,6 +554,8 @@ impl PlayerCommand {
                 | Self::Pocket { .. }
                 | Self::Take { .. }
                 | Self::Put { .. }
+                | Self::Pack { .. }
+                | Self::Unpack { .. }
                 | Self::Arrange { .. }
                 | Self::Forge { .. }
                 | Self::Equip { .. }
@@ -695,6 +707,8 @@ impl Wire for Axis {
 
 /// So many kinds of goods fit into one lot of a trade.
 pub const MOST_DEALT: usize = 8;
+/// So many packing lists a player keeps.
+pub const MOST_PACKING_LISTS: u8 = 4;
 /// What `Event::Deal` says: somebody lays out goods for you, the goods have changed bags, it is off.
 pub const DEAL_ASKED: u8 = 0;
 pub const DEAL_STRUCK: u8 = 1;
