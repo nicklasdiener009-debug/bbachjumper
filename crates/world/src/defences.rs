@@ -526,7 +526,8 @@ impl World {
 
     pub(crate) fn is_free(&self, pos: Pos, factor: i32) -> bool {
         let mut free = true;
-        (&(&self.woods.cleared(&self.map), &self.skins), &self.building).solids(&body(pos, factor), &mut |_| free = false);
+        (&(&self.woods.cleared(&self.map), &self.skins), &self.building)
+            .solids(&body(pos, factor), &mut |_| free = false);
         free
     }
 

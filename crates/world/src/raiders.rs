@@ -451,7 +451,9 @@ impl World {
 
     pub(crate) fn within_reach(&self, who: Who, entity: EntityId) -> Result<(), Refusal> {
         let far = self.building.distance(&self.content, entity, who.pos).ok_or(Refusal::NoSuchThing {})?;
-        (far <= self.arm(who.id, HAND_REACH_MM) && !self.is_covered(who, entity)).then_some(()).ok_or(Refusal::TooFar {})
+        (far <= self.arm(who.id, HAND_REACH_MM) && !self.is_covered(who, entity))
+            .then_some(())
+            .ok_or(Refusal::TooFar {})
     }
 
     /// Within reach, and no wall is in the way of hand and eye. A client that says otherwise lies.

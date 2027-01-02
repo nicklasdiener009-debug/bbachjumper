@@ -174,7 +174,9 @@ fn as_before(n: u16, later: &mut [u16]) -> u16 {
 fn machine_before(n: u16) -> MachineId {
     static LATER: std::sync::OnceLock<Vec<u16>> = std::sync::OnceLock::new();
     let later = LATER.get_or_init(|| {
-        ["deep_shaft", "blending_vat", "hand_crank", "hedgeweaver"].map(|m| content().find_machine(m).unwrap().0).to_vec()
+        ["deep_shaft", "blending_vat", "hand_crank", "hedgeweaver"]
+            .map(|m| content().find_machine(m).unwrap().0)
+            .to_vec()
     });
     MachineId(as_before(n, &mut later.clone()))
 }
