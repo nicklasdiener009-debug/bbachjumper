@@ -286,7 +286,7 @@ def well(t, x, z):
 
 
 def _well(t, x, z):
-    t.spot("spring", x + t.moved[0], z + t.moved[1])                               # its water is there to drink
+    t.spot("spring", x + t.moved[0], z + t.moved[1] - .9)                          # drunk over the rim: no hand reaches in
     for a, b, wide, deep in ((0, .8, 1.9, .3), (0, -.8, 1.9, .3), (.8, 0, .3, 1.3), (-.8, 0, .3, 1.3)):
         t.at("stone", x + a, z + b, wide, deep, 0, .9)
     for a in (-.85, .85):
@@ -327,7 +327,7 @@ def town(t):
         house(t, x, z, wide, deep, door, 3.6)
     for x, z in ((-12, -6), (-6, -10), (6, -10), (12, -6), (-13, 6), (13, 6)):
         stall(t, x, z)
-    well(t, 0, -5)
+    well(t, 0, -12.5)                                      # clear of the great clock's old foundations
     for x, z in ((-8, 8), (8, 8), (-18, -4), (18, -4), (0, -18)):
         with t.model("place_lamp_post", x, z):
             t.at("timber", x, z, .2, .2, 0, 3.0)

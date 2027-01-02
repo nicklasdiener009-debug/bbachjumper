@@ -988,9 +988,11 @@ def stand_marks(parts, shaped):
     head, cm, ground, home, water, props, (standing, spots), models = parts
     cm, ground, standing, models = cm.copy(), ground.copy(), list(standing), list(models)
     axis = np.arange(N) * CELL - SIZE / 2
-    for number, (name, site) in enumerate(shaped["marks"].items()):
+    # A thing that stands in several places lists them under "at", and comes last.
+    each = [(name, site, place) for name, site in shaped["marks"].items() for place in site.get("at", [(site.get("x"), site.get("z"))])]
+    for number, (name, site, (x, z)) in enumerate(each):
         mark, old = marks.MARKS[name](), cm / 100
-        x, z, level = site["x"], site["z"], site["level"]
+        level = site["level"]
         far = pack.hypot(axis[None, :] - x, axis[:, None] - z)
         if level and name != "oak_mill":                                        # its bank came with the brook
             near = far < level + 14
