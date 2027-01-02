@@ -1909,6 +1909,8 @@ impl Slow {
             }
             // Only for showing: the two are never compared with it.
             SiteChange::Arrange { .. } => unreachable!("no run makes it"),
+            // Limits of stores have a test of their own.
+            SiteChange::SetStoreLimit { .. } => unreachable!("no run makes it"),
             // Ropes have a test of their own.
             SiteChange::Wire { .. } | SiteChange::SetSignal { .. } => unreachable!("no run makes it"),
             SiteChange::SetRank { entity, rank } => {
@@ -2317,6 +2319,8 @@ impl Slow {
             }
             // Only for showing: the two are never compared with it.
             SiteChange::Arrange { .. } => unreachable!("no run makes it"),
+            // Limits of stores have a test of their own.
+            SiteChange::SetStoreLimit { .. } => unreachable!("no run makes it"),
             // Ropes have a test of their own.
             SiteChange::Wire { .. } | SiteChange::SetSignal { .. } => unreachable!("no run makes it"),
             SiteChange::SetRank { entity, rank } => {

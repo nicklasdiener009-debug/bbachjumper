@@ -123,6 +123,7 @@ commands (`crates/api`), in fixed steps.
 | Photo mode | `SetPhoto` in `unreal/Source/FFPlayer/Private/FFPlayerController.cpp` |
 | Made only at a bench | `at_its_bench` in `crates/world/src/abbey.rs`, `AT` in `content/source/build.py` |
 | Order of the bag and chests | `Arrange` in `crates/world/src/commands.rs`, `Bag::arrange`, `SiteChange::Arrange` in `crates/factory`; test `crates/server/tests/chests.rs` |
+| Limits on what a store takes | `PlayerCommand::SetStoreLimit`, `SiteChange::SetStoreLimit`, `Store::limits` in `crates/factory/src/node.rs`, wish `limit` in `crates/client-lib/src/real.rs` (no page shows it yet); two players: `crates/server/tests/chests.rs` |
 | Splitting a stack of the bag, laying things down | `Bag::split`, `drop_from_bag` in `crates/world/src/parcels.rs` (at home a parcel of the team), `drop_items` in `round.rs` (expedition) |
 | Subtitles | the ear keeps what was heard (`Ear::take_heard`), words `news.caption_<sound>` in `crates/menus/text/news.json` |
 | Pictures in the menus, and the player's figure | `assets/source/models/fine/menu_pictures.py` and `figure_pictures.py`, shown by `crates/menus/src/look.rs` and `figure.rs` |

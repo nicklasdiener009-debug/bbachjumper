@@ -322,6 +322,13 @@ impl Site {
         })
     }
 
+    pub(crate) fn limits(&self, entity: EntityId) -> &[(Option<ItemId>, u32)] {
+        match self.node(entity).ok().map(|n| &self.nodes[n].what) {
+            Some(What::Store(s)) => &s.limits,
+            _ => &[],
+        }
+    }
+
     pub(crate) fn worked(&self, entity: EntityId) -> Option<u8> {
         match &self.nodes[self.node(entity).ok()?].what {
             What::Works(w) if w.work > 0 => w.share.percent(self.floor.clock.now),

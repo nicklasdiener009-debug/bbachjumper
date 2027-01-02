@@ -207,6 +207,10 @@ impl Offline {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::SetFilter { entity, port, filter })
             }
+            PlayerCommand::SetStoreLimit { entity, item, most } => {
+                let (site, entity) = one(view, entity)?;
+                (site, SiteChange::SetStoreLimit { entity, item, most })
+            }
             PlayerCommand::Upgrade { entity } => {
                 let (site, entity) = one(view, entity)?;
                 (site, SiteChange::Upgrade { entity })

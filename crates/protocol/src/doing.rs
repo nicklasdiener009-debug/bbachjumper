@@ -120,6 +120,7 @@ impl Doing {
             | SetSpeed { entity, .. }
             | SetRank { entity, .. }
             | SetFilter { entity, .. }
+            | SetStoreLimit { entity, .. }
             | SetSignal { entity, .. }
             | Wire { to: entity, .. }
             | ResetPin { entity }

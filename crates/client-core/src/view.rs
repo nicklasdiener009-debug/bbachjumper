@@ -1879,6 +1879,7 @@ impl View {
             }
             PlayerCommand::SetSpeed { entity, .. }
             | PlayerCommand::SetFilter { entity, .. }
+            | PlayerCommand::SetStoreLimit { entity, .. }
             | PlayerCommand::SetSignal { entity, .. } => {
                 self.touch(*entity, self.build_reach())?;
             }

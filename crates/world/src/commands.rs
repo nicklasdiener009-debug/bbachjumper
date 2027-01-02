@@ -469,6 +469,9 @@ impl World {
                 self.set_from(who, entity, SiteChange::SetSpeed { entity, speed }, self.build_reach(who.id))
             }
             PlayerCommand::ResetPin { entity } => self.reset_pin(who, entity),
+            PlayerCommand::SetStoreLimit { entity, item, most } => {
+                self.set(who, entity, SiteChange::SetStoreLimit { entity, item, most })
+            }
             PlayerCommand::SetFilter { entity, port, ref filter } => {
                 let change = SiteChange::SetFilter { entity, port, filter: filter.clone() };
                 self.set_from(who, entity, change, self.build_reach(who.id))

@@ -13,7 +13,7 @@ use crate::site::{
     flows_or_lies, idle_machine, is_solid, junction, machine, new_node, pattern, works, Built, Plan, Site,
 };
 use crate::Flows;
-use ff_api::{Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, TeamId, MOST_ARRANGED};
+use ff_api::{Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, TeamId, MOST_ARRANGED, MOST_LIMITS};
 use ff_base::{Bad, Reader, Wire};
 use ff_content::{
     Content, Craft, Guild, ItemId, Lines, MachineId, MachineKind, Marks, RecipeId, TransportId, TransportKind,
@@ -320,8 +320,18 @@ impl Site {
         // Networks whose fires burn lower than they could.
         let nets = (0..self.nets.len()).map(|k| &self.nets[k]).filter(|n| !n.members.is_empty() && !n.stale);
         let spared: BTreeMap<_, _> = nets.filter(|n| n.spared > 0).map(|n| (n.id, n.spared)).collect();
+        let limited: BTreeMap<EntityId, Vec<(Option<ItemId>, u32)>> = self
+            .built
+            .iter()
+            .filter_map(|(entity, b)| {
+                let Built::Node(n) = b else { return None };
+                let What::Store(s) = &self.nodes[*n].what else { return None };
+                (!s.limits.is_empty()).then(|| (*entity, s.limits.clone()))
+            })
+            .collect();
         // Each of these lists stands after the ones before it, if need be empty ones.
-        let after_wrought = !spared.is_empty();
+        let after_spared = !limited.is_empty();
+        let after_wrought = !spared.is_empty() || after_spared;
         let after_ropes = !wrought.is_empty() || after_wrought;
         let after_muffled = !self.ropes.is_empty() || after_ropes;
         let after_water = !muffled.is_empty() || after_muffled;
@@ -403,6 +413,9 @@ impl Site {
         }
         if after_wrought {
             spared.put(out);
+        }
+        if after_spared {
+            limited.put(out);
         }
     }
 
@@ -626,6 +639,9 @@ impl Site {
         }
         if r.left() > 0 {
             site.read_spared(r)?;
+        }
+        if r.left() > 0 {
+            site.read_limits(content, r)?;
         }
         // The content may have taken the last rope of one that was on.
         for n in 0..site.nodes.len() {
@@ -886,7 +902,7 @@ impl Site {
     /// How far the fires of each network are turned down.
     fn read_spared(&mut self, r: &mut Reader) -> Result<(), Bad> {
         let mut list = read::<BTreeMap<EntityId, u8>>(r)?;
-        check(!list.is_empty())?;
+        check(!list.is_empty() || r.left() > 0)?;
         for k in 0..self.nets.len() {
             let net = &mut self.nets[k];
             // Free places have an id too: that of entity 0.
@@ -899,6 +915,23 @@ impl Site {
             }
         }
         check(list.is_empty())
+    }
+
+    fn read_limits(&mut self, content: &Content, r: &mut Reader) -> Result<(), Bad> {
+        let list = read::<BTreeMap<EntityId, Vec<(Option<ItemId>, u32)>>>(r)?;
+        check(!list.is_empty() || r.left() > 0)?;
+        for (entity, limits) in list {
+            let n = match self.built.get(&entity) {
+                Some(Built::Node(n)) => *n,
+                _ => return Err(Bad::Value),
+            };
+            let What::Store(s) = &mut self.nodes[n].what else { return Err(Bad::Value) };
+            let rising = limits.windows(2).all(|w| w[0].0 < w[1].0);
+            let known = limits.iter().all(|l| l.0.is_none_or(|i| content.item(i).is_some()));
+            check(s.slots > 0 && !limits.is_empty() && limits.len() <= MOST_LIMITS && rising && known)?;
+            s.limits = limits;
+        }
+        Ok(())
     }
 
     /// Who made some machines with which master works, and how far they are refined.

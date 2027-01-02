@@ -14,7 +14,7 @@ use crate::share::Share;
 use crate::tally::Tally;
 use crate::signals;
 use crate::slab::Slab;
-use ff_api::{Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, Stack, TeamId, MOST_ARRANGED};
+use ff_api::{Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, Stack, TeamId, MOST_ARRANGED, MOST_LIMITS};
 use ff_base::TICKS_PER_SECOND;
 use ff_content::{
     Content, Craft, Flow, Form, Guild, ItemId, Lines, Machine, MachineId, MachineKind, Port, PortKind, RecipeId,
@@ -83,6 +83,7 @@ pub struct Site {
 /// A change that has been checked completely and can't fail any more.
 pub enum Plan {
     Arrange(u32, Vec<ItemId>),
+    Limit(u32, Option<ItemId>, Option<u32>),
     Node(EntityId, Box<Node>),
     Part(u32, Slots, Box<What>),
     Belt {
@@ -333,7 +334,7 @@ fn storage(m: &Machine) -> What {
         slots => {
             let later = STORES_SINCE.contains(&m.id.as_str());
             let tank = Tank { litres: m.tank_l, ..Tank::default() };
-            What::Store(Store { slots, items: vec![], later, draw: m.power_w, tank, order: vec![] })
+            What::Store(Store { slots, items: vec![], later, draw: m.power_w, tank, order: vec![], limits: vec![] })
         }
     }
 }
@@ -778,6 +779,20 @@ impl Site {
                     return Err(Refusal::Invalid {});
                 }
                 Ok(Plan::Arrange(n, order.clone()))
+            }
+            SiteChange::SetStoreLimit { entity, item, most } => {
+                let n = self.node(*entity)?;
+                let What::Store(s) = &self.nodes[n].what else { return Err(Refusal::NotPossibleHere {}) };
+                if s.slots == 0 {
+                    return Err(Refusal::NotPossibleHere {});
+                }
+                let solid = |i: ItemId| content.item(i).is_some_and(|i| i.form == Form::Solid);
+                let listed = s.limits.iter().any(|l| l.0 == *item);
+                let full = most.is_some() && !listed && s.limits.len() >= MOST_LIMITS;
+                if !item.is_none_or(solid) || (most.is_none() && !listed) || full {
+                    return Err(Refusal::Invalid {});
+                }
+                Ok(Plan::Limit(n, *item, *most))
             }
             SiteChange::SetRank { entity, rank } => {
                 let n = self.node(*entity)?;
@@ -1282,6 +1297,20 @@ impl Site {
                 self.repace(n);
                 self.floor.clock.call(n, next);
                 out
+            }
+            Plan::Limit(n, item, most) => {
+                if let What::Store(s) = &mut self.nodes[n].what {
+                    let at = s.limits.binary_search_by_key(&item, |e| e.0);
+                    match (at, most) {
+                        (Ok(i), Some(m)) => s.limits[i].1 = m,
+                        (Ok(i), None) => drop(s.limits.remove(i)),
+                        (Err(i), Some(m)) => s.limits.insert(i, (item, m)),
+                        (Err(_), None) => {}
+                    }
+                }
+                // What waits on a belt may fit now.
+                self.floor.clock.call(n, next);
+                vec![]
             }
             Plan::Arrange(n, order) => {
                 if let What::Store(s) = &mut self.nodes[n].what {

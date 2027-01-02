@@ -324,6 +324,12 @@ impl Factory {
         self.site_of(entity)?.counted(entity)
     }
 
+    /// The limits a player has set on a store: see `PlayerCommand::SetStoreLimit`. Empty for all
+    /// other things.
+    pub fn limits(&self, entity: EntityId) -> &[(Option<ItemId>, u32)] {
+        self.site_of(entity).map_or(&[], |s| s.limits(entity))
+    }
+
     /// The items that stand first when the goods of a store are shown, as the players arranged
     /// them; empty for everything else.
     pub fn order(&self, entity: EntityId) -> &[ItemId] {

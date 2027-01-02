@@ -2319,6 +2319,17 @@ fn commands(client: &Client, wish: &Value) -> Result<Vec<PlayerCommand>, &'stati
             };
             PlayerCommand::SetFilter { entity: entity()?, port, filter }
         }
+        "limit" => {
+            let item = match wish["item"].as_str() {
+                Some(i) => Some(content.find_item(i).ok_or("invalid")?),
+                None => None,
+            };
+            let most = match &wish["most"] {
+                Value::Null => None,
+                most => Some(most.as_u64().and_then(|m| u32::try_from(m).ok()).ok_or("invalid")?),
+            };
+            PlayerCommand::SetStoreLimit { entity: entity()?, item, most }
+        }
         "new_round" => {
             let to = wish["to"].as_u64().and_then(|e| u32::try_from(e).ok()).map(EntityId).ok_or("invalid")?;
             let stop = |yard, load| RouteStop { yard, load, only: None, via: vec![], wait: None };

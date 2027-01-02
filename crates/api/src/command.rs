@@ -202,6 +202,10 @@ wire_enum! {
         17 ResetPin { entity: EntityId },
         /// What the exit `port` of a sorter lets through.
         18 SetFilter { entity: EntityId, port: u8, filter: Filter },
+        /// The most a store takes of a good; `item` `None` for every good without a number of its own,
+        /// so that `Some(0)` there keeps everything else out. `most` `None` lifts the limit. What is in
+        /// the store stays, and hands and belts are stopped alike.
+        123 SetStoreLimit { entity: EntityId, item: Option<ItemId>, most: Option<u32> },
         /// When a clutch of a shaft line opens by itself: 1 first, up to 3, and 0 never.
         49 SetRank { entity: EntityId, rank: u8 },
         /// Ties a signal rope between two things of the team, or cuts it. From a store, tank, belt or machine to a

@@ -1150,3 +1150,36 @@ fn made_left_and_arrived_are_counted_apart() {
     assert!(l.f.counted(EntityId(2)).unwrap().whole);
     assert_eq!(l.loaded().counted(EntityId(3)).unwrap().arrived, 0, "counting starts anew after loading");
 }
+
+/// A store takes no more of a good than its limit says, from hands and belts alike, and keeps
+/// what it has. The limit is saved.
+#[test]
+fn a_store_takes_no_more_than_its_limit() {
+    let mut l = Lab::new();
+    l.machine(1, "chest");
+    l.machine(2, "chest");
+    let (ore, nail) = (l.item("iron_ore"), l.item("nail"));
+    let limit = |item, most| SiteChange::SetStoreLimit { entity: EntityId(2), item, most };
+    l.put(1, "iron_ore", 30).unwrap();
+    l.change(limit(Some(ore), Some(5)));
+    l.change(limit(None, Some(0)));
+    assert_eq!(l.put(2, "nail", 1), Err(Refusal::NoRoom {}), "nothing else");
+    assert_eq!(l.put(2, "iron_ore", 6), Err(Refusal::NoRoom {}));
+    l.belt(3, (1, 1), (2, 0), 20).unwrap();
+    l.run(40 * 20);
+    assert_eq!(l.count(2, "iron_ore"), 5);
+    assert_eq!(l.loaded().limits(EntityId(2)), [(None, 0), (Some(ore), 5)]);
+    // A wider limit wakes what waits on the belt.
+    l.change(limit(Some(ore), Some(8)));
+    l.run(40 * 20);
+    assert_eq!(l.count(2, "iron_ore"), 8);
+    l.change(limit(Some(ore), Some(2)));
+    assert_eq!(l.count(2, "iron_ore"), 8, "what is in it stays");
+    l.change(limit(None, None));
+    l.put(2, "nail", 1).unwrap();
+    assert_eq!(l.try_change(limit(Some(nail), None)), Err(Refusal::Invalid {}), "there is none");
+    assert_eq!(
+        l.try_change(SiteChange::SetStoreLimit { entity: EntityId(3), item: None, most: Some(1) }),
+        Err(Refusal::NotPossibleHere {})
+    );
+}

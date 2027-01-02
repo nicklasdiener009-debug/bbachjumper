@@ -1591,6 +1591,11 @@ impl Client {
         self.factory(entity)?.0.view(&self.view.content, entity)
     }
 
+    /// The limits set on a store of the own team: see `PlayerCommand::SetStoreLimit`.
+    pub fn store_limits(&self, entity: EntityId) -> Vec<(Option<ItemId>, u32)> {
+        self.factory(entity).map_or(vec![], |(f, _)| f.limits(entity).to_vec())
+    }
+
     /// What a lever, watcher or signal gate says, and what hangs on it. The same for whatever has a switch.
     pub fn signals(&self, entity: EntityId) -> Option<Signals> {
         self.factory(entity)?.0.signals(entity)

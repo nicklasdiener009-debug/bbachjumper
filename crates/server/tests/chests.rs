@@ -117,3 +117,38 @@ fn an_arranged_chest_and_bag_lose_nothing_and_stay_arranged() {
     assert_eq!(s.players[ada].client.order(chest), order);
     assert_eq!(slots(&s, ada), arranged);
 }
+
+/// One limits a chest, the other is stopped by it: both see the same limit, and it is still there
+/// after the server has come back.
+#[test]
+fn a_limit_on_a_chest_holds_for_both_players() {
+    let mut s = Stage::new("store_limit", FAST);
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    s.conjure(ada, &["plank", "peg", "brick"]);
+    let at = s.players[ada].client.me().pos;
+    let place = s.players[ada].placing("chest", at.x + 4000, at.z);
+    let chest = s.build(ada, place);
+    let plank = s.players[ada].item("plank");
+    s.act(ada, PlayerCommand::SetStoreLimit { entity: chest, item: Some(plank), most: Some(3) });
+    s.until(10, "Bob sees the limit", |s| {
+        s.players[bob].client.store_limits(chest) == [(Some(plank), 3)]
+    });
+    s.conjure(bob, &["plank"]);
+    let put = s.players[bob].put(chest, "plank", 4);
+    s.players[bob].client.send(put);
+    let put = s.players[bob].put(chest, "plank", 3);
+    s.act(bob, put);
+    s.until(10, "three of them", |s| [ada, bob].iter().all(|p| s.players[*p].inside(chest, "plank") == 3));
+    // The copies are compared with the server once a second.
+    s.run(180);
+    s.assert_mirrors(ada, 1);
+    s.assert_mirrors(bob, 1);
+    s.players.clear();
+    s.server.take();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    s.start(open());
+    let cy = s.join("Ada", 0);
+    s.until(30, "the limit is kept", |s| {
+        s.players[cy].client.store_limits(chest) == [(Some(plank), 3)]
+    });
+}
