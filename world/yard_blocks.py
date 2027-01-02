@@ -15,8 +15,8 @@ import numpy as np
 import abbey_blocks
 import pack
 
-# The abbey's kinds and, for the caves, a rock.
-KINDS = [*abbey_blocks.KINDS, "crag"]
+# The abbey's kinds, for the caves a rock, and what carries buildings (marks.py).
+KINDS = [*abbey_blocks.KINDS, "crag", "ledge"]
 # A thing on the ground reaches this far into it, or a hollow shows light under it.
 ROOT = .3
 
