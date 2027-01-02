@@ -550,6 +550,8 @@ pub struct View {
     pub waking: (Option<EntityId>, Vec<(EntityId, Pos)>),
     pub deals: Vec<ff_protocol::DealSeen>,
     pub works: Vec<ff_protocol::WorkSeen>,
+    /// The team's shelf of blueprints, as the server last told it: name and text.
+    pub team_blueprints: BTreeMap<String, String>,
     /// Who struck this player down the last time.
     pub fell_by: Option<PlayerId>,
     pub notes: Vec<Note>,
@@ -665,6 +667,7 @@ impl View {
             waking: Default::default(),
             deals: Vec::new(),
             works: Vec::new(),
+            team_blueprints: BTreeMap::new(),
             fell_by: None,
             notes: vec![],
             asked: BTreeMap::new(),
@@ -701,6 +704,7 @@ impl View {
         (self.ground, self.rod) = Default::default();
         self.deals.clear();
         self.works.clear();
+        self.team_blueprints.clear();
         self.talk.alarms.clear();
         self.learned += 1;
     }
@@ -1795,9 +1799,12 @@ impl View {
     fn hands_free(&self, command: &PlayerCommand) -> bool {
         // Who steers a spider has eyes and hands for nothing else.
         if self.walker.crawls.is_some() {
-            use PlayerCommand::{CancelSignUp, Creep, Mark, Move, SignUp, SteerSpider, Unmark};
+            use PlayerCommand::{
+                CancelSignUp, Creep, DropBlueprint, Mark, Move, ShareBlueprint, SignUp, SteerSpider, Unmark,
+            };
             return matches!(command, Move { .. } | Creep { .. } | SteerSpider { on: false })
-                || matches!(command, Mark { .. } | Unmark { .. } | SignUp { .. } | CancelSignUp {});
+                || matches!(command, Mark { .. } | Unmark { .. } | SignUp { .. } | CancelSignUp {})
+                || matches!(command, ShareBlueprint { .. } | DropBlueprint { .. });
         }
         use PlayerCommand::{
             CancelSignUp, Creep, Draw, Fight, Move, SetCrest, SetLook, Sheathe, SignUp, StopCrafting, StopGathering,
@@ -1812,6 +1819,8 @@ impl View {
             | CancelSignUp {}
             | PlayerCommand::WakeAt { .. }
             | SetCrest { .. }
+            | PlayerCommand::ShareBlueprint { .. }
+            | PlayerCommand::DropBlueprint { .. }
             | PlayerCommand::Aim { .. }
             | SetLook { .. } => true,
             Draw {} | Sheathe {} => !self.lies() && self.armed == matches!(command, Sheathe {}),
@@ -2136,6 +2145,8 @@ impl View {
             | PlayerCommand::SetCrest { .. }
             | PlayerCommand::Aim { .. } => {}
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => {}
+            // The server's shelf.
+            PlayerCommand::ShareBlueprint { .. } | PlayerCommand::DropBlueprint { .. } => {}
             PlayerCommand::SetLook { look } => {
                 ff_api::Look::from_bytes(look.bytes()).ok_or(Refusal::Invalid {})?;
             }

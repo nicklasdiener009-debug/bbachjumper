@@ -340,6 +340,10 @@ wire_enum! {
         47 Mark { x: i32, z: i32, kind: u8 },
         /// Anybody of the team may take a mark away.
         48 Unmark { mark: EntityId },
+        /// Puts a blueprint on the team's shelf, over the one of the same name.
+        129 ShareBlueprint { name: String, text: String },
+        /// Anybody of the team may take one down.
+        130 DropBlueprint { name: String },
         /// Puts a barter offer on a cart yard of the own team, within reach, or takes it off.
         /// Carts of other teams with a stop there swap goods as it says.
         50 OfferTrade { yard: EntityId, offer: Option<Barter> },
@@ -519,6 +523,8 @@ impl PlayerCommand {
             | Self::Forge { .. }
             | Self::Mark { .. }
             | Self::Unmark { .. }
+            | Self::ShareBlueprint { .. }
+            | Self::DropBlueprint { .. }
             | Self::SetCrest { .. }
             | Self::SetLook { .. }
             | Self::SteerSpider { .. }
@@ -704,6 +710,11 @@ pub const DEAL_OFF: u8 = 2;
 pub const MARK_KINDS: u8 = 3;
 /// A team has at most so many marks.
 pub const MOST_MARKS: usize = 20;
+/// A team's shelf holds so many blueprints, each of a text and a name of at most so many bytes.
+pub const MOST_TEAM_BLUEPRINTS: usize = 12;
+pub const LONGEST_TEAM_BLUEPRINT: usize = 6 * 1024;
+/// Forty letters of four bytes.
+pub const LONGEST_BLUEPRINT_NAME: usize = 160;
 
 /// How something stands: 0 to 3 quarter turns, see `Pos::quarter_turns`. Other bytes are
 /// refused.

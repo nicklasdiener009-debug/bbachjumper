@@ -148,6 +148,7 @@ commands (`crates/api`), in fixed steps.
 | Ways round walls and buildings for what walks by itself | `crates/animals/src/way.rs` (stairs and floors: `way/climb.rs`); wild game `animals/src/wild.rs` |
 | Power: how a network is weighed, shafts that slip (lines and rings, `slip.rs`), one answer for a power page | `crates/factory/src/power.rs`, `slip.rs`, `network.rs`; ask `network` in `crates/client-lib/src/glance.rs`; two players: `both_read_how_the_shafts_stand` in `crates/client-lib/tests/two_players.rs` |
 | Belts and shafts that come along by themselves, copies pulled into rows, machines lined up by their openings (`line_up`) | `crates/hands/src/join.rs`, `repeated` in `tool.rs` |
+| The team's shelf of blueprints | `crates/world/src/shelf.rs`, own ones `crates/client-lib/src/shelf.rs`, two teams in `crates/server/tests/shelf.rs` |
 | Materials for a plan out of a chest (use key) | `fetches` in `crates/client-core/src/hands.rs` |
 | Junction into a belt, a whole line anew, a sample's settings | `crates/hands/src/onto.rs`, undone in `crates/client-core/src/work.rs` |
 | Moving what stands, one belt for a whole row | `crates/hands/src/moving.rs`, `along_the_row` in `tool.rs`, carried out by `crates/client-core/src/work.rs` |

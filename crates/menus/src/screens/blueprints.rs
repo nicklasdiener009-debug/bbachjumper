@@ -183,7 +183,10 @@ impl Blueprints {
                 let r = kit.card(ui, on, ui.scope_id().with(id), name, kind);
                 let p = ui.painter();
                 kit.write_in(p, on.min + vec2(12.0, 5.0), on.width() - 20.0, name, BODY, TEXT, Weight::Bold);
-                let pieces = kit.words.with("blueprints.pieces", &[("n", &kit.words.number(num(&e["pieces"]), 0))]);
+                let mut pieces = kit.words.with("blueprints.pieces", &[("n", &kit.words.number(num(&e["pieces"]), 0))]);
+                if yes(&e["team"]) {
+                    pieces = format!("{pieces}, {}", kit.say("blueprints.team"));
+                }
                 kit.write(
                     p,
                     pos2(on.left() + 12.0, on.bottom() - 6.0),
@@ -201,6 +204,30 @@ impl Blueprints {
         if let Some(id) = chosen {
             (self.chosen, self.sure, self.over) = (id, 0, 0);
             *next = Next::Ask;
+        }
+    }
+
+    /// One of the team's shelf: build it, keep a copy of it, or take it down.
+    fn of_team(&mut self, ui: &mut Ui, kit: &Kit, keys: &BTreeMap<String, String>, mut place: Rect, next: &mut Next) {
+        let about = self.about["chosen"].clone();
+        kit.write(ui.painter(), place.left_top(), Align2::LEFT_TOP, text_of(&about["name"]), BODY, HEAD, Weight::Bold);
+        let mut foot = cut_bottom(&mut place, 40.0);
+        let build = cut_right(&mut foot, 180.0);
+        let readable = !yes(&about["unreadable"]);
+        if kit.button_at(ui, build, &kit.say("blueprints.build"), Kind::Main, readable).clicked() {
+            let turn = keys.get("build_rotate").map_or("R", String::as_str);
+            let words = kit.words.with("blueprints.built", &[("turn", turn)]);
+            *next = Next::Then(json!({"do": "blueprint_hold", "id": self.chosen}), words);
+        }
+        let keep = cut_left(&mut foot, 160.0);
+        let on = yes(&self.about["keeps"]) && readable;
+        if kit.button_at(ui, keep, &kit.say("blueprints.keep"), Kind::Plain, on).clicked() {
+            *next = Next::Wish(json!({"do": "blueprint_take", "text": about["text"]}));
+        }
+        let down = cut_left(&mut foot, 170.0);
+        if kit.button_at(ui, down, &kit.say("blueprints.take_down"), Kind::Plain, true).clicked() {
+            *next = Next::Wish(json!({"do": "blueprint_unshare", "id": self.chosen}));
+            (self.chosen, self.sure, self.named_for) = (0, 0, 0);
         }
     }
 
@@ -252,6 +279,10 @@ impl Blueprints {
             return;
         }
         let can = yes(&self.about["keeps"]);
+        if yes(&about["team"]) {
+            self.of_team(ui, kit, keys, place, next);
+            return;
+        }
         let mut row = cut_top(&mut place, 36.0);
         let rename = cut_right(&mut row, 110.0);
         let entered = field(ui, kit, row, &mut self.name, "blueprints.name", LONGEST_NAME);
@@ -275,6 +306,11 @@ impl Blueprints {
         let share = cut_left(&mut foot, 160.0);
         if kit.button_at(ui, share, &kit.say("blueprints.share"), Kind::Plain, true).clicked() {
             *next = Next::Want(Want::Copy(text_of(&about["text"]).to_owned()));
+        }
+        let mut above = cut_bottom(&mut place, 40.0);
+        let give = cut_left(&mut above, 220.0);
+        if kit.button_at(ui, give, &kit.say("blueprints.give"), Kind::Plain, readable).clicked() {
+            *next = Next::Wish(json!({"do": "blueprint_share", "id": self.chosen}));
         }
         let delete = cut_left(&mut foot, 170.0);
         let sure = self.sure == self.chosen;

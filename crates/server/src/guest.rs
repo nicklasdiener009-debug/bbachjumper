@@ -281,6 +281,8 @@ pub struct Guest {
     /// What it was last told about trading face to face.
     deals: Vec<DealSeen>,
     works: Vec<ff_protocol::WorkSeen>,
+    /// The team's shelf as it was last told, by name.
+    shelf: BTreeMap<String, String>,
     unlocks: usize,
     told: Option<TeamNews>,
     /// The finds, as it was told.
@@ -441,6 +443,22 @@ fn deals_for(world: &World, player: PlayerId) -> Vec<DealSeen> {
         they_agreed: d.they_agreed,
     })
     .collect()
+}
+
+impl Guest {
+    /// What changed on the team's shelf since it was last told, one message for each.
+    fn tell_shelf(&mut self, world: &World, out: &mut Vec<ServerMessage>) {
+        if world.team_blueprints(self.team).eq(self.shelf.iter()) {
+            return;
+        }
+        let now: BTreeMap<String, String> =
+            world.team_blueprints(self.team).map(|(n, t)| (n.clone(), t.clone())).collect();
+        let gone = self.shelf.keys().filter(|n| !now.contains_key(*n));
+        out.extend(gone.map(|name| ServerMessage::TeamBlueprint { name: name.clone(), text: String::new() }));
+        let new = now.iter().filter(|(n, t)| self.shelf.get(*n) != Some(*t));
+        out.extend(new.map(|(name, text)| ServerMessage::TeamBlueprint { name: name.clone(), text: text.clone() }));
+        self.shelf = now;
+    }
 }
 
 fn works_seen(world: &World) -> Vec<ff_protocol::WorkSeen> {
@@ -804,6 +822,7 @@ impl Guest {
             waking: Default::default(),
             deals: Vec::new(),
             works: Vec::new(),
+            shelf: BTreeMap::new(),
             unlocks: 0,
             told: None,
             old_machines: old_machines(None, None),
@@ -1048,6 +1067,7 @@ impl Guest {
             self.works.clone_from(&works);
             out.push(ServerMessage::Works { list: works });
         }
+        self.tell_shelf(world, &mut out);
         out.extend(ServerMessage::answers(std::mem::take(&mut self.answers)));
         let events = news.events.iter().filter(|(to, event)| self.may_know(game, me, to, event));
         out.extend(ServerMessage::events(events.map(|(_, e)| fights::as_told(e, self.player)).collect()));

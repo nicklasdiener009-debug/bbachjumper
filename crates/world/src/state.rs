@@ -174,11 +174,13 @@ const SCALE: u32 = 83;
 const WORKS: u32 = 88;
 /// Coins the shop has taken. Only there once somebody has bought.
 const RETIRED: u32 = 93;
+/// The teams' shelves of blueprints. Only there once something was put on one.
+const SHELVES: u32 = 97;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 77] = [
+const LAYOUTS: [(u32, u16); 78] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -256,6 +258,7 @@ const LAYOUTS: [(u32, u16); 77] = [
     (CRANKS, 1),
     (SCALE, 1),
     (RETIRED, 1),
+    (SHELVES, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -383,6 +386,7 @@ impl World {
             !self.cranks.is_empty(),
             self.scale() != 1 || self.small().next().is_some(),
             self.retired > 0,
+            !self.shelves.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -483,6 +487,7 @@ impl World {
             HOUR => self.hour.put(out),
             WORKS => self.built.put(out),
             RETIRED => self.retired.put(out),
+            SHELVES => self.shelves.put(out),
             NEEDS => self.needs.put(out),
             WAKING => self.waking.put(out),
             DEALS => self.deals.put(out),
@@ -578,6 +583,7 @@ impl World {
         let needs = parts.remove(&(NEEDS, 0));
         let built = parts.remove(&(WORKS, 0));
         let retired = parts.remove(&(RETIRED, 0));
+        let shelves = parts.remove(&(SHELVES, 0));
         let waking = parts.remove(&(WAKING, 0));
         let deals = parts.remove(&(DEALS, 0));
         let mut part =
@@ -746,6 +752,9 @@ impl World {
         }
         if let Some(bytes) = retired {
             world.retired = read("money", bytes, None, Wire::get)?;
+        }
+        if let Some(bytes) = shelves {
+            world.shelves = read("team blueprints", bytes, None, Wire::get)?;
         }
         if let Some(bytes) = folk {
             world.folk = read("folk", bytes, names, Wire::get)?;
@@ -1022,6 +1031,9 @@ impl World {
         self.outlines_fit()?;
         if !self.traces_fit() {
             return Err("traces: they don't fit to the rest".into());
+        }
+        if !self.shelves_fit() {
+            return Err("team blueprints: too many or too long".into());
         }
         if !self.marks_fit() {
             return Err("marks: they don't fit to the rest".into());
