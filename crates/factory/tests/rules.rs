@@ -1131,3 +1131,22 @@ fn the_last_piece_of_fuel_breaks_no_pin() {
     assert_eq!(l.breaks_after(2, 1000), None);
     assert_eq!((l.state(2), l.state(1)), (State::NoPower, State::NoFuel));
 }
+
+/// Made, left and arrived are three counts. What leaves a mine arrives a belt's length later.
+#[test]
+fn made_left_and_arrived_are_counted_apart() {
+    let mut l = Lab::new();
+    l.machine(1, "water_wheel");
+    l.extractor(2, "mine_head_1", "iron_ore", 100).unwrap();
+    l.machine(3, "chest");
+    l.shaft(4, (1, 0), (2, 1)).unwrap();
+    l.belt(5, (2, 0), (3, 0), 20).unwrap();
+    l.run(20 * 20);
+    let (mine, chest) = (l.f.counted(EntityId(2)).unwrap(), l.f.counted(EntityId(3)).unwrap());
+    let (made, left) = (mine.made.unwrap(), mine.left);
+    assert!(left > 0 && made >= left && chest.arrived < left, "made {made}, left {left}, arrived {}", chest.arrived);
+    assert_eq!((chest.made, mine.whole, chest.arrived), (None, false, l.count(3, "iron_ore")));
+    l.run(6 * 60 * 20);
+    assert!(l.f.counted(EntityId(2)).unwrap().whole);
+    assert_eq!(l.loaded().counted(EntityId(3)).unwrap().arrived, 0, "counting starts anew after loading");
+}

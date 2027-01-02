@@ -5,6 +5,7 @@ use crate::clock::{Clock, NEVER};
 use crate::fields::{self, Bed};
 use crate::power::Pin;
 use crate::share::Share;
+use crate::tally::Tally;
 use crate::slab::Slab;
 use crate::Flows;
 use ff_api::{Deposit, EntityId, Filter, PlayerId, Signal, TeamId};
@@ -411,6 +412,8 @@ pub struct Works {
     pub job: Job,
     pub run: Run,
     pub share: Share,
+    /// What it has made of its first product, for showing.
+    pub made: Tally,
 }
 
 /// What only some machines have to look after.
@@ -734,6 +737,7 @@ impl Floor {
     fn take(&mut self, belt: u32) -> Option<ItemId> {
         let b = &mut self.belts[belt];
         let item = b.pop(self.clock.now);
+        b.got.add(self.clock.now, 1);
         if std::mem::take(&mut b.waiting) {
             self.clock.call(b.from, b.free());
         }
@@ -743,6 +747,7 @@ impl Floor {
         let b = &mut self.belts[belt];
         let was_empty = b.first().is_none();
         b.push(item, self.clock.now);
+        b.sent.add(self.clock.now, 1);
         if was_empty {
             self.clock.call(b.to, b.ready());
         }
@@ -1018,6 +1023,7 @@ impl Works {
             }
             let made: Vec<u32> = self.outputs.iter().enumerate().map(|(i, p)| self.makes(i, p.per)).collect();
             let more = self.gives_more();
+            self.made.add(now, made.first().copied().unwrap_or(0));
             if self.extra_every > 0 && self.outputs.len() > 1 {
                 self.extras = if more { 0 } else { self.extras + 1 };
             }

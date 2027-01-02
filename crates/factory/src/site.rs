@@ -11,6 +11,7 @@ use crate::node::{
 use crate::pipes::Main;
 use crate::power::{Net, Pin};
 use crate::share::Share;
+use crate::tally::Tally;
 use crate::signals;
 use crate::slab::Slab;
 use ff_api::{Deposit, EntityId, Filter, PlayerId, PortRef, Refusal, Signal, SiteChange, Stack, TeamId, MOST_ARRANGED};
@@ -204,6 +205,7 @@ pub fn works(watts: u32) -> Works {
         job: Job::Idle,
         run: Run::default(),
         share: Share::default(),
+        made: Tally::default(),
     }
 }
 
@@ -1164,6 +1166,7 @@ impl Site {
                 node.fit(content, self.floor.clock.now);
                 if let What::Works(w) = &mut node.what {
                     w.share = Share::starting(self.floor.clock.now);
+                    w.made = Tally::starting(self.floor.clock.now);
                 }
                 let n = self.nodes.insert(*node);
                 self.built.insert(entity, Built::Node(n));
@@ -1172,7 +1175,9 @@ impl Site {
                 vec![]
             }
             Plan::Belt { entity, kind, ends: [from, to], travel, gap } => {
-                let at = self.floor.belts.insert(Belt::new(travel, gap, from.node, to.node));
+                let mut belt = Belt::new(travel, gap, from.node, to.node);
+                (belt.sent, belt.got) = (Tally::starting(self.floor.clock.now), Tally::starting(self.floor.clock.now));
+                let at = self.floor.belts.insert(belt);
                 self.nodes[from.node].outs[from.slot] = at;
                 self.nodes[to.node].ins[to.slot] = at;
                 self.built.insert(entity, Built::Belt { at, kind, from: from.port, to: to.port });
@@ -1243,7 +1248,9 @@ impl Site {
                     (first, ta, (ends[0], out_slot, from), (n, slots[0], into), behind),
                 ] {
                     let mut new = Belt::new(travel, gap, from_end.0, to_end.0);
-                    left.extend(new.take_over(goods, self.floor.clock.now));
+                    let now = self.floor.clock.now;
+                    (new.sent, new.got) = (Tally::starting(now), Tally::starting(now));
+                    left.extend(new.take_over(goods, now));
                     let at = self.floor.belts.insert(new);
                     self.nodes[from_end.0].outs[from_end.1] = at;
                     self.nodes[to_end.0].ins[to_end.1] = at;
@@ -1259,6 +1266,7 @@ impl Site {
             Plan::Refit(n, mut node, out) => {
                 if let What::Works(w) = &mut node.what {
                     w.share = Share::starting(self.floor.clock.now);
+                    w.made = Tally::starting(self.floor.clock.now);
                 }
                 self.nodes[n] = *node;
                 self.repace(n);
@@ -1268,6 +1276,7 @@ impl Site {
             Plan::Recipe(n, mut works) => {
                 let out = to_stacks(held(&self.nodes[n], true));
                 works.share = Share::starting(self.floor.clock.now);
+                works.made = Tally::starting(self.floor.clock.now);
                 self.nodes[n].what = What::Works(*works);
                 self.nodes[n].parked.clear();
                 self.repace(n);

@@ -2,6 +2,7 @@
 
 use crate::belt::Belt;
 use crate::node::{boosts, effects, fastest, Job, Kind, Node, Part, What, Works, NONE};
+use crate::Counted;
 use crate::site::{each_held, held, ports_of, to_stacks, Built, Site};
 use crate::{PipeView, View};
 use ff_api::EntityId;
@@ -293,6 +294,32 @@ impl Site {
                 Built::Shaft { .. } => {}
             }
         }
+    }
+
+    pub(crate) fn counted(&self, entity: EntityId) -> Option<Counted> {
+        let node = &self.nodes[self.node(entity).ok()?];
+        let now = self.floor.clock.now;
+        let made = match &node.what {
+            What::Works(w) => Some(w.made.over(now)),
+            _ => None,
+        };
+        let sum = |belts: &[u32], got: bool| {
+            belts.iter().filter(|b| **b != NONE).fold((0, u64::MAX), |(n, span): (u32, u64), b| {
+                let belt = &self.floor.belts[*b];
+                let (more, over) = if got { belt.got.over(now) } else { belt.sent.over(now) };
+                (n + more, span.min(over))
+            })
+        };
+        let ((left, out_span), (arrived, in_span)) = (sum(&node.outs, false), sum(&node.ins, true));
+        let span = made.map_or(u64::MAX, |m| m.1).min(out_span).min(in_span);
+        let span = if span == u64::MAX { 0 } else { span };
+        Some(Counted {
+            made: made.map(|m| m.0),
+            left,
+            arrived,
+            ticks: span as u32,
+            whole: span >= crate::tally::WHOLE,
+        })
     }
 
     pub(crate) fn worked(&self, entity: EntityId) -> Option<u8> {

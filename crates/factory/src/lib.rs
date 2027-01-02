@@ -46,6 +46,7 @@ mod node;
 mod pipes;
 mod power;
 mod share;
+mod tally;
 mod sharing;
 mod signals;
 mod site;
@@ -180,6 +181,20 @@ pub struct PipeView {
     pub litres: u32,
 }
 
+/// See `Factory::counted`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counted {
+    /// Pieces of its first product that came out of finished runs; `None` for what makes nothing.
+    pub made: Option<u32>,
+    /// Items it put on belts, and items that arrived to it from belts.
+    pub left: u32,
+    pub arrived: u32,
+    /// Over how many ticks, and whether that is the whole five minutes. Until then the numbers
+    /// are those of the start and no rate should be read from them.
+    pub ticks: u32,
+    pub whole: bool,
+}
+
 #[derive(Clone)]
 pub struct Factory {
     sites: Vec<Site>,
@@ -300,6 +315,13 @@ impl Factory {
     /// everything else.
     pub fn worked(&self, entity: EntityId) -> Option<u8> {
         self.site_of(entity)?.worked(entity)
+    }
+
+    /// What a thing has made, sent on and received in the last five minutes; three things that are
+    /// not the same, since a full store gives a burst and a blocked exit holds goods back. Only
+    /// for showing, like `worked`. `None` for what is no machine or junction.
+    pub fn counted(&self, entity: EntityId) -> Option<Counted> {
+        self.site_of(entity)?.counted(entity)
     }
 
     /// The items that stand first when the goods of a store are shown, as the players arranged
