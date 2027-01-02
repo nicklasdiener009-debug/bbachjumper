@@ -13,7 +13,7 @@ import zlib
 
 SIZE = 16
 # Hue in degrees: how much of the strength of a colour stays, how far it turns, how light it gets. In between it goes smoothly.
-HUES = [(0, 1.02, 0, 1.0), (28, 1.0, 1, 1.0), (42, .96, 0, 1.0), (56, .76, -1, 1.0), (85, .74, -5, 1.0), (115, .74, -8, .98), (150, .86, -3, 1.0),
+HUES = [(0, 1.02, 0, 1.0), (28, 1.0, 1, 1.0), (42, .96, 0, 1.0), (56, .80, 1, 1.0), (85, .80, 4, 1.0), (115, .80, 2, .98), (150, .90, 0, 1.0),
         (185, 1.0, 3, 1.0), (212, .90, -3, 1.0), (240, .86, -10, 1.0), (290, .85, 0, 1.0), (360, 1.02, 0, 1.0)]
 # Where black ends, and what the dark and the light parts lean to. sRGB, 0 to 1.
 BLACK = (.040, .038, .040)
