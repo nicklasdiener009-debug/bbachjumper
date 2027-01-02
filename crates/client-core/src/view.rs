@@ -848,8 +848,8 @@ impl View {
         let feet = |o: &Other| Pos::new(o.feet[0] as i32, o.feet[1] as i32, o.feet[2] as i32);
         let others = self.others.iter().map(feet);
         let ours = |v: &&Vehicle| v.team == self.team || v.rider.is_some();
-        let vehicles = self.vehicles.iter().filter(ours).map(|v| ff_animals::body(v.pos));
-        others.chain([self.walker.pos]).map(ff_players::body).chain(vehicles).collect()
+        let vehicles = self.vehicles.iter().filter(ours).map(|v| ff_animals::body(v.pos, self.land.scale()));
+        others.chain([self.walker.pos]).map(|at| ff_players::body(at, self.land.scale())).chain(vehicles).collect()
     }
 
     pub fn count(&self, item: ItemId) -> u32 {
@@ -1116,7 +1116,7 @@ impl View {
         match &self.walker.riding {
             Some(r) if r.entity == v.entity => {
                 (v.feet, v.pos, v.rider) = (self.walker.feet(), self.walker.pos, self.player);
-                (v.heading, v.speed, v.rider_away) = (r.gait.heading, r.gait.mm_per_s(), false);
+                (v.heading, v.speed, v.rider_away) = (r.gait.heading, r.gait.mm_per_s(self.land.scale()), false);
             }
             // Got off a moment ago.
             _ if v.rider == self.player => v.rider = None,
@@ -1132,22 +1132,23 @@ impl View {
     /// Whether a horse or hand cart can be put here, and what it costs.
     fn new_vehicle(&self, kind: TransportId, pos: Pos) -> Result<Amounts, Refusal> {
         let known = self.content.transport(kind).ok_or(Refusal::NoSuchThing {})?;
-        if ff_animals::body(pos).distance(self.walker.pos) > BUILD_REACH_MM {
+        if ff_animals::body(pos, self.land.scale()).distance(self.walker.pos) > BUILD_REACH_MM {
             return Err(Refusal::TooFar {});
         }
         self.may(|u| u.transports.contains(&kind))?;
         if !ff_animals::is_mount(&self.content, kind) {
             return Err(Refusal::NotPossibleHere {});
         }
-        let limits =
-            ff_animals::Rules::new(&self.content).map_err(|_| Refusal::NotPossibleHere {})?.limits(&self.content, kind);
+        let limits = ff_animals::Rules::new(&self.content, self.land.scale())
+            .map_err(|_| Refusal::NotPossibleHere {})?
+            .limits(&self.content, kind);
         let pos =
             ff_animals::put_down(&self.content, &limits, kind, pos, &*self.land).ok_or(Refusal::NotPossibleHere {})?;
-        let space = ff_animals::body(pos);
-        let free = self.vehicles.iter().all(|v| !ff_animals::body(v.pos).overlaps(&space));
+        let space = ff_animals::body(pos, self.land.scale());
+        let free = self.vehicles.iter().all(|v| !ff_animals::body(v.pos, self.land.scale()).overlaps(&space));
         if !free
             || !ff_animals::fits(pos, &limits, &*self.land, &(&self.cleared(), &self.building))
-            || !ff_animals::free_way(self.walker.pos, pos, &(&self.cleared(), &self.building))
+            || !ff_animals::free_way(self.walker.pos, pos, self.land.scale(), &(&self.cleared(), &self.building))
         {
             return Err(Refusal::Blocked {});
         }
@@ -1176,7 +1177,7 @@ impl View {
         let far = if mount {
             !ff_animals::in_reach(me, v.pos, &*self.land)
         } else {
-            ff_animals::body(v.pos).distance(me) > reach
+            ff_animals::body(v.pos, self.land.scale()).distance(me) > reach
         };
         // On an expedition only whoever brought it may, and the server says so.
         Some(if mount && v.hound.is_some() || v.hound.is_none() && matches!(command, PlayerCommand::Heel { .. }) {
@@ -1337,7 +1338,7 @@ impl View {
         let parcel = self.parcels.get(&entity)?;
         // As in the world: what has been built over it counts as a part of it.
         let mut far = parcel.pos.distance(self.walker.pos);
-        self.building.solids(&ff_players::body(parcel.pos), &mut |b| far = far.min(b.distance(self.walker.pos)));
+        self.building.solids(&ff_players::body(parcel.pos, 1), &mut |b| far = far.min(b.distance(self.walker.pos)));
         let there = parcel.items.iter().find(|i| i.0 == item).map_or(0, |i| i.1);
         Some(if far > HAND_REACH_MM {
             Err(Refusal::TooFar {})
@@ -1977,7 +1978,7 @@ impl View {
                 self.hold(fodder, self.most(costs) as u32)?;
             }
             PlayerCommand::DrinkWater {} => {
-                if self.round.is_some() || !ff_players::at_water(self.walker.pos, &*self.land) {
+                if self.round.is_some() || !ff_players::at_water(self.walker.pos, self.walker.factor(&self.land), &*self.land) {
                     return Err(Refusal::NotPossibleHere {});
                 }
                 if self.needs.1 >= 100 {
@@ -2114,7 +2115,7 @@ impl View {
                 if self.round.is_some() {
                     return Err(Refusal::NotPossibleHere {});
                 }
-                if self.walker.riding.is_some() || ff_players::swims(self.walker.pos, &*self.land) {
+                if self.walker.riding.is_some() || ff_players::swims(self.walker.pos, self.walker.factor(&self.land), &*self.land) {
                     return Err(Refusal::Busy {});
                 }
                 if self.waiting_spider().is_none() {

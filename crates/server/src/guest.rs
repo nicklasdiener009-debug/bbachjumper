@@ -1336,6 +1336,7 @@ impl Guest {
         let world = &game.world;
         let (mut new, mut places) = (Vec::new(), Vec::new());
         let mut before = std::mem::take(&mut self.mounts);
+        let scale = world.map().scale();
         for (entity, m) in world.animals().all() {
             let old = before.remove(&entity);
             // Everybody knows where the own horses are, to find them again.
@@ -1343,13 +1344,13 @@ impl Guest {
                 before.extend(old.map(|o| (entity, o)));
                 continue;
             }
-            let near = m.team == self.team || ff_animals::body(m.pos).distance(me.pos) <= LOOK_INTO_MM;
+            let near = m.team == self.team || ff_animals::body(m.pos, scale).distance(me.pos) <= LOOK_INTO_MM;
             let open = near && world.animals().may_open(entity, self.team).is_ok();
             let place = MountPlace {
                 entity,
                 pos: m.pos,
                 heading: m.gait.heading,
-                speed: m.gait.mm_per_s().clamp(i16::MIN.into(), i16::MAX.into()) as i16,
+                speed: m.gait.mm_per_s(scale).clamp(i16::MIN.into(), i16::MAX.into()) as i16,
                 rider: m.rider,
                 rider_away: m.rider.and_then(|p| world.players().get(p)).is_some_and(|p| !p.here),
                 health_pct: world.animals().health_pct(world.content(), entity),

@@ -262,10 +262,10 @@ pub struct World {
 impl World {
     /// Refused only for content in which a number is missing.
     pub fn new(content: Arc<Content>, map: Arc<Map>, seed: u64) -> Result<Self, LoadError> {
-        let animals = Animals::new(ff_animals::Rules::new(&content)?);
+        let animals = Animals::new(ff_animals::Rules::new(&content, map.scale())?);
         let carts = Carts::new(&content)?;
         let factory = Factory::new(&content, map.sites());
-        let fights = Fights::new(&content)?;
+        let fights = Fights::new(&content, map.scale())?;
         let sites = Sites::new(&map);
         let hours = RaidHours::new(&content)?;
         let wild = wild::wild(&content, &map, seed);
@@ -528,6 +528,14 @@ impl World {
     /// How many players a team can have.
     pub fn most_players(&self) -> usize {
         self.number("team_most_players", 4) as usize
+    }
+    /// Steps of a place in one millimetre of the landscape and of everybody tall.
+    pub(crate) fn scale(&self) -> i32 {
+        self.map.scale()
+    }
+    /// Steps of a place in one millimetre of this player. Everybody else who walks the world is tall.
+    pub(crate) fn factor(&self, player: PlayerId) -> i32 {
+        self.players.get(player).map_or(self.scale(), |p| p.size.factor(self.scale()))
     }
     /// From the balance files. The other number is for a content that lacks it.
     pub(crate) fn number(&self, id: &str, else_: u64) -> u64 {

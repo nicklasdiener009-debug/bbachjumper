@@ -857,6 +857,30 @@ pub fn wagons(content: Content) -> Script {
     s
 }
 
+/// A cart that has worn its way between two yards, and nothing else.
+pub fn tracks(content: Content) -> Script {
+    let mut s = Script::new(content.clone());
+    s.server(ServerCommand::Started { epoch: 1 });
+    let ada = s.join("Ada", 0);
+    // Carts come in the second stage.
+    s.buy_unlocks(ada, 0, None);
+    s.end_stage(ada, 0);
+    s.buy_unlocks(ada, 0, None);
+    let start = s.map.start(TeamId(0));
+    let at = move |x: i32, z: i32| (start.x + x * 100, start.z + z * 100);
+    let route = carts(&mut s, ada, &at);
+    let kind = s.transport("cart");
+    let cost = s.content.transport(kind).unwrap().build_cost.clone();
+    s.get_all(ada, &cost);
+    s.act(ada, PlayerCommand::AssignCart { route, kind });
+    // something of the most common goods, as in every kept world
+    s.get(ada, s.item("plank"), 5);
+    s.go_on_with(content);
+    s.run(150 * STEPS_PER_SECOND);
+    assert!(s.game.world.tracks_around(start, 200_000, TeamId(0)).next().is_some());
+    s
+}
+
 /// The home of one team, which nobody raids.
 pub fn private(content: Content) -> Script {
     let mut s = Script::new(content.clone());

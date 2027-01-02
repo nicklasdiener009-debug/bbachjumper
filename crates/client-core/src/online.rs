@@ -394,7 +394,7 @@ impl Online {
             held: Input::default(),
             ahead: VecDeque::new(),
             then: None,
-            fights: Fights::new(&view.content)?,
+            fights: Fights::new(&view.content, view.land.scale())?,
             words: (0, 0),
             times: Times::default(),
             others: BTreeMap::new(),
@@ -404,7 +404,7 @@ impl Online {
             carts: BTreeMap::new(),
             game: BTreeMap::new(),
             game_told: 0,
-            rules: Rules::new(&view.content)?,
+            rules: Rules::new(&view.content, view.land.scale())?,
             mirrors: BTreeMap::new(),
             asked: BTreeMap::new(),
             sent_sites: BTreeSet::new(),
@@ -917,7 +917,7 @@ impl Online {
                     return self.broken(view, Reason::Lost);
                 }
                 let places = list.iter().map(|b| b.pos).chain([you.pos]);
-                if !motion.possible() || !places.into_iter().all(|p| view.in_the_world(p)) {
+                if !motion.possible(view.land.scale()) || !places.into_iter().all(|p| view.in_the_world(p)) {
                     self.impossible(view);
                 } else {
                     self.bodies(view, step, your_move, &you, list.0);
@@ -1236,7 +1236,7 @@ impl Online {
             let (x, y, z) = r.rest;
             (r.entity, Gait { heading: r.heading, speed: r.speed, x, y, z, up: r.up })
         });
-        let ride = ride.filter(|(_, gait)| gait.possible());
+        let ride = ride.filter(|(_, gait)| gait.possible(view.land.scale()));
         let then = self.seen_until(your_move).map(|a| (a.pos, a.motion, a.ride));
         let crawls = you.crawls.then(|| view.spider_pace());
         if then == Some((you.pos, motion, ride)) && crawls == view.walker.crawls {

@@ -9,7 +9,6 @@ use ff_api::{Audience, BuildKind, DamSign, EntityId, Event, Refusal, TeamId, MIL
 use ff_base::{wire_struct, Pos, STEPS_PER_SECOND};
 use ff_building::{Kind, Shape};
 use ff_content::{MachineId, Source, StructureId};
-use ff_terrain::Map;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -154,7 +153,7 @@ impl World {
         let (point, level, fall) = wheel.water?;
         let held = u64::from(held);
         // On water of one level, what has more of it left to run before it gets lower is upstream.
-        let above = if Map::same_level(level, dam.level) { fall >= dam.fall } else { level > dam.level };
+        let above = if self.map.same_level(level, dam.level) { fall >= dam.fall } else { level > dam.level };
         let pct = if above {
             dam.above.get(&point)?;
             held * self.number("dam_pond_gain_pct", 60) / 100

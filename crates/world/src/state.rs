@@ -551,18 +551,19 @@ impl World {
             return Err("core: a number is out of range".into());
         }
         let c = Arc::clone(&world.content);
-        world.players = read("players", part(PLAYERS, 0)?, names, |r| Players::read(&c, r))?;
+        let scale = world.scale();
+        world.players = read("players", part(PLAYERS, 0)?, names, |r| Players::read(&c, scale, r))?;
         // The reader already gives today's numbers, so progress needs no table of its own.
         let now = world.tick();
         world.progress = read("progress", part(PROGRESS, 0)?, names, |r| Progress::read(&c, now, r))?;
         world.building = read("building", part(BUILDING, 0)?, names, |r| Building::read(&c, r))?;
-        let rules = Rules::new(&c)?;
+        let rules = Rules::new(&c, world.scale())?;
         world.animals = read("animals", part(ANIMALS, 0)?, names, |r| Animals::read(rules, &c, next_entity, r))?;
         world.carts = read("carts", part(CARTS, 0)?, names, |r| Carts::read(&c, next_entity, now, r))?;
         let new = world.hours.clone();
         world.hours = read("raids", part(RAIDS, 0)?, names, |r| new.read(now, r))?;
         if let Ok(bytes) = part(FIGHTS, 0) {
-            world.fights = read("fights", bytes, None, |r| Fights::read(&c, step, r))?;
+            world.fights = read("fights", bytes, None, |r| Fights::read(&c, scale, step, r))?;
         }
         if let Some(bytes) = gear {
             read("gear", bytes, None, |r| world.fights.read_gear(r))?;

@@ -31,6 +31,7 @@ fn record() {
     record_web();
     record_goals();
     record_tools();
+    record_tracks();
     record_private();
 }
 
@@ -85,8 +86,7 @@ fn record_tools() {
 #[test]
 #[ignore = "writes into tests/saves"]
 fn record_tracks() {
-    let files = keep::files_of_today();
-    save(play(|| Content::from_files(&files).unwrap()).0, &files);
+    save(crate::play::tracks(keep::today()), &keep::files_of_today());
 }
 
 #[test]

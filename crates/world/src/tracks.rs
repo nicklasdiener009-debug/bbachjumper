@@ -15,7 +15,7 @@ const MOST_WEAR: u16 = 1000;
 /// No world keeps more patches, so that a save stays small.
 const MOST_PATCHES: usize = 3000;
 /// So far from the middle of a road is still the road.
-const ROAD_HALF_MM: i64 = 4_000;
+const ROAD_HALF_MM: u64 = 4_000;
 /// Rain from here on, of 1000, fills ruts.
 const RAIN: i32 = 150;
 
@@ -157,7 +157,8 @@ impl World {
     }
 
     fn by_a_road(&self, x: i32, z: i32) -> bool {
-        self.map.roads().iter().any(|road| road.windows(2).any(|p| beside((x, z), p[0], p[1], ROAD_HALF_MM)))
+        let half = self.map.far(ROAD_HALF_MM) as i64;
+        self.map.roads().iter().any(|road| road.windows(2).any(|p| beside((x, z), p[0], p[1], half)))
     }
 
     fn tracks_fade(&mut self) {
