@@ -771,10 +771,14 @@ impl Client {
     /// Moves the head on, once a frame. `motion` from 0 to 1 is how much of its movement the
     /// player wants to see, `turn` where they look.
     pub fn eyes(&mut self, seconds: f64, motion: f64, turn: u16) -> &Eyes {
+        let (tick, part) = self.moment();
+        // What one of the own millimetres is in the steps of `Pos`, on the way from one size to the other, too.
+        let drawn = self.size_of(None).drawn(tick as f64 + f64::from(part));
+        let land = f64::from(self.scale());
         let me = self.view.me();
         let ridden = me.riding.and_then(|e| self.view.vehicle(e));
         let raised = match ridden.and_then(|v| self.view.content.transport(v.kind)).map(|t| t.kind) {
-            Some(TransportKind::Mount) => SADDLE_M,
+            Some(TransportKind::Mount) => SADDLE_M * land, // a horse is of the land, the others are built
             Some(TransportKind::SteamWagon | TransportKind::Airship) => DECK_M,
             Some(TransportKind::Skiff) => BENCH_M,
             _ => 0.0,
@@ -790,8 +794,10 @@ impl Client {
             None if walker.input.crouch && me.riding.is_none() => CROUCH_M,
             None => 0.0,
         };
+        let size = if walker.crawls.is_some() { 1.0 } else { drawn };
         let dizzy = self.view.health.dizzy();
-        let step = Step { feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low, dizzy };
+        let step =
+            Step { size, feet, speed, on_ground: me.on_ground, aside: speed[0] * cos - speed[2] * sin, low, dizzy };
         let eyes = &mut self.view.hands.eyes;
         eyes.motion = if motion.is_finite() { motion.clamp(0.0, 1.0) } else { 1.0 };
         eyes.follow(step, if seconds.is_finite() { seconds.clamp(0.0, 1.0) } else { 0.0 });
