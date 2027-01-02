@@ -105,11 +105,13 @@ impl World {
             return None;
         }
         let mut found = None;
+        let scale = self.map.land().scale().max(1) as u32;
         self.map.land().standing(&Box3 { low: at, high: at }, &mut |kind, foot, solid| {
             if foot == at {
                 // A big one gives more than a small one of its sort, in the measure of their heights.
-                let (high, usual) = (solid.high.y.abs_diff(solid.low.y), u32::from(kind.height_mm.max(1)));
-                let of_its_size = |n: u16| u16::try_from((u32::from(n) * high / usual).clamp(1, 1000)).unwrap_or(n);
+                // (The box reaches below the foot, and a land at another scale is all the same size to its people.)
+                let (high, usual) = (solid.high.y.abs_diff(foot.y), u32::from(kind.height_mm.max(1)) * scale);
+                let of_its_size = |n: u16| u16::try_from((u64::from(n) * u64::from(high) / u64::from(usual)).clamp(1, 1000)).unwrap_or(n);
                 found = found.or(self.content.felled(&kind.name).map(|(item, n)| (item, of_its_size(n))));
             }
         });

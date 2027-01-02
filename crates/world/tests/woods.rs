@@ -169,3 +169,22 @@ fn a_big_tree_gives_two_players_more_than_a_small_one() {
     }
     g.assert_balanced();
 }
+
+#[test]
+fn a_rock_of_its_usual_size_gives_what_the_content_says() {
+    // A boulder is nearly as wide as it is high: its box reaching under the ground must not count.
+    let mut content = easy_content(true);
+    content.balance.insert("felled_bonus_pct".into(), 0);
+    let mut map = Map::test_map(&content);
+    let start = map.start(ff_api::TeamId(0));
+    let (x, z) = (start.x + 4000, start.z + 4000);
+    map.plant("boulder", x, z);
+    let (content, map) = (Arc::new(content), Arc::new(map));
+    let rock = map.land().on_ground(x, z);
+    let mut g = Game::on(World::new(content, map, 7).unwrap());
+    g.walk(rock.x, rock.z - 2500);
+    g.act(PlayerCommand::Chop { at: rock });
+    g.run(60 * 20);
+    assert_eq!(g.has("limestone"), 10);
+    g.assert_balanced();
+}
