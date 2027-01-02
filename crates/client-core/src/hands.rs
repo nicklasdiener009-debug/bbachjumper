@@ -1375,7 +1375,23 @@ fn raised(view: &View, section: &Section) -> bool {
 }
 
 fn planned(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
-    let takes = |c: &PlayerCommand| matches!(c, PlayerCommand::Remove { .. });
+    let mut plan = judged(view, p, moving);
+    // What is about to be taken away shows with the lines that go along with it.
+    if p.commands.iter().any(takes) {
+        if let Ghost::Mark { entities, .. } = &mut plan.ghost {
+            let hung: BTreeSet<EntityId> = entities.iter().flat_map(|e| view.building.removal(*e)).collect();
+            let more: Vec<EntityId> = hung.into_iter().filter(|e| !entities.contains(e)).collect();
+            entities.extend(more);
+        }
+    }
+    plan
+}
+
+fn takes(command: &PlayerCommand) -> bool {
+    matches!(command, PlayerCommand::Remove { .. })
+}
+
+fn judged(view: &View, p: &Proposal, moving: Option<&Arc<Moving>>) -> Planned {
     if matches!(p.ghost, Ghost::Mark { .. }) && p.commands.first().is_some_and(|c| !takes(c)) {
         return changed(view, p);
     }
