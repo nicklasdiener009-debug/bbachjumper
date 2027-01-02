@@ -213,6 +213,8 @@ pub struct World {
     /// What villages want built, from `ff-economy`; and how far each is.
     works: ff_economy::works::Works,
     built: works::State,
+    /// Coins that the market's shop has taken out of the world.
+    retired: u64,
     crests: BTreeMap<TeamId, u8>,
     /// What each team works towards, see `team_aim`.
     aims: BTreeMap<TeamId, Aim>,
@@ -314,6 +316,7 @@ impl World {
             market,
             works,
             built: Default::default(),
+            retired: 0,
             crests: BTreeMap::new(),
             aims: BTreeMap::new(),
             cranks: BTreeMap::new(),

@@ -404,6 +404,10 @@ fn the_market_sells_and_buys() {
     assert_eq!(g.has(&c.item(offer.item).unwrap().id), 1);
     let b = g.w.balance();
     assert_eq!((b[&item].sold, b[&offer.item].bought), (u64::from(amount), 1));
+    // The shop takes coins out of the world, and a save remembers how many.
+    assert_eq!(g.w.money(), (coins, offer.price));
+    let later = World::from_sections(g.w.content().clone(), g.w.map().clone(), &g.w.sections()).unwrap();
+    assert_eq!(later.money(), g.w.money());
     g.assert_balanced();
 }
 
