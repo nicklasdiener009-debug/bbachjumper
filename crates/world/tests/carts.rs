@@ -632,7 +632,7 @@ fn the_team_rides_along_and_gets_off_on_free_ground() {
     let off = at(&f, me);
     assert_eq!(off, f.g.w.map().land().on_ground(off.x, off.z));
     let solid = f.g.w.building().solid(f.home).unwrap();
-    assert!(!solid.overlaps(&ff_players::body(off)), "it isn't in the fence");
+    assert!(!solid.overlaps(&ff_players::body(off, 1)), "it isn't in the fence");
 }
 
 #[test]

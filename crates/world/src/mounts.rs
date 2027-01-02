@@ -47,7 +47,7 @@ impl World {
         if turn > 3 {
             return Err(Refusal::Invalid {});
         }
-        if ff_animals::body(pos).distance(who.pos) > BUILD_REACH_MM {
+        if ff_animals::body(pos, self.scale()).distance(who.pos) > BUILD_REACH_MM {
             return Err(Refusal::TooFar {});
         }
         let hound = is_hound(&content, kind);
@@ -78,7 +78,7 @@ impl World {
             &*self.map,
             &(&self.woods.cleared(&self.map), &self.building),
         )?;
-        if !ff_animals::free_way(who.pos, pos, &(&self.woods.cleared(&self.map), &self.building)) {
+        if !ff_animals::free_way(who.pos, pos, self.scale(), &(&self.woods.cleared(&self.map), &self.building)) {
             return Err(Refusal::Blocked {}); // not over a wall
         }
         if self.expedition.is_some() {
@@ -120,7 +120,7 @@ impl World {
     pub(crate) fn mount_back(&self, who: Who, entity: EntityId) -> Result<(Amounts, Vec<Stack>), Refusal> {
         let mount = self.animals.check_remove(&self.content, entity, who.team)?;
         self.minds(who.id, entity)?;
-        if ff_animals::body(mount.pos).distance(who.pos) > self.build_reach(who.id) {
+        if ff_animals::body(mount.pos, self.scale()).distance(who.pos) > self.build_reach(who.id) {
             return Err(Refusal::TooFar {});
         }
         // One born in a fold was never paid for.
@@ -143,7 +143,7 @@ impl World {
         self.animals.may_open(entity, who.team)?;
         self.minds(who.id, entity)?;
         let mount = self.animals.get(entity).ok_or(Refusal::NoSuchThing {})?;
-        if ff_animals::body(mount.pos).distance(who.pos) > HAND_REACH_MM {
+        if ff_animals::body(mount.pos, self.scale()).distance(who.pos) > HAND_REACH_MM {
             return Err(Refusal::TooFar {});
         }
         Ok(mount.luggage.clone())

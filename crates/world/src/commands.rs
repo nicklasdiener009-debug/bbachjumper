@@ -226,10 +226,11 @@ impl World {
     /// it stands on top.
     pub(crate) fn stand_free(&mut self, player: PlayerId) {
         let Some(old) = self.players.get(player).map(|p| p.pos) else { return };
-        let mut pos = old;
+        let (mut pos, factor) = (old, self.factor(player));
         loop {
             let mut top = pos.y;
-            (&self.woods.cleared(&self.map), &self.building).solids(&body(pos), &mut |b| top = top.max(b.high.y));
+            (&self.woods.cleared(&self.map), &self.building)
+                .solids(&body(pos, factor), &mut |b| top = top.max(b.high.y));
             if top == pos.y {
                 break;
             }
@@ -1110,12 +1111,13 @@ impl World {
 
     /// What this team can't build into or shut a door on.
     pub(crate) fn in_the_way(&self, team: TeamId) -> Vec<Box3> {
-        let people = self.bodies().map(|(_, p)| body(p.pos));
+        let scale = self.scale();
+        let people = self.bodies().map(|(_, p)| body(p.pos, p.size.factor(scale)));
         // A sparring guard keeps its place, also while it is away from it.
         let guards = self
             .sparring
             .iter()
-            .flat_map(|(id, home)| [body(*home), body(self.fights.stands(*id).map_or(*home, |s| s.0))]);
+            .flat_map(|(id, home)| [*home, self.fights.stands(*id).map_or(*home, |s| s.0)].map(|at| body(at, scale)));
         people.chain(guards).chain(self.animals.in_the_way(team)).collect()
     }
 

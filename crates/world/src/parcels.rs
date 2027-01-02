@@ -177,7 +177,7 @@ impl World {
     /// it, so that nothing can bury one.
     fn parcel_distance(&self, parcel: Pos, from: Pos) -> u64 {
         let mut far = parcel.distance(from);
-        self.building.solids(&body(parcel), &mut |b| far = far.min(b.distance(from)));
+        self.building.solids(&body(parcel, 1), &mut |b| far = far.min(b.distance(from)));
         far
     }
 
@@ -189,7 +189,7 @@ impl World {
             if floor >= pos.y {
                 continue;
             }
-            let Box3 { low, high } = body(pos);
+            let Box3 { low, high } = body(pos, 1);
             let below = Box3 { low: Pos { y: floor, ..low }, high: Pos { y: pos.y, ..high } };
             (&self.woods.cleared(&self.map), &self.building).solids(&below, &mut |b| {
                 // What it is inside of has been built over it, and doesn't hold it.
