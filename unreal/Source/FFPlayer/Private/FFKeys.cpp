@@ -44,6 +44,7 @@ namespace
 			PadHeld(TEXT("build_many"), EKeys::Gamepad_DPad_Right),
 			PadHeld(TEXT("build_undo"), EKeys::Gamepad_LeftShoulder),
 			PadHeld(TEXT("build_redo"), EKeys::Gamepad_RightShoulder),
+			PadHeld(TEXT("grow"), EKeys::Gamepad_FaceButton_Left),
 		};
 	}
 
@@ -131,6 +132,7 @@ namespace
 			{TEXT("weapon"), EKeys::F},
 			{TEXT("call_horse"), EKeys::N},
 			{TEXT("eat"), EKeys::F2, TEXT("eat")},
+			{TEXT("grow"), EKeys::F4, TEXT("grow")},
 			{TEXT("use_skill"), EKeys::I},
 			{TEXT("throw_flask"), EKeys::Semicolon},
 			{TEXT("wind_spring"), EKeys::Apostrophe},
