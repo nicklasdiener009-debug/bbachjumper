@@ -1628,6 +1628,8 @@ impl FfClient {
                 Event::Vein { .. } => return,
                 // The screens and news tell of dams.
                 Event::Dam { .. } => return,
+                // So does the end of a wish to make something.
+                Event::CraftStopped { .. } => return,
                 Event::Apprentice { .. } => return,
                 // And what is heard while something is being raised.
                 Event::Raised { .. } | Event::Heard { .. } => return,

@@ -545,6 +545,14 @@ impl Players {
         true
     }
 
+    /// Gives up a queue of which nothing has begun, and says what stood first in it.
+    pub fn abandon(&mut self, player: PlayerId) -> Option<RecipeId> {
+        let who = self.all.get_mut(&player).filter(|who| who.working.is_none())?;
+        let first = who.queue.front()?.0;
+        who.queue.clear();
+        Some(first)
+    }
+
     /// What a player still has to make, the current recipe first.
     pub fn crafting(&self, player: PlayerId) -> impl Iterator<Item = (RecipeId, u16)> + '_ {
         self.all.get(&player).into_iter().flat_map(|w| w.queue.iter().copied())

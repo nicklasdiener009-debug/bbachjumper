@@ -18,6 +18,7 @@
 	"news.joined": "{name} joined",
 	"news.left": "{name} left",
 	"news.crafted": "Made {n} × {name}",
+	"news.craft_stopped": "Stopped making {name}: the materials ran out",
 	"news.contest_ours": "Your team won the season's contest.",
 	"news.contest_theirs": "Another team won the season's contest.",
 	"news.unlocked": "Discovered: {name}",

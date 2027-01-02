@@ -65,6 +65,7 @@
     "Removed": ["remove", "remove_stone", "remove_iron", "remove_iron", "remove"],
     "GotItems": "pick_up",
     "Crafted": "craft_done",
+    "CraftStopped": {"silent": "the news says so"},
     "Unlocked": "unlock",
     "ClockChanged": "stage_reached",
     "StageReached": "stage_reached",

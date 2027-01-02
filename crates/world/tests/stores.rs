@@ -93,15 +93,41 @@ fn two_players_never_use_the_same_goods() {
     g.run(60 * 10);
     assert_eq!((has(&g, g.me, "plank") + has(&g, bob, "plank"), g.inside(near, "oak_log")), (3, 1));
     g.assert_balanced();
-    // One more log, brought by whoever was first, and the other one gets theirs.
-    let ada = g.me;
-    if has(&g, bob, "plank") > 0 {
+    // One more log, brought by whoever was first. The other one's wish is over and takes nothing by itself.
+    let (ada, late) = (g.me, if has(&g, bob, "plank") > 0 { g.me } else { bob });
+    if late == ada {
         g.me = bob;
     }
+    assert_eq!(g.w.players().crafting(late).count(), 0);
     g.conjure(&["oak_log"]);
     g.act(PlayerCommand::Put { entity: near, item: g.item("oak_log"), amount: 1 });
     g.run(60 * 10);
+    assert_eq!((has(&g, late, "plank"), g.inside(near, "oak_log")), (0, 2));
+    // Asked again, it is made.
+    g.try_as(late, planks(&g, 1)).unwrap();
+    g.run(60 * 10);
     assert_eq!((has(&g, ada, "plank"), has(&g, bob, "plank"), g.inside(near, "oak_log")), (3, 3, 0));
+    g.assert_balanced();
+}
+
+#[test]
+fn a_wish_that_runs_dry_is_given_up_and_said_so() {
+    let mut g = Game::new(easy_content(true));
+    let near = chest(&mut g, 2500, 3);
+    let recipe = g.recipe("plank");
+    g.act(planks(&g, 3));
+    let mut told = vec![];
+    for _ in 0..60 * 20 {
+        g.w.advance();
+        told.extend(
+            g.w.take_events_with_audience().into_iter().filter(|(_, e)| matches!(e, Event::CraftStopped { .. })),
+        );
+    }
+    assert_eq!(told, [(Audience::Player { player: g.me }, Event::CraftStopped { recipe })]);
+    assert_eq!((g.has("plank"), g.inside(near, "oak_log")), (3, 1));
+    g.conjure(&["oak_log"]);
+    g.run(60 * 10);
+    assert_eq!((g.has("plank"), g.has("oak_log")), (3, 100), "what turns up is left alone");
     g.assert_balanced();
 }
 
@@ -111,19 +137,18 @@ fn only_own_chests_and_only_in_reach() {
     let near = chest(&mut g, 2500, 10);
     let (x, z) = (g.pos().x, g.pos().z);
     g.walk(x, z - 12_000);
-    g.act(planks(&g, 1));
-    g.run(60 * 10);
-    assert_eq!((g.has("plank"), g.inside(near, "oak_log")), (0, 10));
+    assert_eq!(g.attempt(planks(&g, 1)), Err(Refusal::NotEnoughItems {}));
     // Somebody of another team stands right beside it.
     let (ada, eve) = (g.me, g.join("Eve", 1));
     g.me = eve;
     g.walk(x + 6000, z);
-    g.act(planks(&g, 1));
-    g.run(60 * 10);
-    assert_eq!((has(&g, eve, "plank"), g.inside(near, "oak_log")), (0, 10));
-    // It still waited for her who owns it.
+    assert_eq!(g.attempt(planks(&g, 1)), Err(Refusal::NotEnoughItems {}));
+    // Whoever owns it comes back: nothing waited, and a new wish is made.
     g.me = ada;
     g.walk(x, z - 1000);
+    g.run(60 * 10);
+    assert_eq!((g.has("plank"), g.inside(near, "oak_log")), (0, 10));
+    g.act(planks(&g, 1));
     g.run(60 * 10);
     assert_eq!((g.has("plank"), g.inside(near, "oak_log")), (3, 8));
     g.assert_balanced();
@@ -172,9 +197,8 @@ fn a_cart_stop_is_no_chest() {
     g.act(PlayerCommand::Put { entity: stop, item: g.item("oak_log"), amount: 4 });
     let amount = g.has("oak_log");
     g.act(PlayerCommand::DropItems { item: g.item("oak_log"), amount });
-    g.act(planks(&g, 1));
-    g.run(60 * 10);
-    assert_eq!((g.has("plank"), g.inside(stop, "oak_log")), (0, 4));
+    assert_eq!(g.attempt(planks(&g, 1)), Err(Refusal::NotEnoughItems {}));
+    assert_eq!(g.inside(stop, "oak_log"), 4);
 }
 
 #[test]
@@ -200,17 +224,11 @@ fn jobs_keep_their_order() {
 #[test]
 fn nothing_comes_out_of_a_chest_with_a_weapon_in_hand() {
     let mut g = Game::new(easy_content(true));
-    let bob = g.join("Bob", 0);
-    let near = chest(&mut g, 2500, 1);
+    let near = chest(&mut g, 2500, 2);
     g.act(planks(&g, 1));
     g.act(PlayerCommand::Draw {});
-    // The second log arrives while she stands ready.
-    let ada = g.me;
-    g.me = bob;
-    g.conjure(&["oak_log"]);
-    g.act(PlayerCommand::Put { entity: near, item: g.item("oak_log"), amount: 1 });
-    g.me = ada;
     g.run(60 * 10);
+    // Nothing is taken, and the wish is not given up: the goods are there.
     assert_eq!((g.has("plank"), g.inside(near, "oak_log")), (0, 2));
     g.act(PlayerCommand::Sheathe {});
     g.run(60 * 10);

@@ -5,7 +5,7 @@
 use crate::commands::{Who, HAND_REACH_MM};
 use crate::signs::Keeper;
 use crate::World;
-use ff_api::{EntityId, PlayerId, Refusal, SiteChange, SiteId};
+use ff_api::{EntityId, Event, PlayerId, Refusal, SiteChange, SiteId};
 use ff_base::Pos;
 use ff_content::{Amounts, ItemId, RecipeId};
 use ff_players::Bag;
@@ -100,6 +100,22 @@ impl World {
         self.empty_lots(paid.from_chests);
     }
 
+    /// Whether a new wish to make this by hand has its goods, in the bag or in a chest in reach. A wish behind others
+    /// may wait for what they make.
+    pub(crate) fn has_for(&self, who: Who, recipe: RecipeId, skilled: bool) -> Result<(), Refusal> {
+        // What hands can't make at all is refused for that, elsewhere.
+        let by_hand = skilled || self.content.recipe(recipe).is_some_and(|r| r.by_hand);
+        if !by_hand || self.players.crafting(who.id).next().is_some() {
+            return Ok(());
+        }
+        let Some((player, made)) = self.players.get(who.id).zip(self.content.recipe(recipe)) else { return Ok(()) };
+        let (_, lacking) = player.bag.share(&made.inputs);
+        match self.lots(&self.own_chests(who), &lacking) {
+            Some(_) => Ok(()),
+            None => Err(Refusal::NotEnoughItems {}),
+        }
+    }
+
     /// Before a step of the players: begins the work for which the bag alone has too little. Not for those who couldn't
     /// take anything out of a chest now: armed, fallen, steering a spider or `carried` by something.
     pub(crate) fn work_from_chests(
@@ -126,13 +142,19 @@ impl World {
                 continue;
             }
             let chests = self.own_chests(who);
+            // Every job waits for goods and nothing can go on. Goods that turn up later are not taken for an old wish.
+            let mut dry = !overtaken && jobs.len() == self.players.crafting(id).count();
             for (place, lacking) in jobs {
                 let Some(lots) = self.lots(&chests, &lacking) else { continue };
+                dry = false;
                 // false: what was begun before can't come back into the bag yet
                 if self.players.begin(&self.content, id, place, &pace) {
                     self.empty_lots(lots);
                     break;
                 }
+            }
+            if let Some(recipe) = dry.then(|| self.players.abandon(id)).flatten() {
+                self.tell(id, Event::CraftStopped { recipe });
             }
         }
     }
