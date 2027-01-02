@@ -1,8 +1,8 @@
 """The colours of the finished picture: the house palette, and the same sums that Unreal does with a grade.
 
 The palette is one small table (16 steps of red, green and blue) that Unreal folds into the table it uses anyway, so
-it costs nothing. It keeps fire, brass, brick and the pale green of the Unwound, calms the loud yellow-greens of the
-land, and lets black end in deep blue instead of in nothing. sky.py brings it into Unreal, FFSky.cpp puts it on.
+it costs nothing. It keeps fire, brass, brick and the pale green of the Unwound, keeps the sunlit yellow-green of
+the land, and lets black end in deep blue instead of in nothing. sky.py brings it into Unreal, FFSky.cpp puts it on.
 What an hour or the weather adds stands in Data/light.json. Needs nothing but Python; look_preview.py shows both.
 """
 import colorsys
@@ -12,8 +12,8 @@ import zlib
 
 SIZE = 16
 # Hue in degrees: how much of the strength of a colour stays, how far it turns, how light it gets. In between it goes smoothly.
-HUES = [(0, 1.02, 0, 1.0), (28, 1.0, 1, 1.0), (42, .92, -2, 1.0), (56, .62, 2, .95), (85, .58, 14, .92), (115, .66, 16, .93), (150, .92, 6, 1.0),
-        (185, 1.0, 3, 1.0), (212, .84, -5, .97), (240, .86, -10, 1.0), (290, .85, 0, 1.0), (360, 1.02, 0, 1.0)]
+HUES = [(0, 1.02, 0, 1.0), (28, 1.0, 1, 1.0), (42, 1.0, -1, 1.0), (56, .82, 2, 1.0), (85, .80, 6, .98), (115, .80, 5, .98), (150, .92, 2, 1.0),
+        (185, 1.0, 3, 1.0), (212, .96, -3, 1.0), (240, .88, -8, 1.0), (290, .85, 0, 1.0), (360, 1.02, 0, 1.0)]
 # Where black ends, and what the dark and the light parts lean to. sRGB, 0 to 1.
 BLACK = (.020, .030, .043)
 DARK = (-.012, .003, .018)
