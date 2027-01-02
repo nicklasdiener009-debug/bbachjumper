@@ -215,6 +215,26 @@ fn the_same_as_there_comes_into_empty_hands() {
     assert_eq!(me.grip.choice(), Some(&same));
 }
 
+/// The pick key on an opening starts the plainest belt there; beside it, it takes the machine.
+#[test]
+fn a_belt_starts_from_the_opening_looked_at() {
+    let mut me = Player::new();
+    let id = me.content.find_machine("chest").unwrap();
+    let what = What::Block { kind: BuildKind::Machine { id }, pos: Pos::new(0, 0, 10_000), turn: 0 };
+    me.scene.add(&me.content, EntityId(3), what);
+    let belt = Choice::Line(me.content.find_transport("belt_1").unwrap());
+    me.at = [0.0, 1.0, 8.5];
+    assert_eq!(me.frame(key::SAME, 0, FRAME).felt, vec![Felt::Holds(Some(belt.clone()))]);
+    let ghost = me.frame(0, 0, FRAME).proposal.unwrap().ghost;
+    let Ghost::Line { from: Some(from), .. } = ghost else { panic!("{ghost:?}") };
+    assert_eq!(from.port.entity, EntityId(3));
+
+    me.grip.choose(None);
+    me.at = [0.0, 2.8, 8.5];
+    let taken = Choice::Block(BuildKind::Machine { id });
+    assert_eq!(me.frame(key::SAME, 0, FRAME).felt, vec![Felt::Holds(Some(taken))]);
+}
+
 #[test]
 fn a_belt_click_without_an_opening_does_nothing() {
     let mut me = Player::new();

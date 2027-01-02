@@ -17,6 +17,8 @@ const GRID: i32 = 500;
 const FINE: i32 = 100;
 /// How far from the look a port still catches a line.
 const CATCH: f64 = 1200.0;
+/// So close to an opening a look has to pass to start a line there without one in hand.
+const AT_PORT: f64 = 400.0;
 /// A line without a port at hand runs this high above what is pointed at.
 const LINE_HEIGHT: i32 = 1000;
 /// The pieces of a row may stand so much farther apart than side by side.
@@ -871,6 +873,40 @@ impl Tool {
     }
 
     /// The free port the player means: of the machine they look at, or close to the look.
+    /// The free opening looked right at, and the plainest belt, pipe or shaft that fits it: the
+    /// first of its kind in the content, so that nothing dearer is ever chosen for the player.
+    pub(crate) fn port_at(&self, content: &Content, scene: &Scene, look: &Look) -> Option<(TransportId, Socket)> {
+        if !matches!(self.choice, None | Some(Choice::Block(_))) {
+            return None;
+        }
+        let off = |s: &Socket| {
+            let d: [f64; 3] = std::array::from_fn(|i| real(s.pos)[i] - look.eye[i]);
+            let far = (0..3).map(|i| d[i] * look.way[i]).sum::<f64>();
+            let aside = (0..3).map(|i| (d[i] - look.way[i] * far).powi(2)).sum::<f64>().sqrt();
+            (far > 0.0 && aside <= AT_PORT).then_some(aside)
+        };
+        let kinds = [
+            (TransportKind::Belt, PortKind::Belt),
+            (TransportKind::Pipe, PortKind::Pipe),
+            (TransportKind::Shaft, PortKind::Shaft),
+        ];
+        let mut best: Option<(f64, TransportId, Socket)> = None;
+        for (transport, port) in kinds {
+            let Some(id) = content.transports.iter().position(|t| t.kind == transport) else { continue };
+            // Only the opening the look would catch for a belt already in hand.
+            let Some(socket) = self.catch(scene, look, port) else { continue };
+            if let Some(aside) = off(&socket).filter(|a| best.as_ref().is_none_or(|b| *a < b.0)) {
+                best = Some((aside, TransportId(id as u16), socket));
+            }
+        }
+        best.map(|(_, id, socket)| (id, socket))
+    }
+
+    /// A line in hand begins at this opening, as if it had been clicked.
+    pub(crate) fn begin_at(&mut self, socket: Socket) {
+        self.start = Some(socket);
+    }
+
     fn catch(&self, scene: &Scene, look: &Look, kind: PortKind) -> Option<Socket> {
         let (seen, entity) = look.hit.map_or((REACH, None), |h| (h.distance, h.entity));
         let end: [f64; 3] = std::array::from_fn(|i| look.eye[i] + look.way[i] * (seen + 1500.0));
