@@ -146,7 +146,7 @@ impl Run {
         vec![(tool, 1)]
     }
 
-    /// Wood that no machine digs: from the nearest tree of its kind.
+    /// What no machine digs: from the nearest tree or bush of its kind.
     fn chop(&mut self, item: ItemId) {
         let tool = self.tool_for(item);
         let c = self.c.clone();
@@ -158,11 +158,13 @@ impl Run {
             high: Pos::new(around.high.x, 1_000_000, around.high.z),
         };
         let mut trees = vec![];
-        self.map.land().standing(&area, &mut |kind, foot, _| {
+        let mut gives = |kind: &ff_terrain::ThingKind, foot| {
             if c.felled(&kind.name).is_some_and(|(gives, _)| gives == item) {
                 trees.push(foot);
             }
-        });
+        };
+        self.map.land().standing(&area, &mut |kind, foot, _| gives(kind, foot));
+        self.map.land().growing(&area, &mut gives);
         trees.sort_by_key(|t| t.distance(feet));
         let name = &c.item(item).unwrap().id;
         let tree = trees.into_iter().take(40).find(|&t| self.try_walk(t, 2500)).unwrap_or_else(|| panic!("no {name}"));

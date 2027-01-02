@@ -751,7 +751,9 @@ fn everything_is_heard_at_its_size() {
     }
     // Built: as far in its own metres whatever the land, so nothing of it is left where the bird still sings.
     assert_eq!(loud(1.0, "hammer", None, 10.0), loud(12.0, "hammer", None, 10.0));
-    assert_eq!(loud(12.0, "hammer", None, 240.0), (0.0, false));
+    let beyond = loud(12.0, "hammer", None, 240.0);
+    // The filters leave a number too small to mean anything.
+    assert!(beyond.0 < 1e-9 && !beyond.1, "{beyond:?}");
     // A small builder's axe beside a tall one's.
     assert!(loud(12.0, "tool_axe", Some(1.0), 100.0).0 < loud(12.0, "tool_axe", Some(12.0), 100.0).0);
 }

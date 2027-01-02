@@ -81,6 +81,7 @@ namespace
 		{TEXT("colour_blind"), 0.0, 3.0, TEXT("ff.ColourBlind"), 0.0, 1.0, false, true},
 		// The library shows them itself.
 		{TEXT("subtitles"), 0.0, 1.0, nullptr, 0.0, 1.0},
+		{TEXT("hide_names"), 0.0, 1.0, nullptr, 0.0, 1.0},
 		// The library counts and shows it.
 		{TEXT("counter"), 0.0, 1.0, nullptr, 0.0, 1.0, true, true},
 	};

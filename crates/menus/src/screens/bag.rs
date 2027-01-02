@@ -32,6 +32,8 @@ pub struct Bag {
     chest: Value,
     /// The clock and the safe pocket of an expedition, or null at home.
     trip: Value,
+    /// What makes a tall player small; empty for who is small, and where nobody is.
+    bite: String,
     /// The clockwork spider that can be set down or steered on, or null.
     spider: Value,
     item: String,
@@ -71,6 +73,8 @@ impl Bag {
     pub fn refresh(&mut self, door: &dyn Door) {
         self.bag = door.ask(&json!({"ask": "bag"}));
         self.trip = door.ask(&json!({"ask": "expedition"}));
+        let body = door.ask(&json!({"ask": "body"}));
+        self.bite = if yes(&body["small"]) { "" } else { text_of(&body["bite"]["item"]) }.to_owned();
         self.spider = door.ask(&json!({"ask": "spider"}));
         if self.chest_id.is_none() {
             self.gear = door.ask(&json!({"ask": "gear"}));
@@ -237,6 +241,7 @@ impl Bag {
             let about = About {
                 by_hand: list(&self.bag["by_hand"]),
                 fare: &self.fare,
+                bite: &self.bite,
                 gear: &self.gear,
                 build: &self.build,
                 have: total(&stacks, &menu.item) as u64,
@@ -320,6 +325,7 @@ impl Bag {
                     kit.words.with("bag.pocket.in", &[("amount", &kit.words.amount(&self.item, amount as f64))]);
                 Some((words, json!({"do": "pocket", "item": self.item, "amount": amount})))
             }
+            _ if self.item == self.bite => Some((kit.say("trades.eat"), json!({"do": "eat", "item": self.item}))),
             // Out there nothing is eaten: the server takes no such wish from a trip.
             Some(fare) => {
                 let words = kit.say(if yes(&fare["drink"]) { "trades.drink" } else { "trades.eat" });
