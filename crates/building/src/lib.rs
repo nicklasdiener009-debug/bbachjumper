@@ -468,18 +468,52 @@ impl Building {
         }
         let hits =
             |part: &Box3| ground.taken(part) || bodies.iter().any(|b| b.overlaps(part)) || self.line_in(part, but);
-        let structure = |kind: &BuildKind| matches!(kind, BuildKind::Structure { .. });
-        let in_the_way = |(entity, whole): &(EntityId, Box3)| {
-            let Some(Standing { built, solid: Some(other), .. }) = self.all.get(entity) else { return true };
-            let both = structure(kind) && matches!(&built.shape, Shape::Block { kind, .. } if structure(kind));
-            let free = |door: &Solid, b: &Box3| door.opening().is_none_or(|o| !o.overlaps(b));
-            !(both && joined(&solid.whole, whole) && free(&solid, whole) && free(other, &solid.whole))
-        };
         let there = self.grid.overlapping(&solid.whole);
-        if there.iter().filter(|(e, _)| !but.contains(e)).any(in_the_way) || solid.parts().any(hits) {
+        let taken = |(e, whole): &(EntityId, Box3)| !but.contains(e) && self.holds_out(kind, &solid, *e, whole);
+        if there.iter().any(taken) || solid.parts().any(hits) {
             return Err(Refusal::Blocked {});
         }
         Ok(solid)
+    }
+
+    /// Whether the block `entity`, which takes `whole`, shares room with a new one of `kind`.
+    /// Building pieces may meet in a corner or a joint, as long as both doorways stay free.
+    fn holds_out(&self, kind: &BuildKind, new: &Solid, entity: EntityId, whole: &Box3) -> bool {
+        let Some(Standing { built, solid: Some(other), .. }) = self.all.get(&entity) else { return true };
+        let structure = |kind: &BuildKind| matches!(kind, BuildKind::Structure { .. });
+        let both = structure(kind) && matches!(&built.shape, Shape::Block { kind, .. } if structure(kind));
+        let free = |door: &Solid, b: &Box3| door.opening().is_none_or(|o| !o.overlaps(b));
+        !(both && joined(&new.whole, whole) && free(new, &other.whole) && free(other, &new.whole))
+    }
+
+    /// What stands in the way of a block there, to be pointed out to the one who holds it:
+    /// blocks first, then lines, each once and in the order of their ids. `gone` doesn't count.
+    /// Empty when nothing is, and when only the land or somebody's body is.
+    pub fn in_the_way(
+        &self,
+        content: &Content,
+        kind: &BuildKind,
+        pos: Pos,
+        turn: u8,
+        gone: &BTreeSet<EntityId>,
+    ) -> Vec<EntityId> {
+        let Ok((size, ..)) = block(content, kind) else { return vec![] };
+        if turn > 3 || far(pos) || size.x <= 0 || size.y <= 0 || size.z <= 0 {
+            return vec![];
+        }
+        let solid = solid(content, kind, pos, size, turn);
+        let mut found: Vec<EntityId> = self
+            .grid
+            .overlapping(&solid.whole)
+            .into_iter()
+            .filter(|(e, whole)| !gone.contains(e) && self.holds_out(kind, &solid, *e, whole))
+            .map(|(e, _)| e)
+            .collect();
+        found.sort_unstable();
+        found.dedup();
+        let lines: BTreeSet<EntityId> = solid.parts().flat_map(|part| self.lines_in(part, gone)).collect();
+        found.extend(lines);
+        found
     }
 
     /// Everything solid that overlaps `area`: blocks in the order of their ids, and the
@@ -527,14 +561,19 @@ impl Building {
     }
 
     fn line_in(&self, area: &Box3, but: &BTreeSet<EntityId>) -> bool {
+        self.lines_in(area, but).next().is_some()
+    }
+
+    /// The lines that run through `area`.
+    fn lines_in<'a>(&'a self, area: &'a Box3, but: &'a BTreeSet<EntityId>) -> impl Iterator<Item = EntityId> + 'a {
         let points = |e: EntityId| match &self.all.get(&e)?.built.shape {
             Shape::Line { points, .. } => Some(points),
             Shape::Block { .. } => None,
         };
         let near = self.line_grid.overlapping(area).into_iter();
-        near.filter(|(e, _)| !but.contains(e))
-            .filter_map(|(e, _)| points(e))
-            .any(|p| line::boxes(p).any(|b| b.overlaps(area)))
+        near.map(|(e, _)| e)
+            .filter(|e| !but.contains(e))
+            .filter(move |e| points(*e).is_some_and(|p| line::boxes(p).any(|b| b.overlaps(area))))
     }
 
     /// True when some block ends exactly where this one begins.

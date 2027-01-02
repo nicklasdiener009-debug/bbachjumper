@@ -306,6 +306,23 @@ fn blocks_and_lines_keep_out_of_each_other() {
 }
 
 #[test]
+fn what_is_in_the_way_is_named() {
+    let (mut s, from, to) = two_splitters();
+    let bench = machine(&s.c, "shaping_bench");
+    let belt = s.line("belt_1", from, to, &[]).unwrap();
+    let belt = s.commit(belt);
+    let other = s.put(bench.clone(), 0, 0, 40_000, 0);
+    let named = |s: &Site, x, z, gone: &[EntityId]| {
+        s.b.in_the_way(&s.c, &bench, Pos::new(x, 0, z), 0, &gone.iter().copied().collect())
+    };
+    assert_eq!(named(&s, 0, 40_000, &[]), [other]);
+    assert_eq!(named(&s, 0, 40_000, &[other]), [], "what moves away is not in the way");
+    assert_eq!(named(&s, 0, 1_000, &[from.entity, to.entity]), [belt]);
+    assert_eq!(named(&s, 30_000, 30_000, &[]), [], "nothing there");
+    assert!(s.plan(&bench, Pos::new(30_000, 0, 30_000), 0).is_ok());
+}
+
+#[test]
 fn no_line_passes_a_thin_wall_or_floor() {
     let (mut s, from, to) = two_splitters();
     let wall = structure(&s.c, "timber_wall"); // 4 m wide and high, 20 cm thick
