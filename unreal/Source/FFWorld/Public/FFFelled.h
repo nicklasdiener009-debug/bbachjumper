@@ -42,6 +42,8 @@ private:
 		/// Seconds since it went down, for one that is seen to.
 		double Since = 0.0;
 		bool Falls = false, Landed = false;
+		/// Its trunk is there to be sawn up, so it doesn't sink in yet.
+		bool Lies = false;
 		FStanding Of;
 		int32 Index = INDEX_NONE;
 		FTransform Stood;

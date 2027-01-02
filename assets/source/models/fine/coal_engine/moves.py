@@ -4,9 +4,11 @@ Nothing here is a guess: sizes.pose gives every joint from the crank's angle, so
 """
 from kit import at, turned
 from moves import Row
+from parts.works import placed_at
 from power.running import common
 
 from . import sizes as s
+from .way import COAL, TURNS
 
 SPOT = {                            # node: (joint it hangs from, angle it has there)
     "beam": (lambda p: s.PIVOT, lambda p: p["beam"]),
@@ -38,6 +40,9 @@ def place(name, u=0.0):
 def special(name, does, rest, film=True):
     if "joint" in does:
         return Row(name, s.TURNS, lambda u: (place(name, u), 1.0))
+    if str(does.get("stream", "")).startswith("coal"):
+        x = (-.17, 0, .16)[int(does["stream"][-1]) - 1]
+        return Row(does["stream"], TURNS, lambda u: (at((x, 0, 0)) @ placed_at(COAL(u)), 1.0), phase=does["phase"])
     return common(name, does, rest, film)
 
 

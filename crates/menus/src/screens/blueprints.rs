@@ -21,6 +21,10 @@ pub struct Blueprints {
     /// The name of the chosen one, as it is being written.
     name: String,
     named_for: u64,
+    /// The category of the chosen one, as it is being written.
+    category: String,
+    /// The one that was asked about before the copy in hand replaces it.
+    over: u64,
     /// The name for the copy in hand.
     new_name: String,
     /// The one that was asked about before it is deleted.
@@ -34,7 +38,7 @@ pub struct Blueprints {
 impl Blueprints {
     /// What was chosen stays chosen.
     pub fn opened(&mut self) {
-        (self.sure, self.waiting, self.named_for) = (0, false, 0);
+        (self.sure, self.over, self.waiting, self.named_for) = (0, 0, false, 0);
     }
 
     pub fn refresh(&mut self, door: &dyn Door) {
@@ -45,6 +49,8 @@ impl Blueprints {
         }
         if self.chosen != 0 && self.named_for != self.chosen && self.about["chosen"]["id"] == self.chosen {
             self.name = text_of(&self.about["chosen"]["name"]).to_owned();
+            let kept = entries.iter().find(|e| e["id"] == self.chosen);
+            self.category = kept.map_or("", |e| text_of(&e["category"])).to_owned();
             self.named_for = self.chosen;
         }
     }
@@ -155,7 +161,21 @@ impl Blueprints {
             if entries.is_empty() {
                 kit.text(ui, kit.say("blueprints.empty"), BODY, SOFT, Weight::Regular);
             }
-            for e in entries {
+            // By category, those without one last; inside one as they were saved.
+            let mut sorted: Vec<&Value> = entries.iter().collect();
+            sorted.sort_by_key(|e| {
+                let category = text_of(&e["category"]);
+                (category.is_empty(), category.to_lowercase())
+            });
+            let filed = entries.iter().any(|e| !text_of(&e["category"]).is_empty());
+            let mut under = None;
+            for e in sorted {
+                let category = text_of(&e["category"]);
+                if filed && under != Some(category.to_lowercase()) {
+                    under = Some(category.to_lowercase());
+                    let unfiled = kit.say("blueprints.unfiled");
+                    kit.heading(ui, if category.is_empty() { &unfiled } else { category });
+                }
                 let id = e["id"].as_u64().unwrap_or(0);
                 let name = text_of(&e["name"]);
                 let (on, _) = ui.allocate_exact_size(vec2(ui.available_width() - 8.0, ROW), egui::Sense::hover());
@@ -179,8 +199,33 @@ impl Blueprints {
             }
         });
         if let Some(id) = chosen {
-            (self.chosen, self.sure) = (id, 0);
+            (self.chosen, self.sure, self.over) = (id, 0, 0);
             *next = Next::Ask;
+        }
+    }
+
+    /// The category of the chosen one, and the copy in hand in its place.
+    fn filing(&mut self, ui: &mut Ui, kit: &Kit, mut row: Rect, can: bool, next: &mut Next) {
+        if self.about["hand"].is_object() {
+            let over = cut_right(&mut row, 220.0);
+            let sure = self.over == self.chosen;
+            let label = kit.say(if sure { "blueprints.over_sure" } else { "blueprints.save_over" });
+            if kit.button_at(ui, over, &label, Kind::Plain, can).clicked() {
+                if sure {
+                    *next = Next::Wish(json!({"do": "blueprint_save_over", "id": self.chosen}));
+                    self.over = 0;
+                } else {
+                    self.over = self.chosen;
+                }
+            }
+        }
+        let file = cut_right(&mut row, 110.0);
+        let entered = field(ui, kit, row, &mut self.category, "blueprints.category", LONGEST_NAME);
+        let kept = list(&self.about["entries"]).iter().find(|e| e["id"] == self.chosen);
+        let other = can && self.category.trim() != kept.map_or("", |e| text_of(&e["category"]));
+        if (kit.button_at(ui, file, &kit.say("blueprints.file"), Kind::Plain, other).clicked() || entered) && other {
+            let category = self.category.trim();
+            *next = Next::Wish(json!({"do": "blueprint_file", "id": self.chosen, "category": category}));
         }
     }
 
@@ -202,7 +247,7 @@ impl Blueprints {
     }
 
     fn one(&mut self, ui: &mut Ui, kit: &Kit, keys: &BTreeMap<String, String>, mut place: Rect, next: &mut Next) {
-        let about = &self.about["chosen"];
+        let about = &self.about["chosen"].clone();
         if about["id"] != self.chosen {
             return;
         }
@@ -216,6 +261,8 @@ impl Blueprints {
         {
             *next = Next::Wish(json!({"do": "blueprint_rename", "id": self.chosen, "name": new}));
         }
+        cut_top(&mut place, 4.0);
+        self.filing(ui, kit, cut_top(&mut place, 36.0), can, next);
 
         let mut foot = cut_bottom(&mut place, 40.0);
         let build = cut_right(&mut foot, 180.0);

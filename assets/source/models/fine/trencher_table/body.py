@@ -217,8 +217,9 @@ def cask():
 def basket_of_bread():
     basket((.56, .80, 0), .19, .26, "rope")
     d = random.Random(4)
-    for xx, yy, z in ((.50, .78, .21), (.63, .80, .22), (.56, .86, .24), (.55, .76, .27)):
-        loaf(xx, yy, z, .08, d.uniform(0, 6), 1.3)
+    with moving("bread", (.56, .80, .05), motion="level", axis="z", rise=.17):        # as much as there is
+        for xx, yy, z in ((-.06, -.02, 0), (.07, 0, .01), (0, .06, .03), (-.01, -.04, .06)):
+            loaf(xx, yy, z, .08, d.uniform(0, 6), 1.3)
 
 
 def make():

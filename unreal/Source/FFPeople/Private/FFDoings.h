@@ -1,6 +1,7 @@
 #pragma once
 // What everybody does with their hands, out of what the library tells: the only file of this module that knows how the
 // library says it. Plain C++, tested without the engine (unreal/Make/test_people.py).
+#include <cstring>
 #include <type_traits>
 
 #include "FFPersonPose.h"
@@ -25,6 +26,14 @@ namespace FFPerson
 
 	/// The library says degrees, up is positive; drawing counts in radians.
 	inline float LooksUp(float Degrees) { return Degrees * (Whole / 360); }
+
+	/// Gathering with a spade or a sickle, by the name of what is in the hand: the library tells only felling and mining apart.
+	inline Does ByTool(Does What, const char* Item)
+	{
+		const size_t Long = Item ? std::strlen(Item) : 0;
+		const auto Ends = [&](const char* With) { const size_t N = std::strlen(With); return Long >= N && std::strcmp(Item + Long - N, With) == 0; };
+		return What != Does::Gathering ? What : Ends("_spade") ? Does::Digging : Ends("_sickle") ? Does::Reaping : What;
+	}
 
 	/// Out of a body that says it itself.
 	template <class Body> Work Told(const Body& Is, double Time)
@@ -60,7 +69,24 @@ namespace FFPerson
 		F.Turn = LooksUp(Is.yaw);
 		F.bLies = Is.doing == FF_LIES;
 		F.bReels = Is.doing == FF_REELS;
-		F.bGuards = Is.doing == FF_GUARDS;
+		F.bGuards = Is.doing == FF_GUARDS || uint32_t(Is.doing) == Grips::DucksGuarding;
+		F.bDucks = uint32_t(Is.doing) == Grips::Ducks || uint32_t(Is.doing) == Grips::DucksGuarding;
+		if (uint32_t(Is.doing) >= Grips::Kicks && uint32_t(Is.doing) <= Grips::Shoves) { F.Kick = uint32_t(Is.doing); }
+		if constexpr (requires { Is.spent; Is.since; })
+		{
+			if (F.bDucks) { F.Leans = uint32_t(Is.spent) == 1 ? 1.f : uint32_t(Is.spent) == 2 ? -1.f : 0.f; }
+			if (F.Kick) { F.Since = Is.since; }
+		}
+		// Older libraries end with lying out of the fight.
+		if (uint32_t(Is.doing) >= Grips::KnockedDown && uint32_t(Is.doing) <= Grips::IsPinned)
+		{
+			F.Hold = uint32_t(Is.doing);
+			if constexpr (requires { Is.spent; Is.since; })
+			{
+				F.Begins = uint32_t(Is.spent);
+				F.Since = Is.since;
+			}
+		}
 		if constexpr (requires { Is.weapon; })
 		{
 			F.Weapon = uint32_t(Is.weapon);
@@ -108,6 +134,8 @@ namespace FFPerson
 	/// What the tool in somebody's hand is put together from, or null.
 	inline const FfTool* ToolOf(const FfFrame& Frame, uint32_t Player)
 	{
+		// The own one is not in the list of the others: it is drawn when one looks at oneself.
+		if (int64_t(Player) == Frame.me.player) { return Frame.own_tool.head ? &Frame.own_tool : nullptr; }
 		for (size_t I = 0; I < Frame.tool_count; ++I)
 		{
 			if (Frame.tools[I].player == Player) { return &Frame.tools[I]; }

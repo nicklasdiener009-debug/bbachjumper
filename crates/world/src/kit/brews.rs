@@ -16,7 +16,7 @@ use ff_api::{
 };
 use ff_base::{wire_struct, Pos, STEPS_PER_SECOND, TICKS_PER_SECOND};
 use ff_building::Shape;
-use ff_combat::{burst, maths, Fighter, Spell, FREE, GALE};
+use ff_combat::{burst, maths, Fighter, Reach, Spell, FREE, GALE};
 use ff_content::{Ability, Act, Amounts, Content, Does, ItemId, Stat, Sum, When, Works, Worn, MOST_SOCKETS};
 use std::collections::BTreeMap;
 
@@ -505,9 +505,18 @@ impl World {
         let life = self.fights.rules.life;
         let full = life * self.number("brew_harm_pct", 25) as i64;
         let (mut harm, mut push, mut stagger, mut lasting) = (0i64, 0i64, 0i64, vec![]);
+        // what helps goes to everybody in it; what hinders only to who has a part in the fight, and to the thrower
+        let hinders = who == cloud.by || self.reach(cloud.by, who) != Reach::Nothing;
         let longer = |seconds: u32| (seconds * self.knack(cloud.by).brew_pct / 100).clamp(1, 600);
         for a in due {
             let amount = i64::from(a.amount) * power / 100;
+            let bad = matches!(
+                a.does,
+                Does::Burn | Does::Push | Does::Stagger | Does::Drain | Does::Tire | Does::Chill | Does::Mark
+            );
+            if bad && !hinders {
+                continue;
+            }
             match a.does {
                 Does::Burn => harm += full * amount / 100,
                 Does::Push => push = push.max(amount * 10),

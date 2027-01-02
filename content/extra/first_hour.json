@@ -1041,7 +1041,8 @@
      "goods_cart"
     ],
     "machines": [
-     "cart_stop"
+     "cart_stop",
+     "flywheel"
     ],
     "transports": [
      "cart"

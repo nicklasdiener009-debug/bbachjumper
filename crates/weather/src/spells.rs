@@ -4,7 +4,7 @@ use crate::{between, gently, ALL, DAY_TICKS, DEGREE};
 use ff_base::{Rng, TICKS_PER_SECOND};
 
 const MINUTE: u64 = 60 * TICKS_PER_SECOND;
-const SPELL: u64 = 8 * MINUTE;
+pub(crate) const SPELL: u64 = 8 * MINUTE;
 /// At its end, while the next one comes up.
 const CHANGE: u64 = 2 * MINUTE;
 /// So many spells at the start of a world are fair.

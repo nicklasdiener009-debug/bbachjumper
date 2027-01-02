@@ -140,7 +140,7 @@ typedef struct FfSpeaker FfSpeaker;
 typedef struct FfHears {
     uint32_t size;
     float seconds; /* since the last call */
-    FfPoint eye;   /* metres, as everywhere */
+    FfPoint eye;   /* metres of the land */
     float turn;    /* where it looks, radians clockwise from north */
     float wind, night; /* 0 to 1 each. Below 0, here and for rain: as the sky of the world has it */
     float all, people, factory, around, menus; /* volumes, 0 to 1 each */
@@ -167,7 +167,8 @@ int32_t ff_sound_speak(FfSound *sound, FfClient *client, const float *samples, s
                        uint32_t rate, uint32_t talking);
 
 /* Something that only the engine knows of, such as "menu_press" or "swing_axe"; the names are in
- * crates/sound/data/sounds.json, or "Screen.Map" and the like as in events.json. `at` NULL: not at a place. `strength` 1 is usual.
+ * crates/sound/data/sounds.json, or "Screen.Map" and the like as in events.json. `at`, in metres of the land, NULL: not
+ * at a place. `strength` 1 is usual.
  * FF_OK, FF_NO_SUCH_THING or FF_BAD_CALL. */
 int32_t ff_sound_play(FfSound *sound, const char *name, const FfPoint *at, float strength);
 
@@ -189,16 +190,29 @@ int32_t ff_weather(FfClient *client, const char *held, FfWeather *out);
 size_t ff_empty_chests(FfClient *client, FfPos *at, size_t room);
 
 /* A tree that was felled or a rock that was broken: the place of its foot, as in FfThing, and where it fell to in
- * parts of a turn, 0 north, 0.25 east. */
+ * parts of a turn, 0 north, 0.25 east. `lies`: 1 while its trunk is there and can be sawn up, which may take as long
+ * as the tree is down; 0 for rocks and bushes, and once nothing is left of it but the stump. */
 typedef struct FfFallen {
     FfPos at;
     float turn;
+    uint32_t lies;
 } FfFallen;
 
 /* Those near the player, at most 600 m off, in rising order of x, then y, then z: puts at most `room` into `list` and
  * returns how many there are. One that is near when it comes in falls just now; one that is no longer there stands
  * again. */
 size_t ff_fallen(FfClient *client, FfFallen *list, size_t room);
+
+/* A patch of 2 m that carts have worn: its middle on the land, and how deep, from above 0 to 1. Nothing else depends
+ * on it: it is only for the eye. */
+typedef struct FfTrack {
+    FfPos at;
+    float wear;
+} FfTrack;
+
+/* Those near the player, at most 100 m off, in rising order of x, then z: puts at most `room` into `list` and returns
+ * how many there are. */
+size_t ff_tracks(FfClient *client, FfTrack *list, size_t room);
 
 /* A square of grass, 8 m wide, that burns or is burnt: its middle on the land, how high the flames are from 0 to 1, and
  * how black the ground is from 0 to 1. */

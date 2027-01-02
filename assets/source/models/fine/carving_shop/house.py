@@ -170,6 +170,9 @@ def heart():
     with placed((LINES[3] - .105 - 1.37, SOUTH + 1.95, 0)):
         frame.key_cage()
         frame.key_clock()
+    i = next(i for i, m in enumerate(kit.marks) if m[0] == "light_1")      # above the cage, not inside the part in it
+    name, place, extras = kit.marks[i]
+    kit.marks[i] = (name, V(place) + V((0, 0, .31)), extras)
     mark("slot_key_part", (LINES[3] - .105 - 1.37 + frame.KEY[0], SOUTH + 1.95 + frame.KEY[1], frame.KEY[2]))
     x = LINES[1]
     with placed((x + .085, SOUTH, 2.86)):

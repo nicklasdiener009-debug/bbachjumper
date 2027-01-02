@@ -5,8 +5,18 @@ use crate::start::Start;
 use crate::{
     count, line, plan, process, Amount, Catalogue, Clock, ClockState, Game, Open, Setup, Standing, Transport, Wish,
 };
+use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// One of the goods of a machine, a minute: by its recipe and setting, and about how much of that it was in the last
+/// minute, where that is known.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Flow {
+    pub item: String,
+    pub rated: f64,
+    pub measured: Option<f64>,
+}
 
 pub struct Screens {
     pub all: Catalogue,
@@ -334,6 +344,7 @@ impl Screens {
             let (cost, can_pay) = self.price(&cost);
             json!({"name": t.name, "speed_pct": t.speed_pct, "power_pct": t.power_pct, "cost": cost, "can_pay": can_pay})
         });
+        let flows = self.flows(at);
         let key_part = at.setup.tier.checked_sub(1).and_then(|t| m.tiers.get(t)).and_then(|t| t.key_part.clone());
         let noise = at.noise.as_ref().map(|n| {
             let one = |s: &crate::Stack| Amount { item: s.item.clone(), amount: s.amount.into(), by_product: false };
@@ -351,12 +362,29 @@ impl Screens {
             "seconds": all.recipes.get(&at.work).zip(now.as_ref())
                 .map(|(r, p)| r.duration_ms / 1000.0 / (p.speed_pct / 100.0)),
             "speed": at.setup.speed, "speed_pct": now.as_ref().map(|p| p.speed_pct), "speeds": speeds,
-            "now": now, "holds": at.holds.iter().map(|s| json!({"item": s.item, "amount": s.amount})).collect::<Vec<_>>(),
+            "now": now, "flows": {"inputs": flows.0, "outputs": flows.1}, "holds": at.holds.iter().map(|s| json!({"item": s.item, "amount": s.amount})).collect::<Vec<_>>(),
             "choices": choices, "slots": slots,
             // What can be made here with one's own hands.
             "by_hand": self.hand(Some(&m.id)),
             "market": (m.id == MARKET).then(|| self.market()),
         }))
+    }
+
+    /// What goes into a machine and what comes out of it.
+    pub fn flows(&self, at: &crate::Standing) -> (Vec<Flow>, Vec<Flow>) {
+        let Some(p) = process(&self.all, &at.work, &at.machine, &at.works_as(&self.all)) else { return <_>::default() };
+        let digs = self.all.machines.get(&at.machine).is_some_and(|m| m.kind == "extractor");
+        let rich = if digs { at.richness_pct / 100.0 } else { 1.0 };
+        // Its share of the last minute, at the pace that its force allows now.
+        let share = at.worked.map(|n| f64::from(n) / 100.0 * at.force_pct / 100.0);
+        let all = |goods: &[crate::PerMin], rich: f64| {
+            let one = |g: &crate::PerMin| {
+                let rated = g.per_min * rich;
+                Flow { item: g.item.clone(), rated, measured: share.map(|s| rated * s) }
+            };
+            goods.iter().map(one).collect()
+        };
+        (all(&p.inputs, 1.0), all(&p.outputs, rich))
     }
 
     fn stacks(&self, stacks: &[crate::Stack]) -> Vec<Value> {

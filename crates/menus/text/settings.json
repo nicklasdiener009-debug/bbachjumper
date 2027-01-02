@@ -145,5 +145,7 @@
 	"settings.colours.1": "Weak green",
 	"settings.colours.2": "Weak red",
 	"settings.colours.3": "Weak blue",
-	"settings.key.photo": "Photo mode (click to take one)"
+	"settings.key.photo": "Photo mode (click to take one)",
+	"settings.key.view": "See yourself from behind (hold and scroll: distance)",
+	"settings.key.shoulder": "Look over the other shoulder"
 }

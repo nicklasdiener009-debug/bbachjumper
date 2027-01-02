@@ -79,6 +79,9 @@ pub const MOST_FALLEN: usize = 4000;
 /// So far off a player is told what grass burns or is burnt, and so many squares at most.
 pub const BURNT_MM: i32 = 400_000;
 pub const MOST_BURNT: usize = 1000;
+/// So far around them a player is told of worn tracks, and of no more patches than this.
+pub const TRACKS_MM: i32 = 100_000;
+pub const MOST_TRACKS: usize = 1500;
 /// The safe pocket of an expedition holds no more kinds.
 pub const MOST_IN_POCKET: usize = 8;
 
@@ -189,6 +192,9 @@ messages! {
         /// The old machines the team has learned from, by x and z, and the one this player
         /// stands at with how far the search is in percent, whenever that changes.
         40 OldMachines { searched: Vec<(i32, i32)>, at: Option<(i32, i32)>, percent: u8 } Reliable 16 * 1024;
+        /// What the own team has seen with its own eyes: the clocks looked at closely, each with whether the eye was
+        /// a small one, and for each place it had to find the season it was last there, 0 to 3 from spring.
+        82 Discoveries { clocks: Vec<(ClockId, bool)>, places: Vec<(i32, i32, u8)> } Reliable 16 * 1024;
         /// Before a `Bye` with `Crossing`: the other world's server is at `address`, and
         /// `ticket` is the token to come in with. Its next `Bye` with `Crossing` means home.
         45 Abroad { address: String, ticket: String } Reliable 512;
@@ -243,6 +249,9 @@ messages! {
         59 Fallen { list: Vec<Fallen>, up: Vec<Pos> } Reliable LIST_BYTES;
         /// All grass within `BURNT_MM` that burns or is burnt, whenever a square takes fire, goes out or is green again.
         76 Burnt { list: Vec<BurntSeen> } Reliable LIST_BYTES;
+        /// All patches within `TRACKS_MM` that carts have worn and this player may know of, whenever one comes, goes
+        /// or looks different, and whenever they reach another part of the land.
+        83 Tracks { list: Vec<TrackSeen> } Reliable LIST_BYTES;
         /// How the hour of the world was turned, whenever that changes, and after `Welcome` unless it never was.
         77 Hour { hour: HourSeen } Reliable 64;
         /// What the own team is raising, in sight: what is new or had something fitted, and what stands now or was
@@ -438,11 +447,23 @@ wire_struct! {
 }
 
 wire_struct! {
-    /// A felled tree or broken rock by its foot, and where it fell to: 0 north, 64 east.
+    /// A patch of 2 m that carts have worn, by its number east and north, and how deep: 1 to 4.
+    #[derive(Copy)]
+    pub struct TrackSeen {
+        pub x: i32,
+        pub z: i32,
+        pub wear: u8,
+    }
+}
+
+wire_struct! {
+    /// A felled tree or broken rock by its foot, and where it fell to: 0 north, 64 east. `lies`: its trunk is still
+    /// there and can be sawn up. Told again when that changes.
     #[derive(Copy)]
     pub struct Fallen {
         pub at: Pos,
         pub turn: u8,
+        pub lies: bool,
     }
 }
 
@@ -1333,6 +1354,9 @@ impl ServerMessage {
             Self::Calls { list } => list.len() <= MOST_CALLS,
             Self::Finds { list } => list.len() <= MOST_FINDS && list.iter().all(|f| f.percent <= 100),
             Self::OldMachines { searched, percent, .. } => searched.len() <= MOST_ENTRIES && *percent <= 100,
+            Self::Discoveries { clocks, places } => {
+                clocks.len() <= MOST_ENTRIES && places.len() <= MOST_ENTRIES && places.iter().all(|p| p.2 < 4)
+            }
             Self::Said { name, text, .. } => name.len() <= LONGEST_NAME_BYTES && text.len() <= crate::MOST_SAID_BYTES,
             Self::Pointed { name, .. } => name.len() <= LONGEST_NAME_BYTES,
             Self::Mates { list } => {
@@ -1387,6 +1411,7 @@ impl ServerMessage {
             Self::Fallen { list, up } => list.len() + up.len() <= MOST_FALLEN,
             Self::Hour { hour: h } => [h.ahead, h.run, h.from, h.storm].iter().all(|n| *n <= 1 << 47),
             Self::Burnt { list } => list.len() <= MOST_BURNT,
+            Self::Tracks { list } => list.len() <= MOST_TRACKS && list.iter().all(|t| (1..=4).contains(&t.wear)),
             Self::WallStores { list } => {
                 let lists = |s: &WallStoreSeen| s.walls.len().max(s.eats.len()).max(s.parts.len()).max(s.tools.len());
                 list.len() <= MOST_STORES && list.iter().all(|s| s.health_pct <= 100 && lists(s) <= MOST_WANTED)

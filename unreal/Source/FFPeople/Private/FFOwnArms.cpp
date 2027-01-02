@@ -37,13 +37,20 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
 	const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
 	UCameraComponent* Camera = Pawn && Player->GetViewTarget() == Pawn ? Pawn->FindComponentByClass<UCameraComponent>() : nullptr;
+	// In third person the whole body is drawn, see Draw.
+	const bool bBehind = Camera && Camera->ComponentHasTag(TEXT("FFBehind"));
 	// Through the lens of a clockwork spider nobody sees the own hands.
 	// Everything about the hands is in the body's own centimetres; `Size` takes them to those of the world.
 	const double Size = FFPerson::SizeOf(Frame.me);
-	const bool bOwnEyes = Camera && Frame.me.player >= 0 && !Frame.steers && FVector::Dist(Camera->GetComponentLocation(), FFPlace::Vector(Frame.me.feet)) < EyesNear * Size;
+	const bool bOwnEyes = Camera && !bBehind && Frame.me.player >= 0 && !Frame.steers && FVector::Dist(Camera->GetComponentLocation(), FFPlace::Vector(Frame.me.feet)) < EyesNear * Size;
 	DrawOwnToolArm(Link, Frame, bOwnEyes ? Camera : nullptr, Time);
 	const FfSword* Sword = bOwnEyes ? FFPerson::SwordOf(Frame, uint32(Frame.me.player)) : nullptr;
-	const Work Now = bOwnEyes && !Sword ? FFPerson::Own(Frame) : Work{};
+	Work Now = bOwnEyes && !Sword ? FFPerson::Own(Frame) : Work{};
+	if (char Name[64] = {}; Now.What == Does::Gathering && Now.InHand >= 0)
+	{
+		Link.Library().name(Link.Client(), FF_ITEM, Now.InHand, Name, sizeof(Name));
+		Now.What = FFPerson::ByTool(Now.What, Name);
+	}
 	const bool bShows = Now.Gesture != Shows::Nothing && Now.Gesture != Shows::Nods && Now.Gesture != Shows::ShakesHead;
 	const bool bBusy = Now.What != Does::Nothing || Now.bCarries || bShows;
 	// The hands on the reins stay over the horse's neck when the rider looks around, and those on the oars stay on them.
@@ -59,7 +66,7 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 		(Frame.moving & FF_SWIMS) != 0, Frame.waits_in_hand);
 	const float Before = Sword ? 0.f : In->ArmsUp;
 	In->ArmsUp = Sword ? 0.f : bOwnEyes ? FMath::FInterpConstantTo(In->ArmsUp, bUp ? 1.f : 0.f, Time, bBusy ? 7.f : 4.f) : 0.f;
-	const bool bFights = Sword && Sword->doing != FF_LIES;
+	const bool bFights = Sword && Sword->doing != FF_LIES && !FFPerson::Grips::Lies(Sword->doing);
 	Arms->SetVisibility(bFights || In->ArmsUp > 0.f);
 	Tone(Arms, Frame.me.look);
 	for (UStaticMeshComponent* Strap : Reins)
@@ -113,6 +120,11 @@ void AFFPeople::DrawArms(const UFFLinkSubsystem& Link, const FfFrame& Frame, flo
 			In->ArmsSuit.Fill(In->ArmsPose->Now, Shown->Bones);
 		}
 		Arm(ArmsTool, ArmsExtra, Fighter.Fight, In->ArmsPose->Now);
+		if (Sword->doing >= FFPerson::Grips::HasHold)
+		{
+			ArmsTool->SetVisibility(false);
+			ArmsExtra->SetVisibility(false);
+		}
 		if (Fighter.What == Does::Unsheathing && Fighter.For < DrawnAfter)
 		{
 			ArmsTool->SetVisibility(false);

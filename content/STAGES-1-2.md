@@ -394,6 +394,7 @@ Coal, tin, lead, hides and springs aren't at home. Set up a small outpost at you
 - **Costs:** 150 Cog Axle, 180 Braced Frame, 60 Windlass
 - **To pay in 20 minutes:** 7 Joiner's Bench, 5 Shaping Bench, 1 Smelting Hearth, 1 Trip Mill (110 kW)
 - **Machine, Cart Yard:** built from 10 Braced Frame, 20 Dressed Stone, 4 Cog Axle; holds 80 places
+- **Machine, Flywheel:** built from 8 Timber Beam, 4 Iron Axle, 2 Wooden Cog, 40 Brick
 - **Transport, Horse Cart:** 1 Goods Cart, 10 Laid Rope; 8 m a second, 40 places
 
 | Recipe | Machine | Uses a minute | Makes a minute |
@@ -420,7 +421,7 @@ Liquids run through pipes. Coke leaves coal tar behind, and when its pipe is ful
 - **Machine, Blending Vat:** built from 10 Braced Frame, 20 Copper Foil, 10 Brick Panel; holds 12 places
 - **Transport, Copper Pipe:** 2 Copper Foil per 2 m; 3,000 litres a minute
 - **Transport, Pipe Cross:** 4 Copper Foil
-- **Transport, Shaft Clutch:** 2 Wooden Cog, 2 Iron Axle, 1 Rope Pulley; carries 2,000 kW
+- **Transport, Shaft Clutch:** 2 Wooden Cog, 2 Iron Axle, 1 Rope Pulley; carries 20,000 kW
 - **Transport, Signal Lever:** 2 Plank, 1 Iron Strap, 2 Laid Rope
 - **Transport, Signal Watcher:** 1 Wooden Cog, 1 Copper Foil, 2 Laid Rope
 - **Transport, Signal Gate:** 2 Wooden Cog, 1 Iron Strap, 2 Laid Rope

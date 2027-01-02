@@ -274,7 +274,7 @@ wire_enum! {
         /// What somebody with a sword in the hand wants in one step. Holds until the next one.
         /// Angles in 1/1000 degree: where the hand points, `yaw` to the right and `pitch` up as
         /// seen from the body. `turn` is where the body wants to face. `reach` 1 for a thrust, -1
-        /// for hands held close. `buttons`: 1 strike, 2 guard, 4 step aside. `seen` is the step in
+        /// for hands held close. `buttons`: 1 strike, 2 guard, 4 step aside, 8 duck, 16 kick. `seen` is the step in
         /// which the others were as the player's screen shows them now.
         38 Fight { seen: u64, yaw: i32, pitch: i32, turn: u16, reach: i8, buttons: u8, right: Axis, forward: Axis },
         /// Takes all of them down together, each with the lines that hang on it, or none.
