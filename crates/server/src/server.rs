@@ -561,6 +561,12 @@ impl Server {
             let answer = place.game.person(&name).and_then(|p| p.answer(number)).cloned();
             if answer.as_ref().is_some_and(|a| a.answer == Answer::Done {}) {
                 place.news.doings.did(player, &command, step);
+                // A bite is not a meal to those who look: one bites and shrinks.
+                if let PlayerCommand::Eat { item } = command {
+                    if place.game.world.content().find_item("millcap_bite") == Some(item) {
+                        place.news.doings.bit(player, item, step);
+                    }
+                }
                 if let Some(thing) = floor {
                     place.news.doings.stooped(player, thing);
                 }
@@ -1060,7 +1066,9 @@ impl Server {
         let (player, done, same_run) = (person.player, person.done, person.done_by == person.run);
         let code = self.home.game.code(team).cloned().unwrap_or_default();
         let step = place.game.step();
-        let welcome = ServerMessage::Welcome { player, team, step, done, same_run, map, code, world: place.world };
+        let scale = u8::try_from(place.game.world.map().scale()).unwrap_or(u8::MAX);
+        let welcome =
+            ServerMessage::Welcome { player, team, step, done, same_run, map, code, world: place.world, scale };
         let mut guest = Guest::new(&place.game, who.name.clone(), player, team, welcome);
         guest.at = at;
         if self.home.game.is_private() {

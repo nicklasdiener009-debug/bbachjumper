@@ -1,3 +1,4 @@
+use crate::gear::{BrewAct, CraftAct, KeepAct};
 use crate::{
     Aim, Arrival, Barter, DepositId, EntityId, Filter, GearAct, GroundAct, GuildAct, PlayerId, PortRef, RouteStop,
     Signal, Size, TeamId, TripId,
@@ -204,6 +205,10 @@ wire_enum! {
         17 ResetPin { entity: EntityId },
         /// What the exit `port` of a sorter lets through.
         18 SetFilter { entity: EntityId, port: u8, filter: Filter },
+        /// The most a store takes of a good; `item` `None` for every good without a number of its own,
+        /// so that `Some(0)` there keeps everything else out. `most` `None` lifts the limit. What is in
+        /// the store stays, and hands and belts are stopped alike.
+        123 SetStoreLimit { entity: EntityId, item: Option<ItemId>, most: Option<u32> },
         /// When a clutch of a shaft line opens by itself: 1 first, up to 3, and 0 never.
         49 SetRank { entity: EntityId, rank: u8 },
         /// Ties a signal rope between two things of the team, or cuts it. From a store, tank, belt or machine to a
@@ -403,10 +408,140 @@ wire_enum! {
         /// Hands goods from the bag over for the team at the great event where the player stands: no more than it still
         /// asks for.
         119 GiveToCall { item: ItemId, amount: u32 },
+        /// A small player returns to full size, where there is room for them.
+        120 Grow {},
+        /// Takes hold of a hand crank, or lets it go. It turns only while held.
+        126 Crank { machine: EntityId, on: bool },
     }
 }
 
 impl PlayerCommand {
+    /// Whether only a small player can do it, where the two sizes differ: everything that places, changes, loads,
+    /// empties or takes away what is built. Every command is listed, so that a new one has to be sorted in. What
+    /// raiders do to others is ruled by the raids (`OnlySmall` for them comes with their rules).
+    pub fn needs_small(&self) -> bool {
+        match self {
+            Self::Place { .. }
+            | Self::PlaceLine { .. }
+            | Self::Remove { .. }
+            | Self::RemoveMany { .. }
+            | Self::SetRecipe { .. }
+            | Self::SetSwitch { .. }
+            | Self::SetSpeed { .. }
+            | Self::SetRank { .. }
+            | Self::SetFilter { .. }
+            | Self::SetStoreLimit { .. }
+            | Self::Crank { .. }
+            | Self::SetSignal { .. }
+            | Self::Wire { .. }
+            | Self::ResetPin { .. }
+            | Self::SetDoor { .. }
+            | Self::Arrange { entity: Some(_), .. }
+            | Self::Take { .. }
+            | Self::Put { .. }
+            | Self::Release { .. }
+            | Self::Sluice { .. }
+            | Self::Raise { .. }
+            | Self::Upgrade { .. }
+            | Self::Repair { .. }
+            | Self::SetPart { .. }
+            | Self::Replace { .. }
+            | Self::Refit { .. }
+            | Self::PlacePart { .. }
+            | Self::BeatTool { .. }
+            | Self::SetRoute { .. }
+            | Self::AssignCart { .. }
+            | Self::OfferTrade { .. }
+            | Self::DigCellar { .. }
+            | Self::Refine { .. }
+            | Self::Muffle { .. }
+            | Self::Teach { .. }
+            | Self::Wind { .. }
+            | Self::Heel { .. }
+            | Self::Sell { .. }
+            | Self::Buy { .. }
+            | Self::AcceptOrder { .. }
+            | Self::DeliverOrder { .. }
+            | Self::GiveForWork { .. }
+            | Self::AskVillage { .. }
+            | Self::Quench { .. } => true,
+            // What is made or changed at a built workshop or vat, and a hand lent to a machine.
+            Self::Gear { act } => match act {
+                GearAct::Craft { act } => !matches!(
+                    act,
+                    CraftAct::Wear { .. } | CraftAct::Second { .. } | CraftAct::Change {} | CraftAct::Don { .. }
+                ),
+                GearAct::Keep { act } => !matches!(act, KeepAct::Plate { .. }),
+                GearAct::Brew { act } => matches!(act, BrewAct::Set { .. } | BrewAct::Fill { .. }),
+                // What the claw takes up, the world looks at.
+                GearAct::Wind { .. } | GearAct::Arm { .. } => false,
+            },
+            Self::Guild { act } => matches!(act, GuildAct::LendHand { .. }),
+            Self::Arrange { entity: None, .. }
+            | Self::Move { .. }
+            | Self::Creep { .. }
+            | Self::Mine { .. }
+            | Self::Chop { .. }
+            | Self::Coax { .. }
+            | Self::TurnHour { .. }
+            | Self::StopGathering {}
+            | Self::PickUpFind { .. }
+            | Self::CraftByHand { .. }
+            | Self::StopCrafting {}
+            | Self::CraftPieces { .. }
+            | Self::Keep { .. }
+            | Self::SplitStack { .. }
+            | Self::GiveForUnlock { .. }
+            | Self::GiveForStage { .. }
+            | Self::GiveForClock { .. }
+            | Self::KeepDrawing { .. }
+            | Self::GiveToCall { .. }
+            | Self::UseHomingStone {}
+            | Self::SignUp { .. }
+            | Self::CancelSignUp {}
+            | Self::WakeAt { .. }
+            | Self::Damage { .. }
+            | Self::Steal { .. }
+            | Self::RobCart { .. }
+            | Self::RobStore { .. }
+            | Self::DropPart {}
+            | Self::PickUpPart {}
+            | Self::Cross { .. }
+            | Self::Exit {}
+            | Self::Mount { .. }
+            | Self::Dismount {}
+            | Self::CallHorse {}
+            | Self::Draw {}
+            | Self::Sheathe {}
+            | Self::Fight { .. }
+            | Self::ChooseTrades { .. }
+            | Self::ChooseGuild { .. }
+            | Self::SetSkill { .. }
+            | Self::UseSkill {}
+            | Self::Eat { .. }
+            | Self::DrinkWater {}
+            | Self::Treat { .. }
+            | Self::TreatMate { .. }
+            | Self::Ground { .. }
+            | Self::Aim { .. }
+            | Self::Equip { .. }
+            | Self::Mend { .. }
+            | Self::Forge { .. }
+            | Self::Mark { .. }
+            | Self::Unmark { .. }
+            | Self::SetCrest { .. }
+            | Self::SetLook { .. }
+            | Self::SteerSpider { .. }
+            | Self::TakeSpider { .. }
+            | Self::Pocket { .. }
+            | Self::DropItems { .. }
+            | Self::DealOffer { .. }
+            | Self::DealAgree { .. }
+            | Self::DealEnd { .. }
+            | Self::Grow {} => false,
+        }
+    }
+
     /// Done with the hands from a menu: a drawn weapon is put away by itself for it, when the fight allows that.
     pub fn from_menu(&self) -> bool {
         matches!(
@@ -532,8 +667,18 @@ wire_enum! {
         16 Invalid {},
         /// The team has as many sites as it may.
         17 TooManySites {},
+        /// Building and working what is built is for small hands.
+        18 OnlySmall {},
+        /// A full-size body would not fit here. `clear` is the nearest place where it would.
+        20 NoRoomToGrow { clear: Option<Pos> },
+        21 NotWhileRiding {},
+        /// Pulls a cart, carries a key part.
+        22 NotWhileHauling {},
+        /// Lies on the ground, or was hit a moment ago.
+        23 NotWhileFighting {},
+        24 AlreadySmall {},
         /// The thing is locked: it is not dropped, sold, used up or put away until the lock is off.
-        18 Locked {},
+        25 Locked {},
     }
 }
 

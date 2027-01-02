@@ -87,6 +87,8 @@ fn told(world: &World, all: &Overview) -> FactoryOverview {
             Beginning::TakesTooLittle(e) => Begins::TakesTooLittle { by: place(world, e)? },
             Beginning::FullStore(e) => Begins::FullStore { store: place(world, e)? },
             Beginning::WrongGoods(item) => Begins::WrongGoods { item },
+            Beginning::TooHigh => Begins::TooHigh {},
+            Beginning::SlowPiece(e) => Begins::SlowPiece { into: place(world, e)? },
         };
         Some(TroubleSeen { at: place(world, r.at.entity)?, state, about: r.at.about, begins, holds: r.holds })
     });

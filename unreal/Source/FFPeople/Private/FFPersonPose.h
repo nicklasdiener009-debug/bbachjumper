@@ -27,7 +27,8 @@ namespace FFPerson
 		/// `FfSword.doing` from `KnockedDown` on, else 0: down but still in the fight, or joined to another one.
 		uint32_t Hold = 0;
 		uint32_t Begins = 0;     // in a hold, what they begin to do: 1 a punch, 2 a knee, 3 a takedown, 4 getting free, 5 turning it round
-		float Since = 0;         // seconds since `Hold`, or a kick or shove, began
+		float Since = 0;         // seconds since `Hold`, a kick, a shove or loosing an arrow began
+		bool bLooses = false;    // the arrow is off: the string hand goes for the next one
 		bool bDucks = false;     // head and chest down
 		float Leans = 0;         // of somebody who ducks: 1 to the left, -1 to the right
 		uint32_t Kick = 0;       // `Grips::Kicks` to `Grips::Shoves`, else 0
@@ -97,6 +98,7 @@ namespace FFPerson
 		bool bOwn = false;            // the own arms, seen from the own eyes
 		bool bCrouches = false;       // bent low, also while walking
 		bool bSwims = false;          // the feet hang in deep water, head and neck are out
+		bool bBraces = false;         // on a deck that moves under them
 		bool bRows = false;           // on the bench of a rowing boat, whose keel is where the feet would stand
 		float Oars = 0;               // where its oars are in their stroke, 0 to 1: at 0 the blades are lowest
 		bool bHasThing = false;       // what the hands are at stands in this box

@@ -378,6 +378,12 @@ impl Players {
 
     /// A new player, or the same one again when the name is known in this team.
     /// Refused while a player of that name is here, or when the team has `most` members.
+    pub fn set_size(&mut self, id: PlayerId, size: BodySize) {
+        if let Some(who) = self.all.get_mut(&id) {
+            who.player.size = size;
+        }
+    }
+
     pub fn join(&mut self, name: &str, team: TeamId, start: Pos, most: usize) -> Result<PlayerId, Refusal> {
         if !good_name(name) {
             return Err(Refusal::Invalid {});

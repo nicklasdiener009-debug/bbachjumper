@@ -2604,6 +2604,7 @@ fn old_content_fights_as_before() {
                 "fight_kick_",
                 "fight_duck_",
                 "fight_punch_",
+                "fight_arm_",
                 "fight_ground_",
                 "fight_hold_",
                 "fight_grab_",
@@ -3133,10 +3134,21 @@ fn the_dead_of_a_hold_do_nothing() {
 
 /// A fist against a fist at arm's length, held so many steps before it goes. Gives the fight and the blow.
 fn punched(r: &Rules, held: u32) -> (Fight, Option<Event>) {
+    let mm = r
+        .weapon(&{
+            let mut f = Fighter::new(r, 0);
+            f.gear.weapon = FISTS;
+            f
+        })
+        .length
+        / 2
+        + 550;
+    punched_from(r, held, mm)
+}
+fn punched_from(r: &Rules, held: u32, mm: i64) -> (Fight, Option<Event>) {
     let mut duel = Fight::duel(r);
     duel.fighters[0].gear.weapon = FISTS;
     duel.fighters[1].gear.weapon = FISTS;
-    let mm = r.weapon(&duel.fighters[0]).length / 2 + 550;
     (duel.fighters[0].z, duel.fighters[1].z) = (-mm * MM / 2, mm * MM / 2);
     let (yaw, pitch) = hand(90000);
     for n in 1..300u32 {
@@ -3165,6 +3177,64 @@ fn punches_differ() {
     if matches!(a.part, Some(1 | 2)) {
         assert!(quick.fighters[1].stamina < 100_000);
     }
+}
+
+/// From below into one who is down low, from above held back, and with the elbow when close: each takes more.
+#[test]
+fn uppercut_overhand_and_elbow() {
+    let r = rules();
+    let mut duel = Fight::duel(&r);
+    duel.fighters[0].gear.weapon = FISTS;
+    let [mut by, mut on] = [duel.fighters[0], duel.fighters[1]];
+    (by.x, by.z, on.x, on.z) = (0, 0, 0, 1000 * MM);
+    let takes = |by: &Fighter, on: &Fighter| damage(&r, by, on, 1);
+    let mut low = on;
+    low.low = r.duck.steps;
+    by.side = 90_000;
+    let plain = takes(&by, &on);
+    assert_eq!(takes(&by, &low), plain, "a hook is no uppercut");
+    by.side = 180_000;
+    assert_eq!(takes(&by, &on), plain, "nor does one from below take more of who stands");
+    assert!(takes(&by, &low) > plain);
+    let mut heavy = by;
+    (heavy.side, heavy.act, heavy.phase) = (0, 1, SWING);
+    let mut straight = heavy;
+    straight.side = 90_000;
+    assert!(takes(&heavy, &on) > takes(&straight, &on));
+    let close = r.arm.elbow_mm * MM;
+    let mut struck = on;
+    struck.z = close;
+    assert!(crate::strike::elbow(&r, (0, 0), &struck));
+    struck.z += MM;
+    assert!(!crate::strike::elbow(&r, (0, 0), &struck));
+}
+
+/// The same punch from so close that it is the elbow takes more breath in a fight.
+#[test]
+fn the_elbow_takes_breath() {
+    let mut r = rules();
+    let (far, a) = punched_from(&r, 4, 325);
+    r.arm.elbow_mm = 0;
+    let (without, b) = punched_from(&r, 4, 325);
+    assert_eq!((a.unwrap().damage, far.fighters[1].life), (b.unwrap().damage, without.fighters[1].life));
+    assert!(far.fighters[1].stamina < without.fighters[1].stamina);
+}
+
+/// A heavy punch from above holds the arm up longer, also for one who wants to strike again at once.
+#[test]
+fn an_overhand_is_slow_to_follow() {
+    let r = rules();
+    let next = |side| {
+        let mut f = Fight::duel(&r).fighters[0];
+        f.gear.weapon = FISTS;
+        (f.phase, f.side, f.act, f.spent, f.t) = (RECOVER, side, 1, 1, 0);
+        let hit = Input { buttons: POWER, ..Input::default() };
+        (1..200).find(|n| {
+            crate::strike::decide(&r, &mut f, &Input { seen: *n, ..hit });
+            f.phase == WIND
+        })
+    };
+    assert!(next(0).unwrap() > next(90_000).unwrap());
 }
 
 /// Armour weighs: plate is slower to get going than work clothes.

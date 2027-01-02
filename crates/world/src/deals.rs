@@ -64,7 +64,7 @@ impl World {
     /// Who the player can trade with right now, in the order of their numbers.
     pub fn deals_for(&self, player: PlayerId) -> Vec<DealView> {
         let Some(me) = self.players.get(player).filter(|p| p.here) else { return Vec::new() };
-        if self.round().is_some() || self.halls_near(me.pos).next().is_none() {
+        if self.round().is_some() || self.halls_near(player, me.pos).next().is_none() {
             return Vec::new();
         }
         let view = |(with, them): (PlayerId, &ff_players::Player)| {
@@ -85,11 +85,11 @@ impl World {
         self.players.all().filter_map(view).collect()
     }
 
-    fn halls_near(&self, pos: ff_base::Pos) -> impl Iterator<Item = ff_api::EntityId> + '_ {
+    fn halls_near(&self, player: PlayerId, pos: ff_base::Pos) -> impl Iterator<Item = ff_api::EntityId> + '_ {
         let kind = self.content.find_machine(MARKET).map(ff_building::Kind::Machine);
         let halls = kind.into_iter().flat_map(|k| self.building.of_kinds(std::iter::once(k)));
         halls.filter(move |hall| {
-            self.building.distance(&self.content, *hall, pos).is_some_and(|far| far <= HAND_REACH_MM)
+            self.building.distance(&self.content, *hall, pos).is_some_and(|far| far <= self.arm(player, HAND_REACH_MM))
         })
     }
 
@@ -103,8 +103,10 @@ impl World {
         if [one, other].iter().any(|p| self.fights.has_fallen(*p) || self.fights.is_armed(*p)) {
             return Err(Refusal::Busy {});
         }
-        let both = |hall| self.building.distance(&self.content, hall, b.pos).is_some_and(|far| far <= HAND_REACH_MM);
-        if a.pos.distance(b.pos) > FACE_REACH_MM || !self.halls_near(a.pos).any(both) {
+        let both = |hall| {
+            self.building.distance(&self.content, hall, b.pos).is_some_and(|far| far <= self.arm(other, HAND_REACH_MM))
+        };
+        if a.pos.distance(b.pos) > self.arm(one, FACE_REACH_MM) || !self.halls_near(one, a.pos).any(both) {
             return Err(Refusal::TooFar {});
         }
         Ok(())

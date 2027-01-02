@@ -383,6 +383,42 @@ impl Site {
         Ways { all: ways.collect(), out, moved: vec![0; body.mains.len()] }
     }
 
+    /// Whether `node` takes from this body only higher than anything in it gets its liquid.
+    pub(crate) fn out_of_reach(&self, body: &Body, push: Push, node: u32) -> bool {
+        let mut takes = body.members.iter().filter(|m| m.node == node && m.role == Role::In).peekable();
+        if takes.peek().is_none() {
+            return false;
+        }
+        let mut best = vec![NOWHERE; body.mains.len()];
+        for m in &body.members {
+            let gives = matches!(m.role, Role::Out { .. }) || self.tank_of(m).is_some_and(|t| t.have > 0);
+            if gives {
+                best[m.zone] = best[m.zone].max(Self::reach(m, push));
+            }
+        }
+        if best.iter().all(|h| *h == NOWHERE) {
+            return false;
+        }
+        let ways = self.ways(body, push, true);
+        let mut best = ways.climb(best);
+        // A tank that can be filled gives from its own height, also while it is empty.
+        let mut raised = true;
+        while raised {
+            raised = false;
+            for m in body.members.iter().filter(|m| m.role == Role::Tank) {
+                let reach = Self::reach(m, push);
+                if m.high <= best[m.zone] && reach > best[m.zone] {
+                    best[m.zone] = reach;
+                    raised = true;
+                }
+            }
+            if raised {
+                best = ways.climb(best);
+            }
+        }
+        takes.all(|m| m.high > best[m.zone])
+    }
+
     /// Up to which height this one brings what it gives.
     fn reach(m: &Member, push: Push) -> i64 {
         match (push.push, m.deep) {

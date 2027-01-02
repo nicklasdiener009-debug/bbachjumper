@@ -1,7 +1,7 @@
 use crate::join::{self, Free, Lines};
 use crate::moving::{Led, Moving};
 use crate::onto;
-use crate::route::{route, End, Route};
+use crate::route::{nearest_end, route, End, Route};
 use crate::scene::{body_of, mm, real};
 use crate::section::{End as RunEnd, Part, Run, Section, Setting, MOST_PIECES};
 use crate::snap::{form, foundation, snap, Form};
@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 /// Places snap to this grid, or to the fine one.
-const GRID: i32 = 500;
+pub(crate) const GRID: i32 = 500;
 const FINE: i32 = 100;
 /// How far from the look a port still catches a line.
 const CATCH: f64 = 1200.0;
@@ -81,6 +81,8 @@ pub struct Proposal {
     pub commands: Vec<PlayerCommand>,
     /// The line would run back over itself: a click does nothing.
     pub folded: bool,
+    /// With it: the corner that can't be built, and the nearest end that would work.
+    pub bend: Option<(Pos, Option<Pos>)>,
     /// Goes onto something that stands, so it is one click and never begins a row.
     pub single: bool,
     /// How a new machine or sorter is set.
@@ -94,7 +96,16 @@ pub struct Proposal {
 
 impl Proposal {
     pub(crate) fn new(ghost: Ghost, commands: Vec<PlayerCommand>) -> Self {
-        Self { ghost, commands, folded: false, single: false, set: Setting::default(), joined: None, least: 0 }
+        Self {
+            ghost,
+            commands,
+            folded: false,
+            bend: None,
+            single: false,
+            set: Setting::default(),
+            joined: None,
+            least: 0,
+        }
     }
 
     /// The same, standing another way round.
@@ -148,6 +159,8 @@ pub struct Tool {
     corner: Option<[f64; 3]>,
     /// How much farther apart than usual the pieces of a row stand, in millimetres.
     apart: i32,
+    /// An opening chosen by key. It counts while its machine is looked at.
+    opening: Option<PortRef>,
     /// What lines come along by themselves are made of.
     lines: Lines,
     /// How new machines are set, when they are the same as one that stands.
@@ -184,6 +197,7 @@ impl Tool {
         }
         (self.row, self.locked, self.only) = (None, None, None);
         (self.corner, self.like, self.apart) = (None, Setting::default(), 0);
+        self.opening = None;
         (self.moving, self.led) = (None, Led::default());
         self.picked.clear();
     }
@@ -613,6 +627,7 @@ impl Tool {
         }
         (self.row, self.locked, self.corner) = (None, None, None);
         self.picked.clear();
+        self.opening = None;
         if let Ghost::Line { from, points, .. } = &proposal.ghost {
             // The opening of a line of another sort is forgotten.
             if self.start.is_some() && *from != self.start {
@@ -862,7 +877,7 @@ impl Tool {
         };
         let from = End { pos: start.pos, out: Some(start.out) };
         let lift = transport.kind == TransportKind::Lift;
-        let Route { points, clean } = route(scene, from, &self.clicked, end, lift);
+        let Route { points, clean, bend } = route(scene, from, &self.clicked, end, lift);
         let commands = caught.filter(|_| clean && points.len() > 1).map(|to| {
             // Goods run from an exit to an entrance, whichever was clicked first.
             let mut via: Vec<Pos> = points[1..points.len() - 1].to_vec();
@@ -875,7 +890,10 @@ impl Tool {
             PlayerCommand::PlaceLine { kind, from: a, to: b, via }
         });
         let ghost = Ghost::Line { kind, points, from: Some(start), to: caught };
-        Some(Proposal { folded: !clean, ..Proposal::new(ghost, commands.into_iter().collect()) })
+        // At an opening the end is the opening: nothing to move.
+        let bend = bend
+            .map(|at| (at, caught.is_none().then(|| nearest_end(scene, from, &self.clicked, end.pos, lift)).flatten()));
+        Some(Proposal { folded: !clean, bend, ..Proposal::new(ghost, commands.into_iter().collect()) })
     }
 
     fn over(&self, content: &Content, scene: &Scene, look: &Look, kind: TransportId) -> Option<Proposal> {
@@ -912,6 +930,38 @@ impl Tool {
         best.map(|(_, id, socket)| (id, socket))
     }
 
+    /// With a line in hand, the next opening of the machine looked at that the line could use:
+    /// for those that are hidden behind it or close together. False when there is no choice.
+    pub(crate) fn next_opening(&mut self, content: &Content, scene: &Scene, look: &Look) -> bool {
+        let Some(Choice::Line(id)) = self.choice else { return false };
+        let kind = match content.transport(id).map(|t| t.kind) {
+            Some(TransportKind::Belt | TransportKind::Lift) => PortKind::Belt,
+            Some(TransportKind::Pipe) => PortKind::Pipe,
+            Some(TransportKind::Shaft) => PortKind::Shaft,
+            _ => return false,
+        };
+        let Some(entity) = look.hit.and_then(|h| h.entity) else { return false };
+        let Some(thing) = scene.get(entity) else { return false };
+        let mut all: Vec<Socket> = scene.sockets(&thing.bounds, kind);
+        all.retain(|s| s.port.entity == entity && self.fits(s, kind));
+        all.sort_by_key(|s| s.port.port);
+        if all.len() < 2 {
+            return false;
+        }
+        // After the one that is caught now, whether by key or by the look.
+        let now = self.catch(scene, look, kind).map(|s| s.port);
+        let next = all.iter().position(|s| Some(s.port) == now).map_or(0, |n| (n + 1) % all.len());
+        self.opening = Some(all[next].port);
+        true
+    }
+
+    /// Whether a line from where it begins could end at this opening.
+    fn fits(&self, s: &Socket, kind: PortKind) -> bool {
+        self.begun(kind).is_none_or(|a| {
+            a.port.entity != s.port.entity && (kind == PortKind::Shaft || a.flow != s.flow || a.flow == Flow::Both)
+        })
+    }
+
     /// A line in hand begins at this opening, as if it had been clicked.
     pub(crate) fn begin_at(&mut self, socket: Socket) {
         self.start = Some(socket);
@@ -943,16 +993,16 @@ impl Tool {
                 off + far * 0.05 + if away { CATCH } else { 0.0 }
             })
         };
+        let chosen = self.opening.filter(|p| entity == Some(p.entity));
+        if let Some(socket) = scene.sockets(&area, kind).into_iter().find(|s| Some(s.port) == chosen) {
+            if self.fits(&socket, kind) {
+                return Some(socket);
+            }
+        }
         scene
             .sockets(&area, kind)
             .into_iter()
-            .filter(|s| match &self.begun(kind) {
-                None => true,
-                Some(a) => {
-                    a.port.entity != s.port.entity
-                        && (kind == PortKind::Shaft || a.flow != s.flow || a.flow == Flow::Both)
-                }
-            })
+            .filter(|s| self.fits(s, kind))
             .filter_map(|s| score(&s).map(|d| (d, s)))
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, s)| s)

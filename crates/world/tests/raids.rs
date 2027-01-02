@@ -3045,6 +3045,46 @@ mod here {
         }
     }
 
+    /// A yard that may hold no more than so much of what is wanted swaps only that much, and a
+    /// limit below what lies there of the goods on offer loses nothing.
+    #[test]
+    fn a_limit_on_a_yard_stops_a_swap_and_loses_nothing() {
+        let (mut g, all) = at_war(&[("Eve", 1)]);
+        let (ada, eve) = (all[0], all[1]);
+        let (a, b) = (home(&g, 0), home(&g, 1));
+        let mine = yard_at(&mut g, ada, a.x, a.z + 14_000);
+        let theirs = yard_at(&mut g, eve, b.x, b.z + 14_000);
+        store(&mut g, eve, theirs, "plank", 100);
+        store(&mut g, ada, mine, "iron_ore", 200);
+        let (plank, ore) = (g.item("plank"), g.item("iron_ore"));
+        for (item, most) in [(plank, 10), (ore, 50)] {
+            let limit = PlayerCommand::SetStoreLimit { entity: theirs, item: Some(item), most: Some(most) };
+            g.try_as(eve, limit).unwrap();
+        }
+        let barter = Barter { give: Stack { item: plank, amount: 10 }, want: Stack { item: ore, amount: 20 } };
+        g.try_as(eve, PlayerCommand::OfferTrade { yard: theirs, offer: Some(barter) }).unwrap();
+        let stop = |yard, load, only| RouteStop { yard, load, only, via: vec![], wait: None };
+        let stops = vec![stop(mine, true, Some(ore)), stop(theirs, false, None), stop(mine, false, Some(plank))];
+        go(&mut g, ada, a.x, a.z + 2000);
+        g.try_as(ada, PlayerCommand::SetRoute { route: None, stops }).unwrap();
+        let route = g.w.carts().routes().next().unwrap().0;
+        let kind = g.line("cart");
+        as_player(&mut g, ada, |g| {
+            for (item, n) in g.w.content().transport(kind).unwrap().build_cost.clone() {
+                let id = g.w.content().item(item).unwrap().id.clone();
+                while g.has(&id) < n {
+                    g.conjure(&[&id]);
+                }
+            }
+        });
+        g.try_as(ada, PlayerCommand::AssignCart { route, kind }).unwrap();
+        until(&mut g, 20_000, "no planks come home", |g| g.inside(mine, "plank") == 20);
+        g.run(2000);
+        g.assert_balanced();
+        assert_eq!((g.inside(theirs, "iron_ore"), g.inside(theirs, "plank")), (40, 80));
+        assert_eq!(g.inside(mine, "plank"), 20);
+    }
+
     /// Eve offers planks for iron ore. Ada's cart swaps them there and brings them home; in the
     /// raid hour Eve holds it up on the road.
     #[test]

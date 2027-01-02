@@ -22,6 +22,8 @@ wire_struct! {
 
 /// The most items that an order of a bag or chest can name.
 pub const MOST_ARRANGED: usize = 256;
+/// The most limits that one store holds.
+pub const MOST_LIMITS: usize = 64;
 
 /// The longest time that a stop of a round can ask a cart to wait, in seconds.
 pub const LONGEST_WAIT: u16 = 3600;
@@ -126,6 +128,8 @@ wire_enum! {
         35 BreakPin { entity: EntityId },
         /// The order in which the goods of a store are shown: see `PlayerCommand::Arrange`.
         30 Arrange { entity: EntityId, order: Vec<ItemId> },
+        /// See `PlayerCommand::SetStoreLimit`.
+        39 SetStoreLimit { entity: EntityId, item: Option<ItemId>, most: Option<u32> },
         /// Somebody of the team is in the game now, or nobody any more. Every site gets it.
         /// Refused when it is so already.
         13 Online { team: TeamId, online: bool },
