@@ -782,7 +782,7 @@
    "id": "crate_windows_1",
    "stage": "windows",
    "tier": 1,
-   "worth": 82,
+   "worth": 78,
    "one_of": [
     {
      "item": "alum",
@@ -802,7 +802,7 @@
     },
     {
      "item": "printed_sheet",
-     "amount": 20
+     "amount": 19
     },
     {
      "item": "red_glass",
@@ -836,22 +836,10 @@
    "id": "crate_windows_2",
    "stage": "windows",
    "tier": 2,
-   "worth": 163,
+   "worth": 156,
    "one_of": [
     {
-     "item": "blue_glass",
-     "amount": 25
-    },
-    {
      "item": "illustrated_sheet",
-     "amount": 25
-    },
-    {
-     "item": "red_cloth",
-     "amount": 25
-    },
-    {
-     "item": "sealed_canvas",
      "amount": 25
     },
     {
@@ -859,7 +847,19 @@
      "amount": 25
     },
     {
-     "item": "blue_cloth",
+     "item": "red_glass",
+     "amount": 30
+    },
+    {
+     "item": "blue_glass",
+     "amount": 20
+    },
+    {
+     "item": "red_cloth",
+     "amount": 20
+    },
+    {
+     "item": "sealed_canvas",
      "amount": 20
     }
    ],
@@ -915,7 +915,7 @@
    "id": "crate_windows_3",
    "stage": "windows",
    "tier": 3,
-   "worth": 245,
+   "worth": 234,
    "one_of": [
     {
      "item": "press_screw",
@@ -939,7 +939,7 @@
     },
     {
      "item": "tripwire_set",
-     "amount": 20
+     "amount": 19
     }
    ],
    "recipe_chance_pct": 6,
@@ -1006,7 +1006,7 @@
    "id": "crate_windows_4",
    "stage": "windows",
    "tier": 4,
-   "worth": 408,
+   "worth": 389,
    "one_of": [
     {
      "item": "oil_lantern",
@@ -1018,7 +1018,7 @@
     },
     {
      "item": "tripwire_set",
-     "amount": 35
+     "amount": 30
     },
     {
      "item": "sprint_greaves",
@@ -1030,7 +1030,7 @@
     },
     {
      "item": "repeating_crossbow",
-     "amount": 15
+     "amount": 14
     }
    ],
    "recipe_chance_pct": 15,
@@ -1097,15 +1097,15 @@
    "id": "crate_windows_5",
    "stage": "windows",
    "tier": 5,
-   "worth": 571,
+   "worth": 545,
    "one_of": [
     {
      "item": "sprint_greaves",
-     "amount": 25
+     "amount": 20
     },
     {
      "item": "repeating_crossbow",
-     "amount": 20
+     "amount": 19
     },
     {
      "item": "oil_lantern",
@@ -1113,15 +1113,15 @@
     },
     {
      "item": "purple_cloth",
-     "amount": 40
+     "amount": 35
     },
     {
      "item": "tapestry",
      "amount": 15
     },
     {
-     "item": "book_block",
-     "amount": 14
+     "item": "tripwire_set",
+     "amount": 45
     }
    ],
    "recipe_chance_pct": 35,
@@ -1193,30 +1193,30 @@
    "id": "crate_voices_1",
    "stage": "voices",
    "tier": 1,
-   "worth": 219,
+   "worth": 161,
    "one_of": [
     {
-     "item": "crucible_steel",
-     "amount": 25
-    },
-    {
-     "item": "enamel",
-     "amount": 25
-    },
-    {
-     "item": "marble_statue",
-     "amount": 25
-    },
-    {
-     "item": "surgeon_blade",
-     "amount": 25
-    },
-    {
      "item": "bell_clapper",
-     "amount": 30
+     "amount": 25
+    },
+    {
+     "item": "clock_weight",
+     "amount": 25
     },
     {
      "item": "fusee_chain",
+     "amount": 25
+    },
+    {
+     "item": "gilt_brass",
+     "amount": 25
+    },
+    {
+     "item": "mainspring",
+     "amount": 25
+    },
+    {
+     "item": "brass_mirror",
      "amount": 30
     }
    ],
@@ -1247,31 +1247,31 @@
    "id": "crate_voices_2",
    "stage": "voices",
    "tier": 2,
-   "worth": 437,
+   "worth": 321,
    "one_of": [
     {
-     "item": "clock_case",
-     "amount": 25
-    },
-    {
-     "item": "stop_action",
-     "amount": 25
-    },
-    {
      "item": "bell_mould",
-     "amount": 30
-    },
-    {
-     "item": "bell_headstock",
-     "amount": 20
+     "amount": 25
     },
     {
      "item": "gear_train",
-     "amount": 35
+     "amount": 25
     },
     {
      "item": "gilded_panel",
-     "amount": 35
+     "amount": 25
+    },
+    {
+     "item": "count_wheel",
+     "amount": 30
+    },
+    {
+     "item": "escapement",
+     "amount": 30
+    },
+    {
+     "item": "trumpet_pipe",
+     "amount": 30
     }
    ],
    "recipe_chance_pct": 2,
@@ -1327,30 +1327,30 @@
    "id": "crate_voices_3",
    "stage": "voices",
    "tier": 3,
-   "worth": 656,
+   "worth": 482,
    "one_of": [
     {
-     "item": "fusee_drive",
+     "item": "bell_headstock",
      "amount": 25
     },
     {
-     "item": "bell_headstock",
+     "item": "clock_case",
+     "amount": 25
+    },
+    {
+     "item": "stop_action",
      "amount": 30
     },
     {
-     "item": "clock_dial",
-     "amount": 20
+     "item": "fusee_drive",
+     "amount": 19
     },
     {
-     "item": "iron_grate",
-     "amount": 20
+     "item": "bell_mould",
+     "amount": 35
     },
     {
-     "item": "marble_column",
-     "amount": 20
-    },
-    {
-     "item": "clock_case",
+     "item": "gilded_panel",
      "amount": 35
     }
    ],
@@ -1418,31 +1418,31 @@
    "id": "crate_voices_4",
    "stage": "voices",
    "tier": 4,
-   "worth": 1093,
+   "worth": 804,
    "one_of": [
     {
-     "item": "strike_train",
-     "amount": 20
-    },
-    {
-     "item": "surgeon_tools",
-     "amount": 20
-    },
-    {
-     "item": "bronze_bell",
-     "amount": 18
-    },
-    {
      "item": "clock_dial",
-     "amount": 35
+     "amount": 25
     },
     {
      "item": "iron_grate",
-     "amount": 35
+     "amount": 25
     },
     {
      "item": "marble_column",
-     "amount": 35
+     "amount": 25
+    },
+    {
+     "item": "fusee_drive",
+     "amount": 30
+    },
+    {
+     "item": "strike_train",
+     "amount": 16
+    },
+    {
+     "item": "bell_headstock",
+     "amount": 40
     }
    ],
    "recipe_chance_pct": 15,
@@ -1509,31 +1509,31 @@
    "id": "crate_voices_5",
    "stage": "voices",
    "tier": 5,
-   "worth": 1530,
+   "worth": 1125,
    "one_of": [
     {
-     "item": "bronze_bell",
+     "item": "strike_train",
      "amount": 25
     },
     {
-     "item": "strike_train",
-     "amount": 30
-    },
-    {
      "item": "surgeon_tools",
-     "amount": 30
-    },
-    {
-     "item": "organ_keyboard",
      "amount": 20
     },
     {
-     "item": "pipe_rank",
-     "amount": 20
+     "item": "bronze_bell",
+     "amount": 18
     },
     {
-     "item": "wind_regulator",
-     "amount": 19
+     "item": "clock_dial",
+     "amount": 35
+    },
+    {
+     "item": "iron_grate",
+     "amount": 35
+    },
+    {
+     "item": "marble_column",
+     "amount": 35
     }
    ],
    "recipe_chance_pct": 35,
@@ -1605,31 +1605,31 @@
    "id": "crate_heavens_1",
    "stage": "heavens",
    "tier": 1,
-   "worth": 679,
+   "worth": 396,
    "one_of": [
     {
-     "item": "orbit_ring",
+     "item": "epicycle_gear",
      "amount": 25
     },
     {
-     "item": "star_chart",
+     "item": "planet_sphere",
      "amount": 25
     },
     {
-     "item": "star_compass",
+     "item": "polished_lens",
      "amount": 25
     },
     {
-     "item": "swift_star",
+     "item": "voice_pipe",
      "amount": 25
     },
     {
-     "item": "leap_cam",
+     "item": "wax_face",
+     "amount": 25
+    },
+    {
+     "item": "zodiac_tile",
      "amount": 30
-    },
-    {
-     "item": "evening_star",
-     "amount": 20
     }
    ],
    "recipe_chance_pct": 0,
@@ -1659,31 +1659,31 @@
    "id": "crate_heavens_2",
    "stage": "heavens",
    "tier": 2,
-   "worth": 1359,
+   "worth": 793,
    "one_of": [
     {
-     "item": "balance_rod",
+     "item": "evening_star",
      "amount": 25
     },
     {
-     "item": "chime_drum",
+     "item": "star_chart",
      "amount": 25
     },
     {
-     "item": "feast_table",
+     "item": "swift_star",
      "amount": 25
     },
     {
-     "item": "silk_robe",
-     "amount": 25
-    },
-    {
-     "item": "star_tube",
-     "amount": 25
-    },
-    {
-     "item": "engraved_ring",
+     "item": "orbit_ring",
      "amount": 30
+    },
+    {
+     "item": "star_compass",
+     "amount": 30
+    },
+    {
+     "item": "cam_stack",
+     "amount": 20
     }
    ],
    "recipe_chance_pct": 2,
@@ -1740,31 +1740,31 @@
    "id": "crate_heavens_3",
    "stage": "heavens",
    "tier": 3,
-   "worth": 2038,
+   "worth": 1189,
    "one_of": [
     {
-     "item": "slow_star",
+     "item": "balance_rod",
      "amount": 25
     },
     {
-     "item": "great_star",
+     "item": "engraved_ring",
+     "amount": 25
+    },
+    {
+     "item": "red_star",
+     "amount": 25
+    },
+    {
+     "item": "cam_stack",
      "amount": 30
     },
     {
-     "item": "homing_core",
+     "item": "deferent_arm",
      "amount": 30
     },
     {
-     "item": "even_force_drive",
-     "amount": 20
-    },
-    {
-     "item": "planet_arm",
-     "amount": 20
-    },
-    {
-     "item": "astrolabe",
-     "amount": 19
+     "item": "moon_sphere",
+     "amount": 30
     }
    ],
    "recipe_chance_pct": 6,
@@ -1828,31 +1828,31 @@
    "id": "crate_heavens_4",
    "stage": "heavens",
    "tier": 4,
-   "worth": 3397,
+   "worth": 1982,
    "one_of": [
     {
-     "item": "astrolabe",
+     "item": "slow_star",
+     "amount": 25
+    },
+    {
+     "item": "great_star",
      "amount": 30
     },
     {
-     "item": "month_ring",
+     "item": "homing_core",
      "amount": 30
-    },
-    {
-     "item": "moon_dial",
-     "amount": 30
-    },
-    {
-     "item": "observatory_frame",
-     "amount": 20
-    },
-    {
-     "item": "sun_sphere",
-     "amount": 18
     },
     {
      "item": "even_force_drive",
-     "amount": 35
+     "amount": 20
+    },
+    {
+     "item": "planet_arm",
+     "amount": 20
+    },
+    {
+     "item": "month_ring",
+     "amount": 19
     }
    ],
    "recipe_chance_pct": 15,
@@ -1916,31 +1916,31 @@
    "id": "crate_heavens_5",
    "stage": "heavens",
    "tier": 5,
-   "worth": 4756,
+   "worth": 2775,
    "one_of": [
     {
-     "item": "sun_sphere",
+     "item": "astrolabe",
      "amount": 25
     },
     {
-     "item": "observatory_frame",
+     "item": "month_ring",
+     "amount": 25
+    },
+    {
+     "item": "moon_dial",
+     "amount": 25
+    },
+    {
+     "item": "even_force_drive",
      "amount": 30
     },
     {
-     "item": "calendar_wheel",
-     "amount": 20
+     "item": "planet_arm",
+     "amount": 30
     },
     {
-     "item": "starry_vault",
-     "amount": 18
-    },
-    {
-     "item": "astrolabe",
-     "amount": 45
-    },
-    {
-     "item": "month_ring",
-     "amount": 45
+     "item": "slow_star",
+     "amount": 30
     }
    ],
    "recipe_chance_pct": 35,
