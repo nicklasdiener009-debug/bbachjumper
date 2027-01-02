@@ -46,7 +46,7 @@ A machine works for you as long as it has turning force. A fire, a horse or a ri
 - **By hand:** about 1 minutes of making and 29 raw pieces to gather, for one player
 - **Machine, Shaping Bench:** built from 15 Plank, 5 Iron Bar; uses 3 kW
 - **Machine, Wood Fire Engine:** built from 15 Plank, 10 Oak Peg, 6 Iron Bar, 20 Limestone; gives 15 kW; burns 7.5 Oak Log a minute; burns 8.571 Birch Log a minute; burns 10 Pine Log a minute; burns 6.667 Charcoal a minute
-- **Machine, Horse Mill:** built from 30 Plank, 20 Oak Peg; gives 24 kW; burns 10 Barley a minute; burns 15 Chaff a minute; burns 3 Fodder Bale a minute
+- **Machine, Horse Mill:** built from 30 Plank, 20 Oak Peg; gives 24 kW; burns 10 Barley a minute; burns 20 Meadow Grass a minute; burns 15 Chaff a minute; burns 3 Fodder Bale a minute
 - **Transport, Oak Driveshaft:** 2 Plank, 1 Oak Peg per 4 m; carries 200 kW
 - **To build, Plank Floor:** 4 Plank, 4 Oak Peg; 400 health
 - **To build, Timber Stairs:** 6 Plank, 2 Timber Beam; 400 health

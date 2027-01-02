@@ -479,6 +479,8 @@
  "item.master_cutter.price": "Very slow and hungry.",
  "item.master_regulator.description": "The clock that all other clocks follow.",
  "item.master_regulator.name": "Master Regulator",
+ "item.meadow_grass.description": "A bundle of long grass. A horse at the mill chews it: less than barley, but it grows by every road.",
+ "item.meadow_grass.name": "Meadow Grass",
  "item.mechanical_clock.description": "A finished clock that ticks and strikes.",
  "item.mechanical_clock.name": "Mechanical Clock",
  "item.milk.description": "Goats turn roots into milk. Press it for curd and catch the whey.",

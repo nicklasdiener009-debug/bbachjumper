@@ -263,3 +263,19 @@ fn a_garden_plot_grows_without_power() {
     }
     s.until(120, "the harvest", |s| [ada, bob].iter().all(|p| s.players[*p].inside(plot, "barley") >= 12));
 }
+
+/// A horse at the mill takes cut grass: one player builds the mill, the other feeds it, and both see it in the trough.
+#[test]
+fn a_horse_mill_runs_on_meadow_grass() {
+    let mut s = Stage::with("meadow_grass", FAST, easy_content());
+    let (ada, bob) = (s.join("Ada", 0), s.join("Bob", 0));
+    let at = s.players[ada].client.me().pos;
+    let mill = build_paid(&mut s, ada, "horse_mill", at.x + 7_000, at.z);
+    s.until(20, "Bob's sight of it", |s| s.players[bob].client.machine(mill).is_some());
+    while s.players[bob].has("meadow_grass") < 8 {
+        s.conjure(bob, &["meadow_grass"]);
+    }
+    let put = s.players[bob].put(mill, "meadow_grass", 8);
+    s.act(bob, put);
+    s.until(20, "grass in the mill", |s| [ada, bob].iter().all(|p| s.players[*p].inside(mill, "meadow_grass") == 8));
+}

@@ -31,6 +31,8 @@ FORAGE = {"wild_mushroom": "Wild Mushrooms", "blackberries": "Blackberries", "ha
 FELLED = {"oak_log": {"oak": 9, "dead_tree": 4}, "limestone": {"boulder": 10, "stone": 4}}
 for i, name in FORAGE.items():
     items[i] = {"id": i, "name": name, "form": "solid", "stage": SID[0], "category": "food", "raw": True, "value": 1, "stack": 20}
+# Cut off the land as it is: no meal, but a horse takes it. So no start is without feed for a first mill.
+items["meadow_grass"] = {"id": "meadow_grass", "name": "Meadow Grass", "form": "solid", "stage": SID[0], "category": "crop", "raw": True, "value": 1, "stack": 50}
 # Any such bush on the map gives this, and is bare after so many pieces.
 PICKED = {"hazelnuts": {"hazel": 6}, "blackberries": {"bramble": 6}, "stick": {"shrub": 4}}
 for i in FORAGE.keys() & PICKED.keys():
@@ -103,7 +105,7 @@ MACH = {
 "pasture": ("Pasture Yard",2,"extractor",(1600,500,1600),4000,0,0,1,0,"20 timber_frame, 20 iron_fitting, 20 fodder",G(extracts=GROUP["pasture"],extract_per_min=60)),
 "water_intake": ("Water Intake",2,"extractor",(1000,800,1000),15000,0,0,0,1,"10 windlass, 20 copper_foil, 8 brick_panel",G(extracts=GROUP["spring"],extract_per_min=1000)),
 "oil_well": ("Rock Oil Well",3,"extractor",(1000,2000,1200),32000,0,0,0,1,"10 steel_frame, 10 gearbox, 20 lead_sheet",G(extracts=GROUP["seep"],extract_per_min=900)),
-"horse_mill": ("Horse Mill",1,"generator",(1000,500,1000),0,1,0,0,0,"30 plank, 20 peg",G(source="fuel",generates_w=24000,fuels=[("barley",6000),("chaff",4000),("fodder",20000)])),
+"horse_mill": ("Horse Mill",1,"generator",(1000,500,1000),0,1,0,0,0,"30 plank, 20 peg",G(source="fuel",generates_w=24000,fuels=[("barley",6000),("meadow_grass",3000),("chaff",4000),("fodder",20000)])),
 "wood_engine": ("Wood Fire Engine",1,"generator",(500,500,600),0,1,0,0,0,"15 plank, 10 peg, 6 iron_bar, 20 limestone",G(source="fuel",generates_w=15000,fuels=[("oak_log",8000),("birch_log",7000),("pine_log",6000),("charcoal",9000)])),
 "water_wheel": ("Water Wheel",1,"generator",(300,900,900),0,0,0,0,0,"10 timber_frame, 8 cog_wheel, 4 iron_axle, 40 brick",G(source="water",generates_w=40000)),
 "windmill": ("Windmill",2,"generator",(1200,2600,1200),0,0,0,0,0,"12 linen_cloth, 6 gear_pair, 20 cut_stone, 10 braced_frame",G(source="wind",generates_w=60000,min_w=20000,max_w=100000,high={"from_m":200,"speed_pct":25})),
