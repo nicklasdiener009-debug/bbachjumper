@@ -581,10 +581,7 @@ fn as_host(client: &Client, wish: &Value) -> Option<Result<(), &'static str>> {
         }
         // What isn't said is allowed to a member.
         let may = |key: &str| wish[key].as_bool().unwrap_or(true);
-        let rights = match wish["guest"].as_bool() {
-            Some(true) => Rights::GUEST,
-            _ => Rights::member(may("store"), may("dismantle"), may("trade")),
-        };
+        let rights = Rights::new(may("store"), may("dismantle"), may("trade"));
         // Long enough to pass on, short enough not to lie around.
         let hours = wish["hours"].as_u64().map_or(72, |h| h.min(24 * 30) as u32);
         host.owner.wish(match what {

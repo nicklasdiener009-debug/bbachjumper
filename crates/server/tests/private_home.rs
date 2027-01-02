@@ -31,14 +31,17 @@ fn restart(s: &mut Stage, options: Options) {
 
 /// Somebody at the door with this code. Gives the player's number if they got in.
 fn knock(s: &mut Stage, name: &str, team: u16, code: &str) -> Option<usize> {
-    let token = format!("the token of {name}, long enough");
+    knock_with(s, name, &format!("the token of {name}, long enough"), team, code)
+}
+
+fn knock_with(s: &mut Stage, name: &str, token: &str, team: u16, code: &str) -> Option<usize> {
     let client = ff_client_core::Client::connect_with_code(
         s.content.clone(),
         s.map.clone(),
         &s.server().invitation(),
         name,
         ff_api::TeamId(team),
-        &token,
+        token,
         code,
     );
     s.players.push(Player { client: client.unwrap(), notes: vec![] });
@@ -105,8 +108,8 @@ fn a_private_home_opens_by_invitation_only() {
     restart(&mut s, opts());
     knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
 
-    let bob_code = invite(&mut s, &desk, "Bob", Rights::member(true, false, true), 1);
-    let guest_code = invite(&mut s, &desk, "Gus", Rights::GUEST, 1);
+    let bob_code = invite(&mut s, &desk, "Bob", Rights::new(true, false, true), 1);
+    let guest_code = invite(&mut s, &desk, "Gus", Rights(0), 1);
     assert!(knock(&mut s, "Eve", ANY_TEAM.0, &bob_code).is_none(), "somebody else's");
     let gone = invite(&mut s, &desk, "Cy", Rights::ALL, 1);
     desk.wish(Wish::Revoke("Cy".into()));
@@ -122,14 +125,18 @@ fn a_private_home_opens_by_invitation_only() {
     // Wrong guesses of the ones above are forgotten.
     restart(&mut s, opts());
     let bob = knock(&mut s, "Bob", ANY_TEAM.0, &bob_code).expect("still there after a restart");
-    let guest = knock(&mut s, "Gus", ANY_TEAM.0, &guest_code).expect("the guest");
+    let guest = knock(&mut s, "Gus", ANY_TEAM.0, &guest_code).expect("one with no rights");
     knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
     s.until(20, "used once", |_| desk.invited().iter().all(|i| i.name != "Bob" && i.name != "Gus"));
 
     let nothing = PlayerCommand::Remove { entity: EntityId(999_999) };
     assert_eq!(s.attempt(bob, nothing.clone()), Err(Refusal::NotYours {}), "may not take down");
     assert_ne!(s.attempt(bob, PlayerCommand::StopCrafting {}), Err(Refusal::NotYours {}));
-    assert_eq!(s.attempt(guest, PlayerCommand::StopCrafting {}), Err(Refusal::NotYours {}), "a guest only looks");
+    assert_ne!(s.attempt(guest, PlayerCommand::StopCrafting {}), Err(Refusal::NotYours {}));
+    // A stranger who takes a name of somebody here hears the same as with any other name.
+    assert!(knock_with(&mut s, "Bob", "the token of somebody else", 1, "").is_none());
+    let recipe = PlayerCommand::SetRecipe { entity: EntityId(999_999), recipe: None };
+    assert_eq!(s.attempt(guest, recipe), Err(Refusal::NotYours {}), "it would hand over what is inside");
     assert_eq!(s.attempt(guest, nothing.clone()), Err(Refusal::NotYours {}));
 
     desk.wish(Wish::SetRights { name: "Bob".into(), rights: Rights::ALL });

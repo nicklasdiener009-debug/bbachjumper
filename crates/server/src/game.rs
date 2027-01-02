@@ -271,7 +271,12 @@ impl Game {
         now: u64,
     ) -> Result<(), No> {
         if self.is_somebody_else(name, token) {
-            return Err(No::NotYou);
+            // A private home doesn't tell a stranger who plays here.
+            return Err(match code {
+                Some(code) if self.private && !code.is_empty() => No::WrongCode,
+                _ if self.private => No::NeedsCode,
+                _ => No::NotYou,
+            });
         }
         if self.has_key(name) {
             return Ok(());

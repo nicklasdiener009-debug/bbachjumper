@@ -6,27 +6,20 @@ use ff_api::PlayerCommand;
 use ff_base::wire_struct;
 use ff_protocol::JoinCode;
 
-/// What somebody may do. A member may do all but what is taken from them; a guest only looks around.
+/// What a member may do beyond building and working: each of these can be withheld.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rights(pub u8);
 
 impl Rights {
-    const MEMBER: u8 = 1;
-    const STORE: u8 = 2;
-    const DISMANTLE: u8 = 4;
-    const TRADE: u8 = 8;
-    pub const GUEST: Rights = Rights(0);
+    const STORE: u8 = 1;
+    const DISMANTLE: u8 = 2;
+    const TRADE: u8 = 4;
     /// What everybody has who was never told otherwise.
-    pub const ALL: Rights = Rights(Self::MEMBER | Self::STORE | Self::DISMANTLE | Self::TRADE);
+    pub const ALL: Rights = Rights(Self::STORE | Self::DISMANTLE | Self::TRADE);
 
-    /// A member with these of the rights that can be given one by one.
-    pub fn member(store: bool, dismantle: bool, trade: bool) -> Self {
+    pub fn new(store: bool, dismantle: bool, trade: bool) -> Self {
         let bit = |yes: bool, bit| if yes { bit } else { 0 };
-        Rights(Self::MEMBER | bit(store, Self::STORE) | bit(dismantle, Self::DISMANTLE) | bit(trade, Self::TRADE))
-    }
-
-    pub fn is_member(self) -> bool {
-        self.0 & Self::MEMBER != 0
+        Rights(bit(store, Self::STORE) | bit(dismantle, Self::DISMANTLE) | bit(trade, Self::TRADE))
     }
 
     pub fn may_store(self) -> bool {
@@ -41,15 +34,20 @@ impl Rights {
         self.0 & Self::TRADE != 0
     }
 
-    /// Whether these rights are enough for this command. A guest walks and shows their clothes.
+    /// Whether these rights are enough for this command.
     pub fn allow(self, command: &PlayerCommand) -> bool {
         use PlayerCommand as C;
-        if !self.is_member() {
-            return matches!(command, C::Move { .. } | C::Creep { .. } | C::SetLook { .. });
-        }
         match command {
-            C::Remove { .. } | C::RemoveMany { .. } | C::Replace { .. } | C::Damage { .. } => self.may_dismantle(),
-            C::Take { .. } | C::Put { .. } | C::RobStore { .. } | C::RobCart { .. } => self.may_store(),
+            C::Remove { .. } | C::RemoveMany { .. } | C::Replace { .. } | C::Refit { .. } | C::Damage { .. } => {
+                self.may_dismantle()
+            }
+            // A new recipe or part hands what was in the machine to whoever sets it.
+            C::Take { .. }
+            | C::Put { .. }
+            | C::SetRecipe { .. }
+            | C::SetPart { .. }
+            | C::RobStore { .. }
+            | C::RobCart { .. } => self.may_store(),
             C::Sell { .. }
             | C::Buy { .. }
             | C::OfferTrade { .. }

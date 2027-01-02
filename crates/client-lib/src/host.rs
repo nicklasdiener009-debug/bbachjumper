@@ -113,10 +113,7 @@ impl Host {
 }
 
 fn rights(rights: Rights) -> Value {
-    json!({
-        "guest": !rights.is_member(), "store": rights.may_store(),
-        "dismantle": rights.may_dismantle(), "trade": rights.may_trade(),
-    })
+    json!({"store": rights.may_store(), "dismantle": rights.may_dismantle(), "trade": rights.may_trade()})
 }
 
 /// One world at a time deals with the router.

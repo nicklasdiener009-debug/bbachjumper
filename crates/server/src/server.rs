@@ -951,18 +951,21 @@ impl Server {
         // Whoever has guessed wrong waits, whether the next one would be right or not. A
         // player who is known needs no code.
         let (from, step) = (self.listener.from(id), self.home.game.step());
-        let guesses = !self.options.open_teams && !code.is_empty() && !self.home.game.has_key(&name);
+        // In a private home also who takes a name of somebody here: or the count would tell the names.
+        let own_key = self.home.game.has_key(&name)
+            && !(self.home.game.is_private() && self.home.game.is_somebody_else(&name, &hash));
+        let guesses = !self.options.open_teams && !code.is_empty() && !own_key;
         if let Some(seconds) = from.filter(|_| guesses).and_then(|from| self.guesses.wait(from, step)) {
             self.part(id, &format!("Too many wrong join codes. Try again in {seconds} seconds."), false, End::Other {});
             return Ok(());
         }
         let known = self.home.game.person(&name).is_some();
         let team = match team {
+            // One team for good. Whatever is asked for, and also of who is not known: the answer tells no names.
+            _ if self.home.game.is_private() => Ok(TeamId(0)),
             // Whoever is known stays in their team.
             _ if known || self.options.open_teams && team != ANY_TEAM => Ok(team),
             ANY_TEAM if self.options.open_teams => Ok(TeamId(0)),
-            // An invitation's code is none of the teams'.
-            ANY_TEAM if self.home.game.is_private() => Ok(TeamId(0)),
             ANY_TEAM => self.home.game.find_team(code, self.options.one_team),
             _ if self.options.one_team && team.0 != 0 => Err(No::UnknownTeam),
             _ => Ok(team),
