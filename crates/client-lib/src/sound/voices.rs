@@ -108,7 +108,7 @@ impl Listening {
             v.sound.clear();
             // The test is heard also with the others' voices turned off.
             let loud = if who.0 == ECHO { 1.0 } else { now.voices } * now.volumes.all;
-            lane.sides(placed(client, *who, now.head).map(|side| side * loud));
+            lane.sides(placed(client, *who, now.head, client.scale() as f32).map(|side| side * loud));
         }
     }
 
@@ -129,9 +129,9 @@ impl Listening {
 }
 
 /// How loud somebody is left and right.
-fn placed(client: &Client, (player, here, mate): Who, head: Head) -> [f32; 2] {
+fn placed(client: &Client, (player, here, mate): Who, head: Head, scale: f32) -> [f32; 2] {
     let at = client.others().iter().find(|o| here && o.player.0 == player);
-    let at = at.map(|o| o.feet.map(|mm| (mm / 1000.0) as f32));
+    let at = at.map(|o| o.feet.map(|mm| (mm / 1000.0) as f32 / scale));
     sides(at, mate, head)
 }
 
