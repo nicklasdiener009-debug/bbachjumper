@@ -480,6 +480,7 @@ fn weapon_and_armour_are_chosen() {
     p.click("Weapons");
     // nobody is given a mace: it is made, of whatever there is enough of
     p.click("Mace");
+    p.click("Make a weapon");
     p.click("Bronze");
     p.click("Shaped");
     p.click("Crucible");
@@ -497,9 +498,12 @@ fn weapon_and_armour_are_chosen() {
     assert!(p.menus.place_of("Mace").is_some(), "it goes on by itself");
     p.click("Head");
     p.click("Plate");
+    assert_eq!(made(&p), "[130,48,17,0,75]", "one press only looks at it");
+    p.click("Wear it");
     assert_eq!(made(&p), "[130,3,17,0,75]", "the mace stays in the hand");
     p.click("Body");
     p.click("Plate");
+    p.click("Make armour");
     p.click("Iron");
     p.click("Leather");
     p.click("Make it");
@@ -1585,6 +1589,56 @@ fn the_list_for_a_controller_leads_everywhere() {
 
 /// Sorting is asked of the game, so the order is still there when the bag is opened again.
 #[test]
+fn gear_in_the_bag_is_compared_and_two_presses_put_it_on() {
+    let mut p = Player::new();
+    p.door.0.game.bag.truncate(4);
+    for item in ["fine_shield", "plate_helm"] {
+        let one = serde_json::from_value(json!({"item": item, "amount": 1})).unwrap();
+        p.door.0.game.bag.push(one);
+    }
+    p.open(Screen::Bag);
+    let worn = |p: &Player| p.door.ask(&json!({"ask": "gear"}))["gear"].clone();
+    let before = worn(&p);
+    let helm = "bag.carry Plate Helm";
+    p.click(helm);
+    p.now += 1.0;
+    assert_eq!(worn(&p), before, "one press only looks at it");
+    assert!(p.menus.place_of("Stops cuts +").is_some(), "nothing is on the head yet");
+    let at = p.menus.place_of(helm).unwrap().center();
+    p.now += 1.0;
+    for pressed in [true, false, true, false] {
+        p.mouse(at, pressed);
+    }
+    p.rest();
+    assert_eq!(worn(&p)[1], 3);
+    // The same by the word beside it.
+    p.now += 1.0;
+    p.click("bag.carry Fine Shield");
+    p.click("Hold it");
+    assert_eq!(worn(&p)[0].as_u64().unwrap() & 0x7f, 6);
+}
+
+#[test]
+fn the_bag_and_a_chest_are_searched() {
+    let mut p = Player::new();
+    p.open(Screen::Bag);
+    p.click("Food");
+    assert!(p.menus.place_of("bag.carry Plank").is_none());
+    assert!(p.menus.place_of("bag.carry Linen Bandage").is_some());
+    p.click("All");
+    assert!(p.menus.place_of("bag.carry Plank").is_some());
+    p.open(Screen::Chest(126));
+    let plank = p.carries("plank");
+    p.click("Search");
+    p.frame(vec![Event::Text("rope".into())]);
+    p.rest();
+    assert!(p.menus.place_of("bag.inside Plank").is_none() && p.menus.place_of("bag.bag Plank").is_none());
+    p.click("Take all");
+    assert_eq!(p.carries("plank"), plank, "only what was found is taken");
+    assert_eq!(p.carries("rope"), 63.0);
+}
+
+#[test]
 fn a_sorted_bag_and_chest_stay_sorted() {
     let mut p = Player::new();
     let names = |stacks: &Value| -> Vec<String> {
@@ -1866,9 +1920,12 @@ fn things_are_dragged_onto_the_numbers() {
     p.door.0.game.bag.push(serde_json::from_value(json!({"item": "stone_axe", "amount": 1})).unwrap());
     let put = |slot, kind: &str, id: &str| Want::Slot { slot, kind: kind.into(), id: id.into() };
     p.open(Screen::Bag);
+    // It lies in the last row, so the tools are picked out first.
+    p.click("Tools");
     p.drag("bag.carry Stone Axe", p.slot(3));
     assert_eq!(p.wants(), vec![put(2, "item", "stone_axe")]);
     assert_eq!(p.menus.play.slots[2].1, "stone_axe");
+    p.click("All");
     // What one can't hold stays in the bag.
     p.drag("bag.carry Plank", p.slot(4));
     assert_eq!(p.wants(), vec![]);

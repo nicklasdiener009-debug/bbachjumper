@@ -157,10 +157,12 @@ impl Crafting {
         // What there are the materials for stands first, then the rest; both by kind.
         let mut shown: Vec<&Value> = all.iter().collect();
         // What the lesson asks for comes first, so that a beginner opens on it.
-        shown.sort_by_key(|r| (!yes(&r["asked"]), num(&r["times"]) < 1.0, kind_of(r), !r["bench"].is_null()));
+        shown.sort_by_key(|r| {
+            (!yes(&r["asked"]), num(&r["times"]) < 1.0, kind_of(text_of(&r["category"])), !r["bench"].is_null())
+        });
         let words = self.search.trim().to_lowercase();
         shown.retain(|r| {
-            let of_kind = self.only == 0 || kind_of(r) == self.only - 1;
+            let of_kind = self.only == 0 || kind_of(text_of(&r["category"])) == self.only - 1;
             let named = |kind: &str, id: &Value| kit.words.name(kind, text_of(id)).to_lowercase().contains(&words);
             of_kind && (words.is_empty() || named("recipe", &r["recipe"]) || named("item", &r["outputs"][0]["item"]))
         });
@@ -190,7 +192,9 @@ impl Crafting {
         }
         let mut things = w.room;
         if self.whole {
-            things.min.y = self.filters(ui, kit, things.min, things.width());
+            let (foot, other) = sift(ui, kit, things.min, things.width(), &mut self.only, &mut self.search);
+            things.min.y = foot;
+            self.seek |= other;
         }
         if shown.is_empty() {
             let words = kit.say(if all.is_empty() { "bag.no_recipes" } else { "craft.nothing" });
@@ -212,35 +216,6 @@ impl Crafting {
             out.next = Some(stop);
         }
         out
-    }
-
-    /// The kinds to choose between, and a search, on one line from `at`. Returns where the things begin.
-    fn filters(&mut self, ui: &mut Ui, kit: &Kit, at: Pos2, wide: f32) -> f32 {
-        let mut x = at.x;
-        for (n, name) in ["craft.all"].into_iter().chain(KINDS.iter().map(|(name, _)| *name)).enumerate() {
-            let r = m::word_button(ui, kit, pos2(x, at.y), &kit.say(name), m::SENTENCE, n == self.only, true);
-            if r.clicked() {
-                (self.only, self.seek) = (n, true);
-            }
-            x = r.rect.right() + 14.0;
-        }
-        let place = Rect::from_min_max(pos2(x + 6.0, at.y - 4.0), pos2((at.x + wide).max(x + 120.0), at.y + 24.0));
-        m::line(ui.painter(), place.left_bottom(), place.right_bottom(), 1.0, m::faded(m::BONE, 0.45), false);
-        fine::lens(ui.painter(), place.left_center() + vec2(9.0, 0.0));
-        let hint = kit.say("craft.search");
-        if self.search.is_empty() {
-            let at = place.min + vec2(26.0, 4.0);
-            m::words(ui.painter(), at, Align::Min, &hint, m::SENTENCE, m::OFF, Weight::Medium, false);
-        }
-        let edit = egui::TextEdit::singleline(&mut self.search)
-            .char_limit(30)
-            .frame(egui::Frame::NONE)
-            .font(Weight::Medium.font(m::SENTENCE))
-            .text_color(m::BONE)
-            .desired_width(place.width() - 28.0);
-        let r = ui.put(Rect::from_min_max(place.min + vec2(24.0, 2.0), place.max - vec2(2.0, 2.0)), edit);
-        kit.spoken.borrow_mut().push((hint, r.rect, true));
-        place.bottom() + 16.0
     }
 
     /// Everything as pictures: bright what there are the materials for, dark the rest, light under the chosen one.
@@ -647,6 +622,41 @@ fn making(ui: &Ui, kit: &Kit, on: Rect) -> Option<Next> {
     r.clicked().then(|| Next::Wish(json!({"do": "stop_crafting"})))
 }
 
+/// The kinds to choose between, and a search, on one line from `at`. Returns where the things begin, and whether another
+/// kind was chosen.
+pub(super) fn sift(ui: &mut Ui, kit: &Kit, at: Pos2, wide: f32, only: &mut usize, search: &mut String) -> (f32, bool) {
+    let (mut x, mut other) = (at.x, false);
+    for (n, name) in ["craft.all"].into_iter().chain(KINDS.iter().map(|(name, _)| *name)).enumerate() {
+        let r = m::word_button(ui, kit, pos2(x, at.y), &kit.say(name), m::SENTENCE, n == *only, true);
+        if r.clicked() {
+            (*only, other) = (n, true);
+        }
+        x = r.rect.right() + 14.0;
+    }
+    let place = Rect::from_min_max(pos2(x + 6.0, at.y - 4.0), pos2((at.x + wide).max(x + 120.0), at.y + 24.0));
+    seek(ui, kit, place, search);
+    (place.bottom() + 16.0, other)
+}
+
+/// A line to write on what is looked for.
+pub(super) fn seek(ui: &mut Ui, kit: &Kit, place: Rect, search: &mut String) {
+    m::line(ui.painter(), place.left_bottom(), place.right_bottom(), 1.0, m::faded(m::BONE, 0.45), false);
+    fine::lens(ui.painter(), place.left_center() + vec2(9.0, 0.0));
+    let hint = kit.say("craft.search");
+    if search.is_empty() {
+        let at = place.min + vec2(26.0, 4.0);
+        m::words(ui.painter(), at, Align::Min, &hint, m::SENTENCE, m::OFF, Weight::Medium, false);
+    }
+    let edit = egui::TextEdit::singleline(search)
+        .char_limit(30)
+        .frame(egui::Frame::NONE)
+        .font(Weight::Medium.font(m::SENTENCE))
+        .text_color(m::BONE)
+        .desired_width(place.width() - 28.0);
+    let r = ui.put(Rect::from_min_max(place.min + vec2(24.0, 2.0), place.max - vec2(2.0, 2.0)), edit);
+    kit.spoken.borrow_mut().push((hint, r.rect, true));
+}
+
 /// The kinds of things made by hand, with the categories of the content that each holds.
 const KINDS: [(&str, &[&str]); 4] = [
     ("bag.kind.material", &["metal", "material", "textile", "ore", "wood", "liquid", "alchemy", "reagent"]),
@@ -656,7 +666,6 @@ const KINDS: [(&str, &[&str]); 4] = [
 ];
 
 /// A category that is in none of the lists counts as a part.
-fn kind_of(r: &Value) -> usize {
-    let category = text_of(&r["category"]);
+pub(super) fn kind_of(category: &str) -> usize {
     KINDS.iter().position(|(_, of)| of.contains(&category)).unwrap_or(1)
 }
