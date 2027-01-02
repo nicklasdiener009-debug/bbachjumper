@@ -19,7 +19,8 @@ pub struct Friends {
     sure: String,
     /// The invitation that is being written: for whom, what they may do, and whether it ends after a day.
     name: String,
-    rights: [bool; 3],
+    /// What the guest is not to do; a new member may do all.
+    barred: [bool; 3],
     for_a_day: bool,
 }
 
@@ -102,8 +103,8 @@ impl Friends {
         let (place, _) = ui.allocate_exact_size(vec2(ui.available_width() - 8.0, 34.0), egui::Sense::hover());
         let entered = field(ui, kit, place, &mut self.name, "friends.their_name", 32);
         for (n, key) in RIGHTS.iter().enumerate() {
-            if kit.check(ui, &kit.say(&format!("friends.may.{key}")), self.rights[n]).clicked() {
-                self.rights[n] = !self.rights[n];
+            if kit.check(ui, &kit.say(&format!("friends.may.{key}")), !self.barred[n]).clicked() {
+                self.barred[n] = !self.barred[n];
             }
         }
         if kit.check(ui, &kit.say("friends.for_a_day"), self.for_a_day).clicked() {
@@ -114,8 +115,8 @@ impl Friends {
         let words = kit.say("friends.make_invitation");
         if kit.button_at(ui, place, &words, Kind::Plain, !name.is_empty()).clicked() || entered && !name.is_empty() {
             let mut wish = json!({"do": "invite", "name": name});
-            for (key, may) in RIGHTS.iter().zip(self.rights) {
-                wish[*key] = json!(may);
+            for (key, barred) in RIGHTS.iter().zip(self.barred) {
+                wish[*key] = json!(!barred);
             }
             if self.for_a_day {
                 wish["hours"] = json!(24);
