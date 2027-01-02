@@ -512,7 +512,9 @@ enum {
     FF_AT_REST = 0, FF_WINDS_UP = 1, FF_STRIKES = 2, FF_RECOVERS = 3,
     FF_REELS = 4, /* beaten back or exhausted */
     FF_GUARDS = 5, FF_STEPS_ASIDE = 6,
-    FF_LIES = 7   /* on the ground */
+    FF_LIES = 7,  /* on the ground and out of the fight */
+    /* knocked down, still in the fight: lies there, covers up, rolls away, gets up */
+    FF_KNOCKED_DOWN = 8, FF_COVERS_UP = 9, FF_ROLLS_AWAY = 10, FF_RISES = 11
 };
 
 /* Somebody with a sword in the hand, at the moment that is drawn. Whoever is also in FfFrame.bodies has

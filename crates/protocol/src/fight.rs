@@ -4,7 +4,7 @@ use crate::packed::{self, Packed};
 use crate::{ServerMessage, LARGEST_LOSSY};
 use ff_api::{Axis, GearCode, PlayerCommand, PlayerId, TeamId};
 use ff_base::{wire_struct, Bad, Pos, Reader, Wire};
-use ff_combat::{Field, Fighter, FREE, OPEN, RECOVER, SWING, WIND};
+use ff_combat::{Field, Fighter, DOWN, FREE, LIES, OPEN, RECOVER, RISES, SWING, WIND};
 
 /// The parts of a body that can be hurt.
 pub const PARTS: usize = ff_combat::PARTS_OF_BODY.len();
@@ -134,8 +134,10 @@ ff_base::wire_enum! {
         4 Reels {},
         5 Guards {},
         6 StepsAside {},
-        /// Lies on the ground.
+        /// Lies on the ground and is out of the fight.
         7 Lies {},
+        /// Was knocked down and is still in it: lies there, covers up, rolls away or gets up, as `ff_combat` counts `spent`.
+        8 Down { how: u8 },
     }
 }
 
@@ -160,6 +162,7 @@ impl Blade {
             SWING => SwordDoing::Strikes { stab: f.stab, spent: f.spent != 0 },
             RECOVER => SwordDoing::Recovers {},
             OPEN => SwordDoing::Reels {},
+            DOWN => SwordDoing::Down { how: f.spent.clamp(LIES, RISES) as u8 },
             _ if f.dodge > 0 => SwordDoing::StepsAside {},
             _ if f.braced => SwordDoing::Guards {},
             _ => SwordDoing::Nothing {},
@@ -213,6 +216,12 @@ impl Blade {
             }
             SwordDoing::Recovers {} => RECOVER,
             SwordDoing::Reels {} => OPEN,
+            SwordDoing::Down { how } => {
+                // only what they do now is told: whoever rolls or gets up has lain there
+                let how = i64::from(how).min(RISES);
+                (f.spent, f.down) = (how, if how == LIES { f.t } else { 1000 });
+                DOWN
+            }
             SwordDoing::Guards {} => {
                 (f.braced, f.guard, f.guard_side) = (true, f.t, f.side);
                 FREE

@@ -1,7 +1,7 @@
 use crate::contact::{step, Contact, Kind, Pairs};
 use crate::fight::Blow;
 use crate::maths::*;
-use crate::strike::{damage, wound};
+use crate::strike::{can_be_thrown, damage, knock_down, landed, wound};
 use crate::*;
 use ff_base::{Bad, Pos, Reader, Rng, Wire};
 use ff_content::Content;
@@ -357,7 +357,7 @@ fn any_input_is_harmless() {
                 // the arms' limits, and what a blade can turn further in a quarter of a step
                 assert!(b.yaw.abs() <= 123_000 && (-83_000..=123_000).contains(&b.pitch), "{} {}", b.yaw, b.pitch);
                 assert!(turn(b.body, a.body).abs() <= 4_100);
-                assert!((0..=100_000).contains(&b.stamina) && b.life <= a.life && (FREE..=OPEN).contains(&b.phase));
+                assert!((0..=100_000).contains(&b.stamina) && b.life <= a.life && (FREE..=DOWN).contains(&b.phase));
                 assert!(b.lift.abs() <= 300 * MM && b.reach.abs() <= 300 * MM);
             }
         }
@@ -2548,7 +2548,7 @@ fn old_content_fights_as_before() {
         ["_crush_pct", "_cover_pct", "_beat_steps", "_back_pct", "_flow_steps", "_shake_steps", "_cost_pct"]
             .iter()
             .any(|end| id.starts_with("fight_") && id.ends_with(end))
-            || ["fight_grab_", "fight_spell_deep_", "fight_bow_quick_", "fight_bow_steady_"]
+            || ["fight_ground_", "fight_grab_", "fight_spell_deep_", "fight_bow_quick_", "fight_bow_steady_"]
                 .iter()
                 .any(|s| id.starts_with(s))
             || id.ends_with("tire_per_s")
@@ -2679,4 +2679,134 @@ fn a_lining_helps_against_one_kind_of_blow() {
         }
         assert!(r.light(&wears(line)) <= r.light(&wears(0)));
     }
+}
+
+/// Somebody who was just put on the ground.
+fn floored(r: &Rules) -> Fighter {
+    let mut f = Fighter::new(r, 1);
+    assert!(knock_down(r, &mut f));
+    f
+}
+
+/// What they do on the ground if they always press this: how long they lie, what they were seen doing, and the breath
+/// it took.
+fn lying(r: &Rules, input: Input) -> (i64, [bool; 4], i64, Fighter) {
+    let mut duel = Fight::duel(r);
+    duel.fighters[1] =
+        Fighter { x: duel.fighters[1].x, z: duel.fighters[1].z, body: duel.fighters[1].body, ..floored(r) };
+    let (mut did, mut least) = ([false; 4], 100_000);
+    for n in 1..1000u32 {
+        let f = &duel.fighters[1];
+        if f.phase != DOWN {
+            return (i64::from(n) - 1, did, 100_000 - least, *f);
+        }
+        did[f.spent as usize] = true;
+        least = least.min(f.stamina);
+        duel.step(r, &Around::level(&[]), &[Input::default(), Input { seen: n, face: f.body as i32, ..input }]);
+    }
+    panic!("nobody stays on the ground")
+}
+
+/// Each thing they can do there works, and doing nothing gets them up too.
+#[test]
+fn whoever_is_on_the_ground_gets_up() {
+    let r = rules();
+    let g = &r.ground;
+    let (idle, did, cost, f) = lying(&r, Input::default());
+    assert_eq!((did, cost), ([true, false, false, true], 0));
+    assert!(idle <= g.lie_steps + g.rise_steps + 2 && f.steady > 0 && f.phase == FREE, "{idle}");
+    let (covered, did, cost, _) = lying(&r, Input { buttons: BRACE, ..Input::default() });
+    assert_eq!((did, cost), ([true, true, false, true], 0));
+    assert!(covered <= idle + 1);
+    for input in [Input { buttons: POWER, ..Input::default() }, Input { forward: 100, ..Input::default() }] {
+        let (soon, did, cost, _) = lying(&r, input);
+        assert_eq!((did, cost), ([true, false, false, true], g.rise_cost * 1000));
+        assert!(soon < idle && soon > g.stun_steps, "{soon} {idle}");
+    }
+    let start = Fight::duel(&r).fighters[1];
+    let (_, did, cost, f) = lying(&r, Input { buttons: DODGE, left: 100, ..Input::default() });
+    assert_eq!((did, cost), ([true, false, true, true], g.roll_cost * 1000));
+    assert!(hyp(f.x - start.x, f.z - start.z) > 500 * MM);
+}
+
+/// The ground is in the bytes of a save, and a fighter who was never there has the same bytes as before.
+#[test]
+fn the_ground_is_saved() {
+    let r = rules();
+    let plain = Fighter::new(&r, 1);
+    let f = Fighter { taken: 77, down: 5, ..floored(&r) };
+    for bare in [false, true] {
+        let f = Fighter { bare, ..f };
+        assert_eq!(Fighter::from_bytes(&f.to_bytes()), Ok(f));
+        // without the three numbers the last byte says only whether the sword is away
+        let short = Fighter { taken: 0, down: 0, ..f }.to_bytes();
+        assert_eq!(short.last(), Some(&u8::from(bare)));
+    }
+    let mut wrong = plain.to_bytes();
+    *wrong.last_mut().unwrap() = 4;
+    assert!(Fighter::from_bytes(&wrong).is_err());
+    *wrong.last_mut().unwrap() = 2;
+    assert!(Fighter::from_bytes(&wrong).is_err());
+}
+
+/// One fall takes no more than its share, covering up helps, and nothing puts them back down at once.
+#[test]
+fn the_fallen_are_protected() {
+    let r = rules();
+    let by = Fighter::new(&r, 0);
+    let mut f = floored(&r);
+    let open = damage(&r, &by, &f, 1);
+    assert!(open > 0 && damage(&r, &by, &Fighter { spent: COVERS, ..f }, 1) < open);
+    for _ in 0..50 {
+        let d = damage(&r, &by, &f, 1);
+        assert!(!wound(&r, &mut f, 1, d, V3 { x: 0, y: 0, z: 1 }));
+    }
+    assert_eq!(f.life, r.life * 1000 * (100 - r.ground.most_pct) / 100);
+    // not put down twice, nor staggered, while they find their feet
+    let mut up = Fighter { phase: FREE, steady: 10, ..f };
+    assert!(!knock_down(&r, &mut f) && !knock_down(&r, &mut up) && !can_be_thrown(&r, &up));
+    up.steady = 0;
+    assert!(knock_down(&r, &mut up));
+    // a world from before has no ground to fall on
+    let mut old = rules();
+    old.ground = Default::default();
+    assert!(!knock_down(&old, &mut Fighter::new(&old, 1)));
+}
+
+/// Three who take turns can't keep anybody down: between two falls there is always time to act.
+#[test]
+fn nobody_is_kept_down_by_several() {
+    let r = rules();
+    let mut fight = Fight::default();
+    for team in [0, 1, 1, 1] {
+        fight.join(Fighter::new(&r, team));
+    }
+    fight.fighters[0].life = 1;
+    let (mut falls, mut free, mut shortest) = (0, 0, i64::MAX);
+    for n in 1..6000u32 {
+        fight.fighters[0].life = r.life * 1000;
+        // whoever's turn it is throws them, at every step
+        let (a, b) = fight.fighters.split_at_mut(1);
+        a[0].stamina = 0;
+        let was = a[0].phase;
+        let by = &mut b[n as usize % 3];
+        let could = can_be_thrown(&r, &a[0]);
+        landed(
+            &r,
+            &mut Fighter { gear: Gear { weapon: FISTS, ..by.gear }, ..*by },
+            &mut a[0],
+            Some(could),
+            V3 { x: 1, y: 0, z: 0 },
+        );
+        if was != DOWN && a[0].phase == DOWN {
+            if falls > 0 {
+                shortest = shortest.min(free);
+            }
+            (falls, free) = (falls + 1, 0);
+        }
+        free += i64::from(a[0].phase == FREE);
+        let inputs = [Input { seen: n, ..Input::default() }; 4];
+        fight.step(&r, &Around::level(&[]), &inputs);
+    }
+    assert!(falls > 5 && shortest >= r.ground.steady_steps, "{falls} {shortest}");
 }

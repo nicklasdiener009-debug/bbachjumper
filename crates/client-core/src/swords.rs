@@ -188,6 +188,7 @@ fn sword(s: &crate::Sword, me: Option<ff_api::PlayerId>, plates: u8) -> FfSword 
         SwordDoing::Guards {} => (5, false, false, 0),
         SwordDoing::StepsAside {} => (6, false, false, 0),
         SwordDoing::Lies {} => (7, false, false, 0),
+        SwordDoing::Down { how } => (8 + u32::from(how.min(3)), false, false, 0),
     };
     let seconds = |steps: f64| (steps / ff_base::STEPS_PER_SECOND as f64) as f32;
     FfSword {

@@ -1401,6 +1401,10 @@ fn a_blade_makes_the_fighter_it_was_made_of() {
         SwordDoing::Guards {},
         SwordDoing::StepsAside {},
         SwordDoing::Lies {},
+        SwordDoing::Down { how: 0 },
+        SwordDoing::Down { how: 1 },
+        SwordDoing::Down { how: 2 },
+        SwordDoing::Down { how: 3 },
     ];
     for doing in all {
         let one = Blade { doing, ..blade() };

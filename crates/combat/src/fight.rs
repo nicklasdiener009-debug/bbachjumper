@@ -4,7 +4,7 @@ use crate::feet::{Around, Reach};
 use crate::fighter::*;
 use crate::maths::*;
 use crate::numbers::Rules;
-use crate::strike::{blocked, can_be_thrown, covers, faces, held, landed, wound};
+use crate::strike::{blocked, can_be_thrown, covers, faces, held, landed, left_to_take, wound};
 use std::collections::VecDeque;
 
 /// Steps of the past that are kept, to ask where a blade was on the defender's screen.
@@ -187,7 +187,10 @@ impl Fight {
 
     /// Loses footing for so many steps, as after a parried strike. Says whether it did.
     pub fn stagger(&mut self, rules: &Rules, who: usize, steps: u32) -> bool {
-        let Some(f) = self.fighters.get_mut(who).filter(|f| f.alive && !f.bare) else { return false };
+        let Some(f) = self.fighters.get_mut(who).filter(|f| f.alive && !f.bare && f.phase != DOWN && f.steady == 0)
+        else {
+            return false;
+        };
         let long = i64::from(steps).min(rules.strike.broken);
         if long == 0 {
             return false;
@@ -463,6 +466,7 @@ impl Fight {
                 events.push(event(What::Missed, 0));
             } else {
                 let damage = if (place.reach)(b.by, struck) == Reach::Wounds { b.damage } else { 0 };
+                let damage = damage.min(left_to_take(rules, &self.fighters[struck]));
                 events.push(event(What::Wound, damage));
                 let throws = grabs.then(|| can_be_thrown(rules, &self.fighters[struck]));
                 let died = wound(rules, &mut self.fighters[struck], b.part, damage, b.way);

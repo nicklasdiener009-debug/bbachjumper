@@ -435,7 +435,7 @@ fn gap(r: &Rules, a: &Fighter, b: &Fighter) -> i64 {
     let (p, o) = (a.pose(r), b.pose(r));
     (0..7)
         .map(|i| {
-            let (s, e, rad) = b.part_with(&o, i);
+            let (s, e, rad) = b.part_with(&o, i, b.tall(r));
             let (_, _, x, y) = closest(p.hand, p.tip, s, e);
             (x - y).length() - rad * MM
         })
@@ -636,7 +636,7 @@ pub fn reached(r: &Rules, own: &Fighter, by: &Fighter) -> Option<Contact> {
     let (blade, theirs) = (by.pose(r), own.pose(r));
     let (part, far, q) = (0..7)
         .map(|i| {
-            let (from, to, wide) = own.part_with(&theirs, i);
+            let (from, to, wide) = own.part_with(&theirs, i, own.tall(r));
             let (_, _, p, q) = closest(blade.hand, blade.tip, from, to);
             (i, (p - q).length() - wide * MM, q)
         })
@@ -719,7 +719,7 @@ fn bodies(r: &Rules, f: &mut [Fighter; 2], by: usize, ghost: Option<&Ghost>, out
     }
     let mut pose = p0;
     for i in 0..7 {
-        let (s0, e0, rad) = f[other].part_with(&theirs, i);
+        let (s0, e0, rad) = f[other].part_with(&theirs, i, f[other].tall(r));
         let (s, _, p, q) = closest(pose.hand, pose.tip, s0, e0);
         let rad = (rad - r.contact.bite) * MM;
         let d = (p - q).length();

@@ -21,7 +21,8 @@ pub use crossbow::{is_stave, Crossbow, CROSSBOW};
 pub use feet::{Around, Reach};
 pub use fight::{Event, Fight, What, MOST_FIGHTERS};
 pub use fighter::{
-    blend, side_of, Fighter, Gear, Input, Parts, Plies, Pose, BRACE, DODGE, FREE, OPEN, POWER, RECOVER, SWING, WIND,
+    blend, side_of, Fighter, Gear, Input, Parts, Plies, Pose, BRACE, COVERS, DODGE, DOWN, FREE, LIES, OPEN, POWER,
+    RECOVER, RISES, ROLLS, SWING, WIND,
 };
 pub use numbers::{
     armour_item, armour_of, fine_item, forge_cost, full_wear, good_work, make_of, mend_cost, most_wear, part_goods,

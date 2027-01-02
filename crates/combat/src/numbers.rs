@@ -151,6 +151,24 @@ numbers! {
         push_mm_s,
         footing_steps,
     }
+    /// Being knocked down, and getting up again.
+    Floor "ground" {
+        // a throw puts on the ground who has less breath than this, in percent
+        below_pct,
+        // nothing but covering works before that, and after the other they get up by themselves
+        stun_steps,
+        lie_steps,
+        rise_steps,
+        rise_cost,
+        roll_steps,
+        roll_mm_s,
+        roll_cost,
+        // what gets through to somebody who covers up, and the most of a whole life that one fall can take, in percent
+        cover_pct,
+        most_pct,
+        // so long after getting up nothing puts them down or staggers them again
+        steady_steps,
+    }
     /// What a piece of armour lets through of each kind of blow, and what its weight costs in speed and breath,
     /// all in percent.
     Make "armour" {
@@ -686,6 +704,7 @@ pub struct Rules {
     pub spells: [Spell; 3],
     pub casting: Casting,
     pub grab: Grab,
+    pub ground: Floor,
     pub armour: [Make; 4],
     pub lines: [Line; 6],
     pub shells: [Shell; 10],
@@ -803,6 +822,12 @@ impl Rules {
             spells: Default::default(),
             casting: Casting::read(content)?,
             grab: Grab::read(content)?,
+            // the content of saves from before has none of this: nobody is knocked down there
+            ground: if content.balance.contains_key("fight_ground_lie_steps") {
+                Floor::read(content)?
+            } else {
+                Floor::default()
+            },
             guard: Guard::read(content)?,
             mv: Move::read(content)?,
             net: Net::read(content)?,

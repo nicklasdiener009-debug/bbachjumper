@@ -69,7 +69,7 @@ pub(crate) fn around(walls: &[Wall], f: &Fighter, room: i64) -> Vec<Wall> {
         .collect()
 }
 pub(crate) fn chest(r: &Rules, f: &Fighter) -> V3 {
-    v(f.x, f.feet() + r.arms.shoulder_height * MM, f.z)
+    v(f.x, f.feet() + r.arms.shoulder_height * f.tall(r) / 100 * MM, f.z)
 }
 /// Where the arms or the blade of a fighter meet a wall. The last `end` mm of the blade don't count.
 pub(crate) fn caught(r: &Rules, walls: &[Wall], f: &Fighter, end: i64) -> Option<V3> {
