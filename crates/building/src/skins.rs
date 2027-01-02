@@ -108,6 +108,66 @@ impl Skin {
     }
 }
 
+/// Feet no higher than this over the land go under the edge of a skin, if they may: as high as a jump.
+const UNDER_MM: i32 = 1300;
+/// The edge of a skin is this near.
+const EDGE_MM: i32 = 500;
+/// A raider gets in this near to the passage.
+const PASSAGE_MM: i32 = 2000;
+
+/// How somebody walks where there are skins. The server and the client that predicts it use the same.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Walks {
+    Under,
+    On,
+    /// Into it, as into a wall.
+    Against,
+}
+
+impl Walks {
+    /// The ground and the solids for somebody who walks like this.
+    pub fn ground<'a>(
+        self,
+        (land, above): (&'a dyn Ground, &'a Above<'a>),
+        (free, skins): (&'a dyn Solids, &'a dyn Solids),
+    ) -> (&'a dyn Ground, &'a dyn Solids) {
+        match self {
+            Walks::Under => (land, free),
+            Walks::On => (above, free),
+            Walks::Against => (land, skins),
+        }
+    }
+}
+
+/// Whether a raider near this place gets in by the passage.
+pub fn by_passage(pos: Pos, passage: Square) -> bool {
+    let low = (passage.0 * SQUARE_MM, passage.1 * SQUARE_MM);
+    let near = |at: i32, low: i32| (low - PASSAGE_MM..=low + SQUARE_MM + PASSAGE_MM).contains(&at);
+    near(pos.x, low.0) && near(pos.z, low.1)
+}
+
+impl Skins {
+    /// How feet at this place walk. `small`: built to the small size. `may`: may get under the skin of a loom.
+    /// `floor`: how high the land is under the feet.
+    pub fn walks(&self, pos: Pos, floor: i32, small: bool, may: impl Fn(EntityId) -> bool) -> Walks {
+        if self.is_empty() {
+            return Walks::Under;
+        }
+        if !small {
+            return Walks::Against;
+        }
+        if self.beneath(pos) {
+            return Walks::Under;
+        }
+        let edge = [-EDGE_MM, 0, EDGE_MM].into_iter().flat_map(|x| [-EDGE_MM, 0, EDGE_MM].map(|z| (x, z)));
+        let mut near = edge.filter_map(|(x, z)| self.over(pos.x + x, pos.z + z)).map(|(loom, _)| loom);
+        match pos.y <= floor.saturating_add(UNDER_MM) && near.all(may) {
+            true => Walks::Under,
+            false => Walks::On,
+        }
+    }
+}
+
 /// As blocks, one for each square. That is how the tall meet it, and everything that lives on the land.
 impl Solids for Skins {
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {

@@ -1,9 +1,11 @@
 //! The own body: moves at once, with the server's own code.
 
+use crate::covers::Covers;
 use ff_animals::{Gait, Limits, Reins};
 use ff_api::{BodySize, Box3, EntityId, Solids};
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::Building;
+use ff_building::{Above, Skins, Walks};
 use ff_content::Knack;
 use ff_players::{crawl, walk, Input, Motion};
 use ff_terrain::{Cleared, Map};
@@ -65,16 +67,22 @@ impl Default for Limp {
 pub struct Around<'a> {
     pub land: Cleared<'a>,
     pub building: &'a Building,
+    /// The skins that are walls to this body.
+    pub skins: Option<&'a Skins>,
     pub body: Box3,
 }
 
 impl Solids for Around<'_> {
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
-        (&self.land, self.building).solids(area, &mut |b| {
+        let mut out = |b: &Box3| {
             if !b.overlaps(&self.body) {
                 each(b);
             }
-        });
+        };
+        (&self.land, self.building).solids(area, &mut out);
+        if let Some(skins) = self.skins {
+            skins.solids(area, &mut out);
+        }
     }
     fn ladders(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         (&self.land, self.building).ladders(area, each);
@@ -188,7 +196,7 @@ impl Walker {
     }
 
     /// Goes one step and gives the input that was used for it.
-    pub fn step(&mut self, land: Cleared, building: &Building) -> Input {
+    pub fn step(&mut self, land: Cleared, building: &Building, covers: &Covers) -> Input {
         if self.riding.is_none() {
             self.input.sprint &= self.limp.runs;
         }
@@ -200,25 +208,32 @@ impl Walker {
             (None, Some(_)) => ff_players::spider(self.pos),
             (None, None) => ff_players::body(self.pos, self.factor(land.map)),
         };
-        let solids = Around { land, building, body };
+        // Only somebody small who walks gets under a skin or stands on one, see `Skins::walks`.
+        let on_foot = self.riding.is_none() && self.crawls.is_none();
+        let small = on_foot && land.map.scale() > 1 && self.factor(land.map) == 1;
+        let walks = covers.walks(self.pos, ff_api::Ground::floor(land.map, self.pos), small);
+        let skins = (walks == Walks::Against).then(|| covers.skins());
+        let above = Above { land: land.map, skins: covers.skins() };
+        let map = land.map;
+        let solids = Around { land, building, skins, body };
         match &mut self.riding {
             Some(r) if r.seat.is_some() => {}
             Some(r) => {
                 let reins = Reins { pct: self.knack.ride_pct, ..reins(&used) };
-                ff_animals::ride(&mut self.pos, &mut r.gait, &reins, &r.limits, land.map, &solids);
+                ff_animals::ride(&mut self.pos, &mut r.gait, &reins, &r.limits, map, &solids);
             }
             None if self.crawls.is_some() => {
                 let pace = self.crawls.unwrap_or(100);
-                crawl(&mut self.pos, &mut self.motion, &used, pace, land.map, &solids);
+                crawl(&mut self.pos, &mut self.motion, &used, pace, map, &solids);
             }
             None => {
                 walk(
-                    self.factor(land.map),
+                    self.factor(map),
                     &mut self.pos,
                     &mut self.motion,
                     &used,
                     self.knack.walk_pct * self.limp.pct / 100,
-                    land.map,
+                    if walks == Walks::On { &above } else { map },
                     &solids,
                 );
             }
@@ -276,7 +291,7 @@ mod tests {
             let mut w = Walker::at(map.land().on_ground(x, z));
             w.hold(Input { forward: 127, ..Input::default() });
             for _ in 0..200 {
-                w.step(Cleared { map: &map, felled: &Default::default() }, &building);
+                w.step(Cleared { map: &map, felled: &Default::default() }, &building, &Default::default());
                 map.solids(&ff_players::body(w.pos, 1), &mut |b| panic!("{:?} is inside {b:?}", w.pos));
             }
             stopped += u32::from(w.pos.z == tree.low.z - 300);

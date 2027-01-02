@@ -221,6 +221,18 @@ messages! {
         79 GroundSeen { veins: Vec<(DepositId, bool)>, lodes: Vec<LodeSeen>, heard: Vec<HeardSeen> } Reliable 16 * 1024;
         /// The own rod: what it looks for, and while its player listens until which tick. Whenever that changes.
         80 Rod { seeks: Option<ItemId>, until: Option<u64> } Reliable 64;
+        /// The shape of the skin of a Hedgeweaver near the player: the squares of the rectangle that begins at the square
+        /// `low`, row by row from south to north, `width` to a row. `at` is the loom, from where it grows. The first
+        /// message of a shape has `first`, all but the last `more`. `door`: the square by which this player gets in,
+        /// if the passage is open to them. `mine`: a skin of the own team, which lets them under it everywhere.
+        87 Cover {
+            loom: EntityId, at: Pos, low: (i32, i32), width: u16, first: bool, more: bool, mine: bool,
+            door: Option<(i32, i32)>, runs: Vec<SkinRun>,
+        } Reliable LIST_BYTES;
+        /// How far that skin is: so many of its squares are there, outwards from the loom.
+        88 CoverPart { loom: EntityId, now: SkinNow, grown: u32 } Reliable 16;
+        /// That skin is gone, or out of sight.
+        89 CoverGone { loom: EntityId } Reliable 8;
         /// The signs of other teams on goods and gear that were stolen from them, as far as this player sees them just
         /// now; the last such goods that were sold at a Market Hall, the newest first; and who the people of each team
         /// in either list are. Whenever that changes. Each list replaces the one before.
@@ -438,6 +450,30 @@ wire_struct! {
     pub struct Fallen {
         pub at: Pos,
         pub turn: u8,
+    }
+}
+
+/// Most runs of squares in one message of a skin; a larger skin comes in several.
+pub const MOST_SKIN_RUNS: usize = 8000;
+/// Most squares across and along the rectangle around a skin.
+pub const WIDEST_SKIN: u16 = 1000;
+
+wire_struct! {
+    /// Squares side by side in a row of a skin that are alike. `kind`: 0 no skin, 1 skin at `top`, 2 fringe.
+    #[derive(Copy)]
+    pub struct SkinRun {
+        pub count: u16,
+        pub kind: u8,
+        pub top: i32,
+    }
+}
+
+wire_enum! {
+    #[derive(Copy)]
+    pub enum SkinNow {
+        1 Grows {},
+        2 Woven {},
+        3 Opens {},
     }
 }
 
@@ -1367,6 +1403,9 @@ impl ServerMessage {
             Self::Party { ready, open, .. } => ready.len() <= MOST_PARTY && crate::kinds::rising(open.iter()),
             Self::Round { chests, pocket, .. } => chests.len() <= MOST_CHESTS && pocket.len() <= MOST_IN_POCKET,
             Self::EmptyChests { at } => at.len() <= MOST_CHESTS,
+            Self::Cover { width, runs, .. } => {
+                (1..=WIDEST_SKIN).contains(width) && runs.len() <= MOST_SKIN_RUNS && runs.iter().all(|r| r.kind <= 2)
+            }
             Self::Fallen { list, up } => list.len() + up.len() <= MOST_FALLEN,
             Self::Hour { hour: h } => [h.ahead, h.run, h.from, h.storm].iter().all(|n| *n <= 1 << 47),
             Self::Burnt { list } => list.len() <= MOST_BURNT,
@@ -1419,7 +1458,9 @@ impl ServerMessage {
             | Self::SiteHash { .. }
             | Self::Pong { .. }
             | Self::SiteLeft { .. }
-            | Self::Spider { .. } => true,
+            | Self::Spider { .. }
+            | Self::CoverPart { .. }
+            | Self::CoverGone { .. } => true,
         }
     }
 }

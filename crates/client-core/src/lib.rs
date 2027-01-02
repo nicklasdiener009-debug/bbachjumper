@@ -13,6 +13,7 @@ mod apprentices;
 #[doc(hidden)]
 pub mod c;
 mod catalogue;
+mod covers;
 mod doings;
 mod feel;
 mod fights;
@@ -42,6 +43,7 @@ mod voices;
 mod walker;
 mod work;
 
+pub use covers::{Covers, Field as SkinField};
 pub use ff_animals::{Traits, DECK_MM};
 pub use ff_api::{Calling, Guild, GuildAct};
 pub use ff_building::{Building, Built, Kind as BuiltKind, Shape};

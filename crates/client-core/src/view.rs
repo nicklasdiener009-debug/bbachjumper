@@ -498,6 +498,8 @@ pub struct View {
     pub empty_chests: Vec<Pos>,
     /// Trees and rocks that are down, as far as we were told, and where each fell to.
     pub fallen: BTreeMap<(i32, i32, i32), u8>,
+    /// The skins of Hedgeweavers that are near.
+    pub covers: crate::covers::Covers,
     /// Their feet.
     pub felled: Felled,
     /// Rocks that come down near by, or lie there since a moment ago.
@@ -617,6 +619,7 @@ impl View {
             round: None,
             empty_chests: Vec::new(),
             fallen: BTreeMap::new(),
+            covers: Default::default(),
             burnt: BTreeMap::new(),
             hour: Default::default(),
             rockfalls: vec![],
@@ -696,6 +699,7 @@ impl View {
 
     /// Nothing is known to be down any more.
     pub fn stand_again(&mut self) {
+        self.covers = Default::default();
         self.fallen.clear();
         self.rockfalls.clear();
         self.burnt.clear();

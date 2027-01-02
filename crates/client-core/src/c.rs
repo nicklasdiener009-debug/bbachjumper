@@ -1772,6 +1772,18 @@ impl FfClient {
     }
 }
 
+/// One skin of a Hedgeweaver, without its arrays.
+#[repr(C)]
+pub struct FfSkin {
+    pub loom: u32,
+    pub change: u32,
+    pub low_x: i32,
+    pub low_z: i32,
+    pub rows: i32,
+    pub columns: i32,
+    pub part: i32,
+}
+
 #[no_mangle]
 pub extern "C" fn ff_version() -> u32 {
     VERSION
@@ -2074,6 +2086,44 @@ pub unsafe extern "C" fn ff_tile(client: *mut FfClient, column: u32, row: u32) -
 #[no_mangle]
 pub unsafe extern "C" fn ff_buildings(client: *mut FfClient, bytes: *mut u8, room: usize) -> usize {
     unsafe { with(client, 0, |c| write_list(c.client.land().drawn_blocks().write().into_iter(), bytes, room)) }
+}
+
+/// # Safety
+/// See the header.
+#[no_mangle]
+pub unsafe extern "C" fn ff_skin(
+    client: *mut FfClient,
+    index: usize,
+    head: *mut FfSkin,
+    kinds: *mut u8,
+    tops: *mut i32,
+    orders: *mut u16,
+    squares: usize,
+    land: *mut i32,
+    corners: usize,
+) -> u32 {
+    unsafe {
+        with(client, 0, |c| {
+            let view = &c.client.view;
+            let field = view.covers.looms().nth(index).and_then(|loom| view.covers.field(loom, &*view.land));
+            let Some(f) = field.filter(|_| !head.is_null()) else { return 0 };
+            // SAFETY: `head` points to one `FfSkin`, and the arrays have the room that is said.
+            head.write(FfSkin {
+                loom: f.loom.0,
+                change: f.change,
+                low_x: f.low.0,
+                low_z: f.low.1,
+                rows: f.rows,
+                columns: f.columns,
+                part: f.part,
+            });
+            write_list(f.kinds.into_iter(), kinds, squares);
+            write_list(f.tops.into_iter(), tops, squares);
+            write_list(f.orders.into_iter(), orders, squares);
+            write_list(f.land.into_iter(), land, corners);
+            1
+        })
+    }
 }
 
 /// # Safety

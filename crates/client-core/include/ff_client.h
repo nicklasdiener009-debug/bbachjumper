@@ -1202,6 +1202,16 @@ typedef struct FfEyes {
     FfPoint place; /* metres */
 } FfEyes;
 
+/* The skin of a Hedgeweaver as a field of heights, see FFSkinShape.h: rows from south to north, columns from west to
+ * east. Lengths are millimetres of a small builder, `low_x` and `low_z` the south west corner of the first square. */
+typedef struct FfSkin {
+    uint32_t loom;   /* the entity of its loom */
+    uint32_t change; /* another one whenever the shape is: only then read the arrays again */
+    int32_t low_x, low_z;
+    int32_t rows, columns;
+    int32_t part; /* a square is there when its order is no more than this; -1: none is */
+} FfSkin;
+
 /* The FF_CLIENT_VERSION the library was built with. */
 uint32_t ff_version(void);
 
@@ -1241,6 +1251,13 @@ const FfTile *ff_tile(FfClient *client, uint32_t column, uint32_t row);
 size_t ff_buildings(FfClient *client, uint8_t *bytes, size_t room);
 /* The same without the mines under the land: byte for byte the land's own .ffblocks file, by which its models are
  * found. Its boxes and spots are the first of those in ff_buildings, in the same order. */
+/* The skin number `index`, from 0, of those near; 0 if there is none. Fills `head`, and of the arrays as far as there is
+ * room: for `rows * columns` squares `kinds` (0 the land, 1 skin, 2 fringe, 3 kept free), `tops` (for skin) and
+ * `orders` (0 grows first, 1000 last), and for `(rows + 1) * (columns + 1)` corners the `land` under them. Arrays
+ * may be NULL with no room, to ask for the size first. */
+uint32_t ff_skin(FfClient *client, size_t index, FfSkin *head, uint8_t *kinds, int32_t *tops, uint16_t *orders,
+                 size_t squares, int32_t *land, size_t corners);
+
 size_t ff_land_buildings(FfClient *client, uint8_t *bytes, size_t room);
 /* Valid until ff_close; `unlocked` and FfUnlock.state change with ff_update. */
 const FfCatalogue *ff_catalogue(FfClient *client);

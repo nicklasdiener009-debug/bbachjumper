@@ -992,7 +992,7 @@ impl World {
     }
 
     fn fights_under(&self, id: PlayerId) -> bool {
-        self.players.get(id).is_some_and(|p| self.skin_walk(id, p) == crate::covers::Walks::Under)
+        self.players.get(id).is_some_and(|p| self.skin_walk(id, p) == ff_building::Walks::Under)
     }
 
     /// Does a blade of `by` take life from `who`? Outside of raids and expeditions no player takes any

@@ -255,6 +255,7 @@ pub struct Guest {
     empty_chests: Vec<Pos>,
     fallen: FallenTold,
     burnt: BurntTold,
+    skins: crate::skin_news::SkinsTold,
     hour: HourSeen,
     /// The wall stores of the team and its last raid hour, as last told.
     wall_stores: Vec<WallStoreSeen>,
@@ -735,6 +736,7 @@ impl Guest {
             empty_chests: Vec::new(),
             fallen: FallenTold::default(),
             burnt: BurntTold::default(),
+            skins: Default::default(),
             hour: HourSeen::default(),
             wall_stores: Vec::new(),
             hidden: Hidden::default(),
@@ -1058,6 +1060,7 @@ impl Guest {
         }
         out.extend(self.fallen.news(world, me.pos));
         out.extend(self.burnt.news(world, me.pos));
+        out.extend(self.skins.news(world, (self.player, self.team), me.pos, first, SIGHT_MM));
         // Who leads changes with a delivery only; a turn is told two minutes ahead.
         if first || world.step().is_multiple_of(STEPS_PER_SECOND) {
             let ff_world::Hour { turned: t, free } = *world.hour();

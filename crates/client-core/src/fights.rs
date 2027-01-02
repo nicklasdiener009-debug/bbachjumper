@@ -1,9 +1,11 @@
 //! Fights as the player sees them: the own fighter at once, with the server's own code, and the others a moment ago.
 
+use crate::covers::Covers;
 use crate::walker::{fade, Around, Walker};
 use ff_api::{PlayerId, TeamId};
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::Building;
+use ff_building::{Above, Walks};
 use ff_combat::{reached, Contact, Field, Fighter, Gear, Ghost, Input, Kind, Pairs, Rules, Tuned, SWING, WIND};
 use ff_content::Content;
 use ff_protocol::{Blade, OwnFighter, Swing, SwordDoing, PARTS};
@@ -244,7 +246,7 @@ impl Own {
         &mut self,
         rules: &Rules,
         others: &BTreeMap<PlayerId, VecDeque<(u64, Blade)>>,
-        (land, building): (Cleared, &Building),
+        (land, building, covers): (Cleared, &Building, &Covers),
         swing: &Swing,
     ) -> Vec<(PlayerId, Contact)> {
         let whole = Fighter::new(rules, 0);
@@ -261,12 +263,19 @@ impl Own {
             })
             .unzip();
         self.before = self.now;
-        let solids = Around { land, building, body: ff_players::body(me, self.field.scale) };
+        // On the skin of a workshop or into it, as the own body walks.
+        let small = land.map.scale() > 1 && self.field.scale == 1;
+        let walks = covers.walks(me, ff_api::Ground::floor(land.map, me), small);
+        let skins = (walks == Walks::Against).then(|| covers.skins());
+        let above = Above { land: land.map, skins: covers.skins() };
+        let ground: &dyn ff_api::Ground = if walks == Walks::On { &above } else { land.map };
+        let map = land.map;
+        let solids = Around { land, building, skins, body: ff_players::body(me, self.field.scale) };
         let mut input = Self::input(swing);
-        if ff_players::swims(me, self.field.scale, land.map) {
+        if ff_players::swims(me, self.field.scale, map) {
             input = input.calmed(self.now.phase);
         }
-        let water = ff_players::Afloat(land.map, self.field.scale);
+        let water = ff_players::Afloat(ground, self.field.scale);
         let met = self.field.foresee(&mut self.now, &mut self.pairs, rules, &water, &solids, &ghosts, &input);
         // the own fighter is the first of the list
         let other = |c: &Contact| names.get(c.by.max(c.on).checked_sub(1)?).copied();
@@ -420,7 +429,13 @@ impl Fights {
 
     /// Lets the own fighter go one step, and the body in `walker` with it. `me`: the player, if this step is a new one and
     /// not one that is gone through again.
-    pub fn step(&mut self, walker: &mut Walker, around: (Cleared, &Building), swing: &Swing, me: Option<PlayerId>) {
+    pub fn step(
+        &mut self,
+        walker: &mut Walker,
+        around: (Cleared, &Building, &Covers),
+        swing: &Swing,
+        me: Option<PlayerId>,
+    ) {
         let Some(own) = &mut self.own else { return };
         own.now.breath_more = i64::from(walker.knack.breath_pct) - 100;
         own.now.knock_more = i64::from(walker.knack.knock_pct) - 100;

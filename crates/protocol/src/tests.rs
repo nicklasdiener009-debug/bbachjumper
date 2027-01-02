@@ -550,6 +550,23 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         ),
         (Rod { seeks: Some(ItemId(3)), until: Some(300) }, Reliable, vec![80, 1, 3, 1, 172, 2]),
         (
+            Cover {
+                loom: EntityId(4),
+                at: Pos::new(1, 0, -1),
+                low: (-1, 2),
+                width: 2,
+                first: true,
+                more: false,
+                mine: true,
+                door: Some((0, 2)),
+                runs: vec![crate::SkinRun { count: 2, kind: 1, top: 2500 }],
+            },
+            Reliable,
+            vec![87, 4, 2, 0, 1, 1, 4, 2, 1, 0, 1, 1, 0, 4, 1, 2, 1, 136, 39],
+        ),
+        (CoverPart { loom: EntityId(4), now: crate::SkinNow::Woven {}, grown: 7 }, Reliable, vec![88, 4, 2, 7]),
+        (CoverGone { loom: EntityId(4) }, Reliable, vec![89, 4]),
+        (
             Signs {
                 seen: vec![SignSeen {
                     on: SignedOn::Thing { entity: EntityId(7) },

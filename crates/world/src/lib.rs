@@ -375,13 +375,13 @@ impl World {
         let nature = self.woods.cleared(&self.map);
         let (solids, hard) = ((&nature, &self.building), (&nature, &self.skins));
         let (above, hard) = (Above { land: &*self.map, skins: &self.skins }, (&hard, &self.building));
-        let walks: BTreeMap<PlayerId, covers::Walks> = match self.skins.is_empty() {
+        let walks: BTreeMap<PlayerId, ff_building::Walks> = match self.skins.is_empty() {
             true => BTreeMap::new(),
             false => self.bodies().map(|(id, p)| (id, self.skin_walk(id, p))).collect(),
         };
         let around = |id: PlayerId, _: &Player| {
-            let walks = walks.get(&id).copied().unwrap_or(covers::Walks::Under);
-            Self::ground_of(walks, (&*self.map, &above), (&solids, &hard))
+            let walks = walks.get(&id).copied().unwrap_or(ff_building::Walks::Under);
+            walks.ground((&*self.map, &above), (&solids, &hard))
         };
         // Work that belongs to a bench waits while its maker is away from it.
         // What a guild member makes faster by hand: in percent of the usual speed. 0: it waits.

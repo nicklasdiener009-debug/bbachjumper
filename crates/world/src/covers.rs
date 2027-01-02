@@ -6,9 +6,9 @@
 
 use crate::commands::{Who, HAND_REACH_MM};
 use crate::{LoadError, World};
-use ff_api::{Box3, BuildKind, EntityId, Event, Ground, PlayerId, Refusal, Solids, TeamId};
+use ff_api::{Box3, BuildKind, EntityId, Event, Ground, PlayerId, Refusal, TeamId};
 use ff_base::{wire_enum, wire_struct, Pos, TICKS_PER_SECOND};
-use ff_building::{Above, Cover, NoCover, Shape, Skins, Square, Woven, MOST_SQUARES, SQUARE_MM};
+use ff_building::{by_passage, Cover, NoCover, Shape, Skins, Square, Walks, Woven, MOST_SQUARES, SQUARE_MM};
 use ff_players::Player;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -19,12 +19,6 @@ const TOP_MM: u32 = 1 << 28;
 const LOOKS_EVERY: u64 = 5 * TICKS_PER_SECOND;
 /// It opens so many times as fast as it grows.
 const OPENS: u32 = 2;
-/// Feet no higher than this over the land go under the edge of a skin, if they may: as high as a jump.
-const UNDER_MM: i32 = 1300;
-/// The edge of a skin is this near.
-const EDGE_MM: i32 = 500;
-/// A raider gets in this near to the passage.
-const PASSAGE_MM: i32 = 2000;
 /// No skin lies within this of the middle of a road and of an ore place, in millimetres of the landscape.
 const ROAD_MM: i32 = 3000;
 const ORE_MM: i32 = 3000;
@@ -65,15 +59,6 @@ impl Weave {
 }
 
 pub(crate) type Weaves = BTreeMap<EntityId, Weave>;
-
-/// How somebody walks where there are skins.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Walks {
-    Under,
-    On,
-    /// Into it, as into a wall.
-    Against,
-}
 
 /// A point at `near` or less from the line between two others, seen from above.
 fn beside(at: (i64, i64), a: (i32, i32), b: (i32, i32), near: i64) -> bool {
@@ -294,32 +279,23 @@ impl World {
             return true;
         }
         let Some(w) = self.weaves.get(&loom) else { return false };
-        let low = Pos::new(w.cover.passage.0 * SQUARE_MM, 0, w.cover.passage.1 * SQUARE_MM);
-        let near = |at: i32, low: i32| (low - PASSAGE_MM..=low + SQUARE_MM + PASSAGE_MM).contains(&at);
-        near(pos.x, low.x)
-            && near(pos.z, low.z)
-            && self.hours.raids.visitors().any(|(v, _, raided)| v == id && Some(raided) == owner)
+        by_passage(pos, w.cover.passage) && self.visits(id, owner)
+    }
+
+    fn visits(&self, id: PlayerId, owner: Option<TeamId>) -> bool {
+        self.hours.raids.visitors().any(|(v, _, raided)| v == id && Some(raided) == owner)
+    }
+
+    /// The square by which this player gets in, if the passage of this skin is open to them.
+    pub fn skin_door(&self, id: PlayerId, team: TeamId, loom: EntityId) -> Option<(i32, i32)> {
+        let owner = self.building.get(loom).map(|b| b.team);
+        let w = self.weaves.get(&loom)?;
+        (owner == Some(team) || self.visits(id, owner)).then_some(w.cover.passage)
     }
 
     pub(crate) fn skin_walk(&self, id: PlayerId, p: &Player) -> Walks {
-        if self.skins.is_empty() {
-            return Walks::Under;
-        }
-        if !self.is_small(id) {
-            return Walks::Against;
-        }
-        if self.skins.beneath(p.pos) {
-            return Walks::Under;
-        }
-        let edge = [-EDGE_MM, 0, EDGE_MM].into_iter().flat_map(|x| [-EDGE_MM, 0, EDGE_MM].map(|z| (x, z)));
-        let near: BTreeSet<EntityId> =
-            edge.filter_map(|(x, z)| self.skins.over(p.pos.x + x, p.pos.z + z)).map(|(loom, _)| loom).collect();
-        let low = p.pos.y <= self.map.floor(p.pos).saturating_add(UNDER_MM);
-        if low && near.iter().all(|loom| self.may_go_under(id, p.team, p.pos, *loom)) {
-            Walks::Under
-        } else {
-            Walks::On
-        }
+        let may = |loom| self.may_go_under(id, p.team, p.pos, loom);
+        self.skins.walks(p.pos, self.map.floor(p.pos), self.is_small(id), may)
     }
 
     /// A body that was put somewhere stands on a skin that it may not be under.
@@ -376,25 +352,12 @@ impl World {
         }
         Ok(())
     }
-
-    /// The ground and the solids for somebody who walks like this.
-    pub(crate) fn ground_of<'a>(
-        walks: Walks,
-        (land, above): (&'a dyn Ground, &'a Above<'a>),
-        (free, skins): (&'a dyn Solids, &'a dyn Solids),
-    ) -> (&'a dyn Ground, &'a dyn Solids) {
-        match walks {
-            Walks::Under => (land, free),
-            Walks::On => (above, free),
-            Walks::Against => (land, skins),
-        }
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ff_api::{Axis, BodySize, Command, PlayerCommand, RaidSide, ServerCommand, SiteChange};
+    use ff_api::{Axis, BodySize, Command, PlayerCommand, RaidSide, ServerCommand, SiteChange, Solids};
     use ff_base::STEPS_PER_TICK;
     use ff_content::Content;
     use ff_terrain::Map;

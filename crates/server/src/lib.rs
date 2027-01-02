@@ -30,6 +30,7 @@ mod rounds;
 mod run;
 mod say;
 mod server;
+mod skin_news;
 mod talk;
 mod voice;
 

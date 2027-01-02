@@ -688,6 +688,8 @@ impl Online {
                     self.cross(view);
                 }
                 view.land = land;
+                // Every skin that stands is told again.
+                view.covers = Default::default();
                 (view.player, view.team) = (Some(player), team);
                 view.join_code(code);
                 self.come_in(view, step, done, same_run);
@@ -864,6 +866,9 @@ impl Online {
                 view.round = Some(RoundNews { exits_open, ends, leaves, danger, chests, pocket });
             }
             ServerMessage::EmptyChests { at } => view.empty_chests = at,
+            message @ (ServerMessage::Cover { .. }
+            | ServerMessage::CoverPart { .. }
+            | ServerMessage::CoverGone { .. }) => view.covers.take(message, &*view.land),
             ServerMessage::Fallen { list, up } => {
                 for p in up {
                     view.fallen.remove(&(p.x, p.y, p.z));
@@ -1258,7 +1263,7 @@ impl Online {
         });
         for a in &mut self.ahead {
             again.input = on_foot(&a.input);
-            again.step(view.cleared(), &view.building);
+            again.step(view.cleared(), &view.building, &view.covers);
             (a.pos, a.motion, a.ride) = (again.pos, again.motion, again.riding.map(|r| (r.entity, r.gait)));
         }
         view.walker.correct(&again);
@@ -1286,7 +1291,7 @@ impl Online {
         (again.knack, again.limp) = (view.walker.knack, view.walker.limp);
         for a in &mut self.ahead {
             let swing = with_sword(&a.input);
-            self.fights.step(&mut again, (view.cleared(), &view.building), &swing, None);
+            self.fights.step(&mut again, (view.cleared(), &view.building, &view.covers), &swing, None);
             (a.pos, a.motion, a.ride, a.fighter) = (again.pos, again.motion, None, self.fights.own().copied());
         }
         if self.ahead.is_empty() {
@@ -1304,7 +1309,7 @@ impl Online {
         let lies = view.lies();
         let silent = self.is_silent();
         let me = view.player;
-        let View { walker, land, felled, building, look_up, .. } = view;
+        let View { walker, land, felled, building, look_up, covers, .. } = view;
         let land = Cleared { map: land, felled };
         if self.fights.is_armed() {
             let swing = swing.unwrap_or_else(|| {
@@ -1316,7 +1321,7 @@ impl Online {
             let swing = if silent { Swing { right: 0, forward: 0, ..swing } } else { swing };
             self.held = walker.input;
             walker.input.jump = false;
-            self.fights.step(walker, (land, building), &swing, me);
+            self.fights.step(walker, (land, building, covers), &swing, me);
             return Stride::Fight(swing);
         }
         let wanted = walker.input;
@@ -1324,7 +1329,7 @@ impl Online {
             // whoever lies there goes nowhere, on the server neither
             walker.input = Input { turn: wanted.turn, ..Input::default() };
         }
-        let used = walker.step(land, building);
+        let used = walker.step(land, building, covers);
         if lies || silent {
             walker.input = Input { jump: false, ..wanted };
         }

@@ -25,7 +25,7 @@ pub use outline::{is_heavy, is_raised, outline_space, outlines_clash, still_miss
 pub use patch::Patch;
 use patch::Patches;
 use record::Record;
-pub use skins::{Above, Outside, Skins};
+pub use skins::{by_passage, Above, Outside, Skins, Walks};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, PoisonError};
 pub use ways::Kind;
