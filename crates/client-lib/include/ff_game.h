@@ -140,7 +140,7 @@ typedef struct FfSpeaker FfSpeaker;
 typedef struct FfHears {
     uint32_t size;
     float seconds; /* since the last call */
-    FfPoint eye;   /* metres, as everywhere */
+    FfPoint eye;   /* metres of the land */
     float turn;    /* where it looks, radians clockwise from north */
     float wind, night; /* 0 to 1 each. Below 0, here and for rain: as the sky of the world has it */
     float all, people, factory, around, menus; /* volumes, 0 to 1 each */
@@ -167,7 +167,8 @@ int32_t ff_sound_speak(FfSound *sound, FfClient *client, const float *samples, s
                        uint32_t rate, uint32_t talking);
 
 /* Something that only the engine knows of, such as "menu_press" or "swing_axe"; the names are in
- * crates/sound/data/sounds.json, or "Screen.Map" and the like as in events.json. `at` NULL: not at a place. `strength` 1 is usual.
+ * crates/sound/data/sounds.json, or "Screen.Map" and the like as in events.json. `at`, in metres of the land, NULL: not
+ * at a place. `strength` 1 is usual.
  * FF_OK, FF_NO_SUCH_THING or FF_BAD_CALL. */
 int32_t ff_sound_play(FfSound *sound, const char *name, const FfPoint *at, float strength);
 
