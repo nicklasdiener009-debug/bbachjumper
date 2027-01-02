@@ -1070,6 +1070,11 @@ impl Server {
         self.clients.insert(id, Client::Playing(Box::new(guest)));
     }
 
+    /// See `Game::land_changed`.
+    pub fn land_changed(&self) -> bool {
+        self.home.game.land_changed()
+    }
+
     /// Stops in good order: everybody leaves, a last save is written, and the log is closed.
     pub fn stop(mut self) -> Result<(), String> {
         while !self.rest(Duration::from_secs(1))? {}

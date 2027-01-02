@@ -25,6 +25,9 @@ const PRIVATE: u32 = 82;
 const INVITED: u32 = 89;
 /// As many invitations may wait at once.
 const MOST_INVITES: usize = 32;
+/// Which land a private home was begun on: the hash of its map pack. Only private homes carry it, as other worlds have
+/// always gone on whatever the land became.
+const LAND: u32 = 90;
 
 /// Of the layout of this section. How to raise it: `tests/saves/README.md`.
 const PEOPLE_VERSION: u16 = 1;
@@ -151,6 +154,9 @@ pub struct Game {
     pub(crate) destination: Option<StateHash>,
     /// The home of one team for good: no other team is founded here, and nobody raids it or from it.
     private: bool,
+    /// The land that a private home was begun on, and whether the map of now is another.
+    land: Option<StateHash>,
+    land_changed: bool,
     /// Of a private home, by the name of who is invited.
     invites: BTreeMap<String, Invite>,
     /// Of those who came by an invitation, or whose rights the owner changed. Everybody else has all.
@@ -166,6 +172,8 @@ impl Game {
         Ok(Self {
             destination: None,
             private: false,
+            land: None,
+            land_changed: false,
             invites: BTreeMap::new(),
             rights: BTreeMap::new(),
             world: World::new(content, map, seed)?,
@@ -193,6 +201,13 @@ impl Game {
             Some(s) => Wire::from_bytes(&s.bytes).map_err(|e| format!("invitations: {e}"))?,
             None => Default::default(),
         };
+        let land = sections.iter().position(|s| s.id == LAND).map(|at| sections.remove(at));
+        let land = match land {
+            Some(s) if s.version != 1 || s.instance != 0 => return Err("unknown kind of land".into()),
+            Some(s) => Some(StateHash(s.bytes.as_slice().try_into().map_err(|_| "unknown kind of land")?)),
+            None => None,
+        };
+        let land_changed = land.is_some_and(|land| land != StateHash::of(&map.to_pack()));
         let at = sections.iter().position(|s| s.id == PEOPLE).ok_or("the list of people is missing")?;
         let list = sections.remove(at);
         if list.version != PEOPLE_VERSION {
@@ -200,12 +215,18 @@ impl Game {
         }
         let (people, codes) = Wire::from_bytes(&list.bytes).map_err(|e| format!("people: {e}"))?;
         let world = World::from_sections(content, map, &sections)?;
-        Ok(Self { destination, private: private.is_some(), invites, rights, world, people, codes })
+        Ok(Self { destination, private: private.is_some(), land, land_changed, invites, rights, world, people, codes })
     }
 
     /// Only before anything is played here.
     pub fn make_private(&mut self) {
         self.private = true;
+        self.land = Some(StateHash::of(&self.world.map().to_pack()));
+    }
+
+    /// The map of now is not the one that this private home was begun on.
+    pub fn land_changed(&self) -> bool {
+        self.land_changed
     }
 
     pub fn is_private(&self) -> bool {
@@ -524,6 +545,9 @@ impl State for Game {
         }
         if self.private {
             all.push(Section { id: PRIVATE, instance: 0, version: 1, bytes: vec![] });
+        }
+        if let Some(land) = self.land {
+            all.push(Section { id: LAND, instance: 0, version: 1, bytes: land.0.to_vec() });
         }
         if !self.invites.is_empty() || !self.rights.is_empty() {
             let invited = (self.invites.clone(), self.rights.clone());

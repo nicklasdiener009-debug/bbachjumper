@@ -240,3 +240,20 @@ fn the_world_is_saved_before_a_lot_is_taken_down() {
     s.start(Options { recover_to: Some(step), recover_only_there: true, ..open() });
     assert_eq!(count(&s), before - 2);
 }
+
+/// A private home remembers the land that it was begun on, and says when the map of now is another.
+#[test]
+fn a_private_home_remembers_its_land() {
+    let mut s = stage("land", true);
+    knock(&mut s, "Ada", ANY_TEAM.0, "").unwrap();
+    assert!(!s.server().land_changed());
+    restart(&mut s, home(true));
+    assert!(!s.server().land_changed(), "the same land");
+    let sections = s.server().game().sections();
+    let mut other = sections.clone();
+    let land = other.iter_mut().find(|x| x.id == 90).expect("the land is saved");
+    land.bytes[0] ^= 1;
+    let game = ff_server::Game::from_sections(s.content.clone(), s.map.clone(), other).unwrap();
+    assert!(game.land_changed());
+    assert!(!ff_server::Game::from_sections(s.content.clone(), s.map.clone(), sections).unwrap().land_changed());
+}
