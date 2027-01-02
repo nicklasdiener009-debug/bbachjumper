@@ -13,6 +13,8 @@
 
 DEFINE_LOG_CATEGORY(LogFFLink);
 
+double FFPlace::WorldScale = 1.0;
+
 FFFWayIn FFFWayIn::FromCommandLine()
 {
 	const TCHAR* Options = FCommandLine::Get();
@@ -273,6 +275,7 @@ void UFFLinkSubsystem::Advance(double Seconds)
 		Wrong = Now->ended ? FString(UTF8_TO_TCHAR(Now->ended)) : TEXT("The game has ended.");
 		UE_LOG(LogFFLink, Warning, TEXT("%s"), *Wrong);
 	}
+	FFPlace::WorldScale = FMath::Max(1u, Now->scale);
 	LookUp();
 	OnFrame.Broadcast(*Now);
 }

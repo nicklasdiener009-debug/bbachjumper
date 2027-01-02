@@ -255,6 +255,7 @@ impl Offline {
             | PlayerCommand::Ground { .. }
             | PlayerCommand::CraftByHand { .. }
             | PlayerCommand::StopCrafting {}
+            | PlayerCommand::StopGathering {}
             | PlayerCommand::GiveForUnlock { .. }
             | PlayerCommand::GiveForStage { .. }
             | PlayerCommand::GiveForClock { .. }

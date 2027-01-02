@@ -197,7 +197,7 @@ fn wander(steps: u32, save_at: Option<u32>, mut check: impl FnMut(&Players, &Hil
         if save_at == Some(step) {
             let mut bytes = vec![];
             p.write(&mut bytes);
-            p = Players::read(&c, &mut Reader::new(&bytes)).unwrap();
+            p = Players::read(&c, 1, &mut Reader::new(&bytes)).unwrap();
         }
     }
     let mut out = vec![];

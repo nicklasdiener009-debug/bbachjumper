@@ -434,11 +434,11 @@ impl World {
         if self.step.is_multiple_of(STEPS_PER_SECOND) {
             self.tick_needs();
             self.mend_slowly();
+            self.refill_caches();
         }
         self.watch_deals();
         self.find_places();
         self.tick_ground();
-        self.open_caches();
         self.work_veins();
         self.drift();
         let stays = self.number("away_body_seconds", 300) * STEPS_PER_SECOND;
@@ -542,7 +542,6 @@ impl World {
     pub fn most_players(&self) -> usize {
         self.number("team_most_players", 4) as usize
     }
-    /// From the balance files. The other number is for a content that lacks it.
     /// Steps of a place in one millimetre of the landscape and of everybody tall.
     pub(crate) fn scale(&self) -> i32 {
         self.map.scale()
@@ -551,6 +550,7 @@ impl World {
     pub(crate) fn factor(&self, player: PlayerId) -> i32 {
         self.players.get(player).map_or(self.scale(), |p| p.size.factor(self.scale()))
     }
+    /// From the balance files. The other number is for a content that lacks it.
     pub(crate) fn number(&self, id: &str, else_: u64) -> u64 {
         self.content.balance.get(id).map_or(else_, |v| (*v).clamp(0, 1 << 32) as u64)
     }

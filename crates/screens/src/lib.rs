@@ -25,7 +25,7 @@ pub mod standin;
 pub mod start;
 mod tools;
 
-pub use answers::Screens;
+pub use answers::{Screens, BITE};
 pub use catalogue::*;
 pub use game::*;
 pub use line::{line, LineAnswer};

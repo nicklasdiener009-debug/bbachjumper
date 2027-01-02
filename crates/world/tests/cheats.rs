@@ -378,6 +378,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
         17 => C::GiveForStage { item, amount },
         18 => C::Sell { market: entity, item, amount },
         19 => C::Buy { market: entity, item, amount },
+        20 if yes => C::StopGathering {},
         20 => C::StopCrafting {},
         21 => C::SetSpeed { entity, speed: amount as u8 },
         22 => C::ResetPin { entity },
