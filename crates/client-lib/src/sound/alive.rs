@@ -1,7 +1,7 @@
 //! What is worked out from places and times and not told as an event: the own body, game in the
 //! wild, arrows that pass, thunder, the clock of an expedition or a raid, and words of the team.
 
-use super::{metres, place, Listening};
+use super::{body, metres, place, Listening, BUILT};
 use ff_client_core::{Animal, Client, Health, Shape};
 use ff_protocol::Doing;
 use ff_sound::{Place, Room};
@@ -133,7 +133,7 @@ impl Listening {
         self.alive.later = later;
         let due: Vec<(f64, &str, Place)> = due;
         for (_, name, at) in due {
-            self.play(name, Some(at), 1.0);
+            self.sound(name, Some(at), 1.0);
         }
         if menu {
             return;
@@ -150,11 +150,11 @@ impl Listening {
 
     fn body(&mut self, client: &Client) {
         if let Some(next) = heart(client.health()).filter(|_| self.now >= self.alive.beat) {
-            self.play("heartbeat", None, 1.0);
+            self.sound("heartbeat", None, 1.0);
             self.alive.beat = self.now + next;
         }
         if client.searching().is_some() && self.now >= self.alive.rummage {
-            self.play("rummage", None, 1.0);
+            self.sound("rummage", None, 1.0);
             self.alive.rummage = self.now + RUMMAGE_EVERY;
         }
     }
@@ -169,7 +169,7 @@ impl Listening {
         let burning = client.burnt().iter().filter(|(_, ends)| **ends > tick);
         let near = burning.map(|((x, z), _)| client.land().land().on_ground(middle(*x), middle(*z)));
         if let Some(at) = near.min_by_key(|p| p.distance(me)) {
-            self.play("grass_burns", Some(metres(&at)), 1.0);
+            self.sound("grass_burns", Some(metres(&at)), 1.0);
             self.alive.flames = self.now + 2.2;
         }
     }
@@ -182,9 +182,9 @@ impl Listening {
     /// An arrow of somebody else that will pass close by.
     pub(super) fn arrow_flies(&mut self, client: &Client, from: ff_base::Pos, speed: ff_base::Pos) {
         let mut head = client.me().feet;
-        head[1] += 1500.0;
+        head[1] += 1500.0 * f64::from(client.size_of(None).factor);
         let from = [from.x, from.y, from.z].map(f64::from);
-        if let Some((seconds, at)) = passes(head, from, [speed.x, speed.y, speed.z].map(f64::from)) {
+        if let Some((seconds, at)) = passes(head, from, [speed.x, speed.y, speed.z].map(f64::from), self.scale.into()) {
             // The sound is loudest a little after its start.
             self.alive.later.push((self.now + (seconds - 0.28).max(0.0), "arrow_flies", at));
         }
@@ -206,23 +206,23 @@ impl Listening {
             let rest = if kind == WOLF { rest / 8.0 } else { rest };
             let Some(old) = before.remove(&id) else {
                 if kind == HOUND && !fleeing {
-                    self.play("hound_bark", Some(at), 1.0);
+                    self.sound("hound_bark", Some(at), 1.0);
                 }
                 seen.insert(id, Game { kind, at, went: 0.0, fleeing, calls: now + rest });
                 continue;
             };
-            let mut new = Game { kind, at, went: old.went + apart(at, old.at), fleeing, calls: old.calls };
+            let mut new = Game { kind, at, went: old.went + apart(at, old.at) / self.scale, fleeing, calls: old.calls };
             if new.went >= STRIDE {
                 // Somebody who is suddenly elsewhere didn't walk there.
                 if new.went < STRIDE * 4.0 && !(kind == GOOSE && fleeing) {
                     let strength = if fleeing { 1.0 } else { 0.5 };
-                    self.play("game_step", Some(at), strength * HEAVY[usize::from(kind.min(9))]);
+                    self.sound("game_step", Some(at), strength * HEAVY[usize::from(kind.min(9))]);
                 }
                 new.went = 0.0;
             }
             if fleeing && !old.fleeing {
                 // One that runs home yelps.
-                self.play(SCARED[usize::from(kind.min(9))], Some(at), 1.0);
+                self.sound(SCARED[usize::from(kind.min(9))], Some(at), 1.0);
             } else if !fleeing && now >= old.calls {
                 new.calls = now + rest;
                 // Hares are silent.
@@ -239,14 +239,14 @@ impl Listening {
                     _ => None,
                 };
                 if let Some((name, loud)) = call {
-                    self.play(name, Some(at), loud);
+                    self.sound(name, Some(at), loud);
                 }
             }
             seen.insert(id, new);
         }
         for old in before.into_values() {
-            if old.kind != HOUND && self.alive.ends.iter().any(|e| apart(e.1, old.at) < HIT_M) {
-                self.play("game_falls", Some(old.at), HEAVY[usize::from(old.kind.min(9))]);
+            if old.kind != HOUND && self.alive.ends.iter().any(|e| apart(e.1, old.at) < HIT_M * self.scale) {
+                self.sound("game_falls", Some(old.at), HEAVY[usize::from(old.kind.min(9))]);
             }
         }
         self.alive.game = seen;
@@ -257,14 +257,14 @@ impl Listening {
         let round = client.round_times();
         if let (Some((ends, opens, _)), Some((left, shut, leaves))) = (self.alive.round, round) {
             if opens > 0.0 && shut <= 0.0 {
-                self.play("exits_open", None, 1.0);
+                self.sound("exits_open", None, 1.0);
             }
             if passed(ends, left, &BELLS) {
-                self.play("round_bell", None, 1.0);
+                self.sound("round_bell", None, 1.0);
             }
             let exit = self.alive.round.and_then(|r| r.2).zip(leaves);
             if counted(ends, left) || exit.is_some_and(|(was, is)| counted(was, is)) {
-                self.play("last_seconds", None, 1.0);
+                self.sound("last_seconds", None, 1.0);
             }
         }
         self.alive.round = round;
@@ -275,10 +275,10 @@ impl Listening {
         let left = waits.then(|| ((raid.starts - tick) as f64 - f64::from(part)) * super::TICK);
         if let (Some(before), Some(left)) = (self.alive.raid, left) {
             if passed(before, left, &BELLS) {
-                self.play("round_bell", None, 1.0);
+                self.sound("round_bell", None, 1.0);
             }
             if counted(before, left) {
-                self.play("last_seconds", None, 1.0);
+                self.sound("last_seconds", None, 1.0);
             }
         }
         self.alive.raid = left;
@@ -298,11 +298,11 @@ impl Listening {
         }
         let near = (dice >> 8).is_multiple_of(4);
         let turn = (dice >> 16) as u16 as f32 / 65_536.0 * std::f32::consts::TAU;
-        let away = if near { 60.0 } else { 220.0 };
+        let away = if near { 60.0 } else { 220.0 } * self.scale;
         let feet = client.me().feet.map(|mm| (mm / 1000.0) as f32);
-        let at = [feet[0] + away * turn.sin(), feet[1] + 40.0, feet[2] + away * turn.cos()];
+        let at = [feet[0] + away * turn.sin(), feet[1] + 40.0 * self.scale, feet[2] + away * turn.cos()];
         let strength = if self.room == Room::Hall { 0.5 } else { 1.0 };
-        self.play(if near { "thunder_near" } else { "thunder_far" }, Some(at), strength);
+        self.sound(if near { "thunder_near" } else { "thunder_far" }, Some(at), strength);
     }
 
     /// A line of a teammate in the chat, or a place they point at.
@@ -320,7 +320,8 @@ impl Listening {
         for p in client.points() {
             let new = self.alive.points.get(&p.player.0).is_none_or(|age| p.age_us < *age);
             if new && Some(p.player) != me {
-                self.event("ServerMessage.Pointed", 0, Some(toward(feet, metres(&p.pos), 25.0)));
+                let at = toward(feet, metres(&p.pos), 25.0 * self.scale);
+                self.event_as("ServerMessage.Pointed", 0, Some(at), self.scale);
             }
             points.insert(p.player.0, p.age_us);
         }
@@ -338,7 +339,7 @@ impl Listening {
             let new =
                 claps.insert(player.0, does.since).is_none() && self.alive.claps.get(&player.0) != Some(&does.since);
             if new && self.now > 1.0 {
-                self.play("claps", Some(feet.map(|mm| (mm / 1000.0) as f32)), 1.0);
+                self.sound_as("claps", Some(feet.map(|mm| (mm / 1000.0) as f32)), 1.0, body(client, player.0));
             }
         }
         self.alive.claps = claps;
@@ -358,7 +359,7 @@ impl Listening {
             };
             let is = client.content().machine(*id).map(|m| m.id.as_str());
             if matches!(is, Some("chest" | "storehouse" | "wall_store")) {
-                self.play("pick_up", place(client, chest), 1.0);
+                self.sound_as("pick_up", place(client, chest), 1.0, BUILT);
             }
         }
         self.alive.uses = uses;
@@ -367,7 +368,7 @@ impl Listening {
 
 /// Seconds until something that flies straight on comes closest to the head, and where that is.
 /// `None` when it stays away. Millimetres, and millimetres a second; the place in metres.
-fn passes(head: [f64; 3], from: [f64; 3], speed: [f64; 3]) -> Option<(f64, Place)> {
+fn passes(head: [f64; 3], from: [f64; 3], speed: [f64; 3], scale: f64) -> Option<(f64, Place)> {
     let fast: f64 = speed.iter().map(|v| v * v).sum();
     if fast < 1.0 {
         return None;
@@ -375,7 +376,7 @@ fn passes(head: [f64; 3], from: [f64; 3], speed: [f64; 3]) -> Option<(f64, Place
     let seconds = (0..3).map(|n| (head[n] - from[n]) * speed[n]).sum::<f64>() / fast;
     let at: [f64; 3] = std::array::from_fn(|n| (from[n] + speed[n] * seconds) / 1000.0);
     let near = (0..3).map(|n| (at[n] - head[n] / 1000.0).powi(2)).sum::<f64>().sqrt();
-    ((0.05..3.0).contains(&seconds) && near < PASSES_M).then(|| (seconds, at.map(|m| m as f32)))
+    ((0.05..3.0).contains(&seconds) && near < PASSES_M * scale).then(|| (seconds, at.map(|m| m as f32)))
 }
 
 #[cfg(test)]
@@ -384,12 +385,14 @@ mod tests {
 
     #[test]
     fn an_arrow_is_heard_where_it_passes() {
-        let (seconds, at) = passes([0.0; 3], [-20_000.0, 0.0, 3000.0], [40_000.0, 0.0, 0.0]).unwrap();
+        let (seconds, at) = passes([0.0; 3], [-20_000.0, 0.0, 3000.0], [40_000.0, 0.0, 0.0], 1.0).unwrap();
         assert!((seconds - 0.5).abs() < 1e-9 && apart(at, [0.0, 0.0, 3.0]) < 0.01);
         // Too far to the side, away from the head, and one that does not move.
-        assert_eq!(passes([0.0; 3], [-20_000.0, 0.0, 9000.0], [40_000.0, 0.0, 0.0]), None);
-        assert_eq!(passes([0.0; 3], [20_000.0, 0.0, 0.0], [40_000.0, 0.0, 0.0]), None);
-        assert_eq!(passes([0.0; 3], [0.0; 3], [0.0; 3]), None);
+        assert_eq!(passes([0.0; 3], [-20_000.0, 0.0, 9000.0], [40_000.0, 0.0, 0.0], 1.0), None);
+        // In a land twelve times as large it is heard twelve times as far beside the head.
+        assert!(passes([0.0; 3], [-20_000.0, 0.0, 9000.0], [40_000.0, 0.0, 0.0], 12.0).is_some());
+        assert_eq!(passes([0.0; 3], [20_000.0, 0.0, 0.0], [40_000.0, 0.0, 0.0], 1.0), None);
+        assert_eq!(passes([0.0; 3], [0.0; 3], [0.0; 3], 1.0), None);
     }
 
     #[test]

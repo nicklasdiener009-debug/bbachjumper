@@ -39,9 +39,9 @@ A map may go on after its last tile with boxes that stand from the start: the bu
 
     magic      4 bytes "FFBL"
     version    2 bytes, little-endian, 1
-    kinds      texts: what a block looks like
+    kinds      texts: what a block looks like; `ledge` also carries what players build, and nothing is built through it
     blocks     kind, lowest corner, highest corner; each corner x, y, z in mm
-    spots      kind as text (chest, guard, lamp, cache for the chests of the big map, and forage for what lies or grows about to be taken; the name is then the kind and a number), the name of its place on the map, tier 1 to 5, x, y, z in mm
+    spots      kind as text (chest, guard, lamp, cache for the chests of the big map, and forage for what lies or grows about to be taken; the name is then the kind and a number; spring: dew to drink, nobody takes it away), the name of its place on the map, tier 1 to 5, x, y, z in mm
 
 Refused are more than 65,535 blocks, blocks without thickness or of an unknown kind, anything beyond 5 km from the middle, blocks that touch more than a million squares of 8 m together, and tiers other than 1 to 5. A spot's kind and place are free texts: a reader skips what it doesn't know.
 

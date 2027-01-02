@@ -1,5 +1,6 @@
 #include "FFPeople.h"
 
+#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -13,6 +14,7 @@
 #include "FFLinkSubsystem.h"
 #include "FFLook.h"
 #include "FFVillagers.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
@@ -218,7 +220,7 @@ bool AFFPeople::Load()
 		{
 			// On a ladder the hands hold the rungs a little under the eyes: of somebody who looks level they are lifted into the picture.
 			// A swing goes from behind the head to the feet, so what counts is where the blow lands: a little below the middle.
-			New->Below[I] = I >= uint32(Does::Opening) ? ActBelow(Does(I)) : Does(I) == Does::Climbing ? 52.f : Does(I) == Does::Chopping ? 59.f : Does(I) == Does::Mining ? 66.f : FMath::RadiansToDegrees(New->Moves.Below(Does(I)));
+			New->Below[I] = I >= uint32(Does::Opening) && I <= uint32(Does::Shrinking) ? ActBelow(Does(I)) : Does(I) == Does::Climbing ? 52.f : Does(I) == Does::Chopping ? 59.f : Does(I) == Does::Mining || Does(I) == Does::Digging ? 66.f : Does(I) == Does::Reaping ? 62.f : FMath::RadiansToDegrees(New->Moves.Below(Does(I)));
 		}
 		Arms = NewBody(Mesh);
 		ArmsTool = NewTool();
@@ -944,6 +946,40 @@ void AFFPeople::AddLineup(const UFFLinkSubsystem& Link, const FfFrame& Frame, TA
 }
 
 /// Only with -FFRoutes=eight, taps or sizes, for films: two players go that way across the view of somebody who looks north.
+void AFFPeople::AddSelf(const FfFrame& Frame, TArray<FfBody>& To) const
+{
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	const APawn* Pawn = Player ? Player->GetPawn() : nullptr;
+	const UCameraComponent* Camera = Pawn && Player->GetViewTarget() == Pawn ? Pawn->FindComponentByClass<UCameraComponent>() : nullptr;
+	const FfMe& Me = Frame.me;
+	if (!Camera || !Camera->ComponentHasTag(TEXT("FFBehind")) || Me.player < 0)
+	{
+		return;
+	}
+	FfBody Own = {};
+	Own.player = uint32(Me.player);
+	Own.turn = Me.turn;
+	Own.moving = Frame.moving;
+	Own.team = Frame.team->team;
+	Own.feet = Me.feet;
+	Own.look_up = Me.look_up;
+	Own.doing = Me.doing;
+	Own.doing_since = Me.doing_since;
+	Own.at = Me.at;
+	Own.in_hand = Me.in_hand;
+	FMemory::Memcpy(Own.worn, Me.worn, sizeof(Own.worn));
+	Own.look = Me.look;
+	Own.arm_at = Me.arm_at;
+	Own.arm_carries = Me.arm_carries;
+	Own.plates = Me.plates;
+	Own.arm = Me.arm;
+	Own.arm_does = Me.arm_does;
+	Own.body = Me.body;
+	Own.body_before = Me.body_before;
+	Own.body_changed = Me.body_changed;
+	To.Add(Own);
+}
+
 void AFFPeople::AddWalkers(const UFFLinkSubsystem& Link, const FfFrame& Frame, TArray<FfBody>& To)
 {
 	static const std::vector<FFPerson::Leg>* const Way = []() -> const std::vector<FFPerson::Leg>*
@@ -1081,6 +1117,7 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 	AddVillagers(Link, Frame, From, Everybody);
 	AddLineup(Link, Frame, Everybody);
 	AddWalkers(Link, Frame, Everybody);
+	AddSelf(Frame, Everybody);
 	double GleamAway = SeenTo;
 	bool bGleams = false;
 	for (const FfBody& Is : Everybody)
@@ -1175,7 +1212,12 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		// To the nearest picture, not always to the one after.
 		if (bNew || One.Waited >= Every - Time * 0.5f)
 		{
-			const Work Now = FFPerson::Of(Is, Frame);
+			Work Now = FFPerson::Of(Is, Frame);
+			if (char Name[64] = {}; Now.What == Does::Gathering && Now.InHand >= 0)
+			{
+				Link.Library().name(Link.Client(), FF_ITEM, Now.InHand, Name, sizeof(Name));
+				Now.What = FFPerson::ByTool(Now.What, Name);
+			}
 			// Whoever wasn't seen for a while, or got on or off, is there at once.
 			const float Until = bNew || One.Waited > 0.25f || One.bRode != (Ride != nullptr) ? 0.f : Every;
 			const FFPerson::Fighting Fight = Sword ? One.Stop.Step(FFPerson::Held(*Sword), One.Waited) : FFPerson::Fighting{};
@@ -1297,8 +1339,11 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		}
 		const Stand& Shows = One.Shown.Now;
 		// Whoever is struck down tips over backwards, and gets up again the same way; who reels only leans.
-		One.Down = FMath::FInterpConstantTo(One.Down, Sword && Sword->doing == FF_LIES ? 1.f : 0.f, Time, 1.8f);
-		One.Back = FMath::FInterpTo(One.Back, Sword && Sword->doing == FF_REELS ? 1.f : 0.f, Time, 8.f);
+		One.Down = FMath::FInterpConstantTo(One.Down, Sword && (Sword->doing == FF_LIES || FFPerson::Grips::Lies(Sword->doing)) ? 1.f : 0.f, Time, Sword && Sword->doing == FFPerson::Grips::Rises ? 1.f / FFPerson::Grips::Rise : 1.8f);
+		One.Back = FMath::FInterpTo(One.Back, Sword && (Sword->doing == FF_REELS || Sword->doing == FFPerson::Grips::IsCarried) ? 1.f : 0.f, Time, 8.f);
+		// A roll is once round the own length.
+		const bool bRolls = Sword && Sword->doing == FFPerson::Grips::RollsAway;
+		const double Rolled = bRolls ? 2.0 * UE_DOUBLE_PI * FMath::SmoothStep(0.f, FFPerson::Grips::Roll, Sword->since) : 0.0;
 		// The horse is drawn where it is now, so its rider is, too.
 		FVector Where = Ride ? At : FVector(One.Space.Back(0, Shows.X), One.Space.Back(2, Shows.Z), One.Space.Back(1, Shows.Y)) * 100.0;
 		const double Faces = Ride ? Yaw : 90.0 - FMath::RadiansToDegrees(double(Shows.Yaw));
@@ -1309,7 +1354,7 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		const FQuat Jerk = FRotator(-FMath::RadiansToDegrees(One.Jerk.Ahead), 0.0, FMath::RadiansToDegrees(One.Jerk.Right)).Quaternion();
 		const FQuat Facing = FRotator(0.0, Faces, 0.0).Quaternion();
 		const FQuat Leans = Facing * Jerk * Facing.Inverse();
-		const FQuat Stands = Tip > 0.01 ? FRotator(Tip, Faces, 0.0).Quaternion() * FRotator(0.0, -90.0, 0.0).Quaternion() : FQuat(FFPersonSpace::Facing(Faces));
+		const FQuat Stands = Tip > 0.01 ? FRotator(Tip, Faces, 0.0).Quaternion() * FRotator(0.0, -90.0, 0.0).Quaternion() * FQuat(FVector::UpVector, Rolled) : FQuat(FFPersonSpace::Facing(Faces));
 		Body->SetWorldLocationAndRotation(Where, Leans * Stands);
 		if (UFFPersonBody* Drawn = Cast<UFFPersonBody>(Body->GetAnimInstance()))
 		{
@@ -1323,6 +1368,12 @@ void AFFPeople::Draw(const UFFLinkSubsystem& Link, const FfFrame& Frame, float T
 		if (Sword)
 		{
 			Arm(Tool, Extras[One.Body], FFPerson::Held(*Sword), Shows.Bones);
+			// Hands that hold another one hold no weapon.
+			if (Sword->doing >= FFPerson::Grips::HasHold)
+			{
+				Tool->SetVisibility(false);
+				Extras[One.Body]->SetVisibility(false);
+			}
 			// Nothing is in the hand before it has reached over the shoulder for it.
 			if (One.bDraws)
 			{

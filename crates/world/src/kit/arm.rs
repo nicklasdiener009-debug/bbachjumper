@@ -531,7 +531,7 @@ impl World {
         self.may_claim(who.team, site)?;
         let build = BuildKind::Machine { id: kind };
         let bodies = self.in_the_way(who.team);
-        let plan = self.building.plan_block(&content, &*self.map, &bodies, who.team, site, &build, pos, 0)?;
+        let plan = self.building.plan_block(&content, &self.cleared(), &bodies, who.team, site, &build, pos, 0)?;
         let (entity, next) = self.new_entity()?;
         let change = SiteChange::AddMachine { entity, kind, deposit: None, team: who.team };
         self.factory.check(&content, site, &change)?;

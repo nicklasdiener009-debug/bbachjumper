@@ -75,9 +75,13 @@ mod spells;
 mod spiders;
 mod spoils;
 mod state;
+mod stores;
 mod strays;
 mod tend;
 mod tools;
+mod traces;
+
+mod tracks;
 mod travel;
 mod veins;
 mod village;
@@ -89,6 +93,7 @@ mod ways;
 mod wharf;
 mod wild;
 mod woods;
+mod works;
 mod wounds;
 
 pub use arrows::Arrow;
@@ -117,6 +122,7 @@ pub use reports::{RaidReport, Taken, Taker, MOST_LINES as MOST_REPORT_LINES, MOS
 pub use signs::{Keeper, SignSeen, Signs, Sold, MOST_SIGNS, MOST_SOLD};
 pub use spiders::Spider;
 pub use state::{Balance, SITE};
+pub use tracks::Track;
 pub use walls::StoreLook;
 
 pub use apprentice::ApprenticeView;
@@ -141,8 +147,10 @@ use raids::RaidHours;
 use sites::Sites;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+pub use traces::TeamTraces;
 pub use village::{VillageGood, VillageView, Villages};
 pub use wharf::Book;
+pub use works::WorkView;
 pub use wounds::{Gait, Wounds, BLEEDS, BLEEDS_HEAVILY, BROKEN, SPLINTED};
 
 /// What a loaded world can't be: damaged, or made with something that no longer exists.
@@ -195,10 +203,14 @@ pub struct World {
     noises: noise::Noises,
     apprentices: apprentice::Apprentices,
     fires: fires::Fires,
+    tracks: tracks::Tracks,
     flocks: flocks::Flocks,
     hour: hour::Hour,
     /// None for a content that the market's tuning doesn't fit.
     market: Option<ff_economy::Market>,
+    /// What villages want built, from `ff-economy`; and how far each is.
+    works: ff_economy::works::Works,
+    built: works::State,
     crests: BTreeMap<TeamId, u8>,
     /// What each team works towards, see `team_aim`.
     aims: BTreeMap<TeamId, Aim>,
@@ -239,6 +251,7 @@ pub struct World {
     looks: BTreeMap<PlayerId, Look>,
     travel: Option<travel::Travel>,
     marks: marks::Marks,
+    traces: traces::Traces,
     /// What each team knows of the ground.
     grounds: ground::Grounds,
     balance: BTreeMap<ItemId, Balance>,
@@ -266,6 +279,7 @@ impl World {
         let sites = Sites::new(&map);
         let hours = RaidHours::new(&content)?;
         let wild = wild::wild(&content, &map, seed);
+        let works = works::new(&content);
         let market = market::new(&content, &map);
         let sparring = sparring::sparring(&map);
         Ok(Self {
@@ -294,6 +308,8 @@ impl World {
             outlines: BTreeMap::new(),
             deals: Default::default(),
             market,
+            works,
+            built: Default::default(),
             crests: BTreeMap::new(),
             aims: BTreeMap::new(),
             finds: Finds::default(),
@@ -327,6 +343,7 @@ impl World {
             looks: BTreeMap::new(),
             travel: None,
             marks: BTreeMap::new(),
+            traces: BTreeMap::new(),
             grounds: ground::Grounds::default(),
             emptied: BTreeMap::new(),
             woods: Default::default(),
@@ -337,6 +354,7 @@ impl World {
             noises: Default::default(),
             apprentices: Default::default(),
             fires: Default::default(),
+            tracks: Default::default(),
             flocks: Default::default(),
             hour: Default::default(),
             balance: BTreeMap::new(),
@@ -364,8 +382,6 @@ impl World {
                 carried.entry(player).or_insert(p.pos);
             }
         }
-        // Trees and rocks belong to the land.
-        let solids = (&self.woods.cleared(&self.map), &self.building);
         // Work that belongs to a bench waits while its maker is away from it.
         // What a guild member makes faster by hand: in percent of the usual speed. 0: it waits.
         let mut paces = BTreeMap::new();
@@ -378,6 +394,9 @@ impl World {
                 paces.insert((id, recipe), speed);
             }
         }
+        self.work_from_chests(&paces, &carried);
+        // Trees and rocks belong to the land.
+        let solids = (&self.woods.cleared(&self.map), &self.building);
         let pace = |player, id: RecipeId, _: &ff_content::Recipe| paces.get(&(player, id)).copied().unwrap_or(100);
         for done in self.players.step(&self.content, &carried, &*self.map, &solids, &pace) {
             match done {
@@ -424,6 +443,7 @@ impl World {
         self.tick_ground();
         self.work_veins();
         self.drift();
+        self.wear_tracks();
         let stays = self.number("away_body_seconds", 300) * STEPS_PER_SECOND;
         let long_gone = self.left.iter().filter(|(_, left)| self.step >= **left + stays).map(|(player, _)| *player);
         let going: Vec<PlayerId> = long_gone.filter(|player| !self.body_has_to_stay(*player)).collect();

@@ -357,6 +357,8 @@ wire_enum! {
         52 AcceptOrder { market: EntityId, item: ItemId },
         /// Hands goods from the bag over for that order.
         53 DeliverOrder { market: EntityId, item: ItemId, amount: u32 },
+        /// At the own Market Hall: goods from the bag for a public work, by its number. Only what it still needs is taken.
+        122 GiveForWork { market: EntityId, work: u8, item: ItemId, amount: u32 },
         /// Has the villages bring a good to this chest from now on, for a small team, or nothing any more.
         76 AskVillage { store: EntityId, item: Option<ItemId> },
         /// The team's maker's mark, 1 to [`CRESTS`]. No two teams have the same.

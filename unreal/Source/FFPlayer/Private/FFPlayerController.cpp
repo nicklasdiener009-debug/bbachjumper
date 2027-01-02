@@ -7,7 +7,9 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/GameInstance.h"
+#include "FFAimDot.h"
 #include "FFBody.h"
 #include "FFKeys.h"
 #include "FFLinkSubsystem.h"
@@ -68,6 +70,11 @@ namespace
 	constexpr float GetsLight = 0.8f;
 	const FLinearColor Dark(0.008f, 0.006f, 0.004f);
 	const TCHAR* const Kept = TEXT("FactoryFighter.Looking");
+	/// Third person: how near and far the camera may be set, and by how much one notch of the wheel moves it. Metres
+	/// of the own body.
+	constexpr double ZoomNearest = 1.2, ZoomFarthest = 5.0, OneNotch = 0.3;
+	/// To the side of the eyes, in the same metres.
+	constexpr double Shoulder = 0.45;
 }
 
 void FFFLooking::Load()
@@ -76,10 +83,14 @@ void FFFLooking::Load()
 	GConfig->GetDouble(Kept, TEXT("Mouse"), Mouse, GGameUserSettingsIni);
 	GConfig->GetDouble(Kept, TEXT("Camera"), Camera, GGameUserSettingsIni);
 	GConfig->GetBool(Kept, TEXT("UpsideDown"), bUpsideDown, GGameUserSettingsIni);
+	GConfig->GetBool(Kept, TEXT("Behind"), bBehind, GGameUserSettingsIni);
+	GConfig->GetDouble(Kept, TEXT("Distance"), Distance, GGameUserSettingsIni);
+	GConfig->GetBool(Kept, TEXT("LeftShoulder"), bLeftShoulder, GGameUserSettingsIni);
 	// The file can hold anything.
 	View = FMath::Clamp(View, 70.0, 120.0);
 	Mouse = FMath::Clamp(Mouse, 20.0, 400.0);
 	Camera = FMath::Clamp(Camera, 0.0, 100.0);
+	Distance = FMath::Clamp(Distance, ZoomNearest, ZoomFarthest);
 }
 
 void FFFLooking::Keep() const
@@ -88,6 +99,9 @@ void FFFLooking::Keep() const
 	GConfig->SetDouble(Kept, TEXT("Mouse"), Mouse, GGameUserSettingsIni);
 	GConfig->SetDouble(Kept, TEXT("Camera"), Camera, GGameUserSettingsIni);
 	GConfig->SetBool(Kept, TEXT("UpsideDown"), bUpsideDown, GGameUserSettingsIni);
+	GConfig->SetBool(Kept, TEXT("Behind"), bBehind, GGameUserSettingsIni);
+	GConfig->SetDouble(Kept, TEXT("Distance"), Distance, GGameUserSettingsIni);
+	GConfig->SetBool(Kept, TEXT("LeftShoulder"), bLeftShoulder, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
@@ -270,7 +284,7 @@ FFFWish AFFPlayerController::FromKeys() const
 	Wish.Fingers.Slot = Fingers.Slot;
 	// With nothing to build in hand the wheel goes to the next number that has something.
 	const int32 Notch = int32(WasInputKeyJustPressed(EKeys::MouseScrollDown)) - int32(WasInputKeyJustPressed(EKeys::MouseScrollUp));
-	if (Notch != 0 && Wish.Fingers.Slot == INDEX_NONE && Tool && Tool->Shown().Held.Key.IsEmpty())
+	if (Notch != 0 && !IsInputKeyDown(FFKeys::Of(TEXT("view"))) && Wish.Fingers.Slot == INDEX_NONE && Tool && Tool->Shown().Held.Key.IsEmpty())
 	{
 		const TArray<TPair<FString, FString>>& Bar = Tool->Shown().Slots;
 		for (int32 I = 1; I < Bar.Num(); ++I)
@@ -323,9 +337,11 @@ FFFFingers AFFPlayerController::FingersFromKeys() const
 	Both(TEXT("build_raise"), FF_KEY_RAISE);
 	Both(TEXT("build_lower"), FF_KEY_LOWER);
 
-	const auto Notch = [this](const TCHAR* Action, const FKey& Wheel)
+	// While the key for third person is down the wheel moves that camera.
+	const bool bZooms = IsInputKeyDown(FFKeys::Of(TEXT("view")));
+	const auto Notch = [this, bZooms](const TCHAR* Action, const FKey& Wheel)
 	{
-		return int32(WasInputKeyJustPressed(FFKeys::Of(Action))) + int32(PadPressed(Action)) + int32(WasInputKeyJustPressed(Wheel));
+		return int32(WasInputKeyJustPressed(FFKeys::Of(Action))) + int32(PadPressed(Action)) + int32(!bZooms && WasInputKeyJustPressed(Wheel));
 	};
 	Fingers.Raise = Notch(TEXT("build_raise"), EKeys::MouseScrollUp) - Notch(TEXT("build_lower"), EKeys::MouseScrollDown);
 
@@ -520,6 +536,7 @@ void AFFPlayerController::PlayerTick(float DeltaTime)
 	}
 	if (bInControl && !Held && !bWalking && !bWatching && !bActing)
 	{
+		LookFromBehind();
 		// The View button: a tap opens the bag, holding it the list of everything else.
 		constexpr double LongPress = 0.35;
 		if (WasInputKeyJustPressed(EKeys::Gamepad_Special_Left))
@@ -613,6 +630,60 @@ void AFFPlayerController::PlayerTick(float DeltaTime)
 	}
 }
 
+void AFFPlayerController::LookFromBehind()
+{
+	const FKey View = FFKeys::Of(TEXT("view"));
+	if (WasInputKeyJustPressed(View))
+	{
+		bViewWheeled = false;
+	}
+	const int32 Notch = int32(WasInputKeyJustPressed(EKeys::MouseScrollDown)) - int32(WasInputKeyJustPressed(EKeys::MouseScrollUp));
+	if (Notch != 0 && IsInputKeyDown(View))
+	{
+		bViewWheeled = true;
+		Looking.bBehind = true;
+		Looking.Distance = FMath::Clamp(Looking.Distance + Notch * OneNotch, ZoomNearest, ZoomFarthest);
+	}
+	if (WasInputKeyJustReleased(View))
+	{
+		Looking.bBehind = bViewWheeled || !Looking.bBehind;
+		Looking.Keep();
+	}
+	if (WasInputKeyJustPressed(FFKeys::Of(TEXT("shoulder"))))
+	{
+		Looking.bLeftShoulder = !Looking.bLeftShoulder;
+		Looking.Keep();
+	}
+}
+
+void AFFPlayerController::FollowBehind(UFFLinkSubsystem& Game, const FfPoint& EyePlace, const FVector& Place, double Seconds)
+{
+	const AFFBody* Body = Cast<AFFBody>(GetPawn());
+	if (!Body)
+	{
+		return;
+	}
+	// The lens of a clockwork spider is where one looks from, whatever is chosen.
+	const FfCamera* Seen = Looking.bBehind && !Game.Frame()->steers
+		? Game.Library().camera(Game.Client(), Seconds, FFPlace::Turn(ViewYaw), FMath::DegreesToRadians(ViewPitch), Looking.Distance,
+			  Looking.bLeftShoulder ? -Shoulder : Shoulder)
+		: nullptr;
+	const bool bBehind = Seen && Seen->behind;
+	Body->Camera->SetBehind(bBehind ? FFPlace::Vector(Seen->place) - Place : FVector::ZeroVector);
+	if (!AimDot && bBehind && GEngine && GEngine->GameViewport)
+	{
+		AimDot = SNew(SFFAimDot);
+		GEngine->GameViewport->AddViewportWidgetContent(AimDot.ToSharedRef());
+	}
+	if (AimDot)
+	{
+		// The camera beside the eyes doesn't look along their line: what they aim at is not in the middle.
+		FVector2D On;
+		const bool bShown = bBehind && bInControl && ProjectWorldLocationToScreen(FFPlace::Vector(Seen->aim), On);
+		AimDot->Show(bShown ? TOptional<FVector2D>(On) : TOptional<FVector2D>());
+	}
+}
+
 void AFFPlayerController::FollowBody(UFFLinkSubsystem& Game, const FFFFingers& Fingers, double Seconds)
 {
 	const FfEyes* Eyes = Game.Library().eyes(Game.Client(), Seconds, Looking.Camera / 100.0, FFPlace::Turn(ViewYaw));
@@ -634,6 +705,7 @@ void AFFPlayerController::FollowBody(UFFLinkSubsystem& Game, const FFFFingers& F
 		Body->Camera->SetBody(Game.Frame()->me.body);
 		Body->Camera->SetFieldOfView(float((Looking.View + Wider * Eyes->haste + Kick.Wide.At * Much) * (1.0 - Narrower * Drawn)));
 	}
+	FollowBehind(Game, Eyes->place, Place, Seconds);
 	if (Tool)
 	{
 		// Where the player aims, without the sway of the head.
@@ -715,6 +787,15 @@ void AFFPlayerController::FollowWatch(const UFFLinkSubsystem& Game, double Secon
 void AFFPlayerController::PutEyes(const FVector& Place, const FRotator& Way)
 {
 	SetControlRotation(Way);
+	// Third person is set again by whoever follows the body.
+	if (const AFFBody* Own = Cast<AFFBody>(GetPawn()))
+	{
+		Own->Camera->SetBehind(FVector::ZeroVector);
+	}
+	if (AimDot)
+	{
+		AimDot->Show({});
+	}
 	if (APawn* Body = GetPawn())
 	{
 		Body->SetActorLocationAndRotation(Place, Way);

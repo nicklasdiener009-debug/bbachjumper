@@ -1,6 +1,7 @@
 //! How a world is written and read, and where every item went.
 
 use crate::fires::Fires;
+use crate::tracks::Tracks;
 use crate::woods::Woods;
 use crate::{Fights, LoadError, World};
 use ff_animals::{Animals, Carts, Rules};
@@ -67,6 +68,8 @@ const MARKS: u32 = 18;
 /// The market's prices and what was made and sold since its last bell. Only there once
 /// somebody has.
 const MARKET: u32 = 20;
+/// What teams have seen with their own eyes. Only there when somebody has.
+const TRACES: u32 = 86;
 /// Chosen maker's marks. Only there when a team has chosen one.
 const CRESTS: u32 = 22;
 /// Chests at places that were taken from. Only there when there are some.
@@ -98,6 +101,8 @@ const GROUND: u32 = 78;
 const GROWN: u32 = 79;
 /// What teams work towards. Only there while one has a goal.
 const AIMS: u32 = 80;
+/// Patches that carts have worn. Only there when there are some.
+const TRACKS: u32 = 87;
 /// What players have chosen to fight with and wear. Only there when somebody has chosen.
 const GEAR: u32 = 15;
 /// Arrows in the air. Only there when there are some.
@@ -116,6 +121,8 @@ const ALARM: u32 = 35;
 const VILLAGES: u32 = 41;
 /// Felled trees and broken rocks. Only there when there are some.
 const WOODS: u32 = 48;
+/// What is left in the trunks that lie there. Only there while one does.
+const TRUNKS: u32 = 85;
 /// The chests of a round and how far its teams are. Rounds from before that have goods in the round itself.
 const SPOILS: u32 = 43;
 /// Wolves and angry boar. Only there while some are.
@@ -159,11 +166,13 @@ const FLOCKS: u32 = 74;
 /// How the great clock was turned. Only there once it was.
 const HOUR: u32 = 75;
 const NEEDS: u32 = 76;
+/// Public works that somebody brought goods for. Only there once somebody has.
+const WORKS: u32 = 88;
 /// Each section with the version of its layout, in the order in which they are written; one
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 70] = [
+const LAYOUTS: [(u32, u16); 74] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -192,6 +201,7 @@ const LAYOUTS: [(u32, u16); 70] = [
     (SPELLS, 1),
     (PIECES, 1),
     (MARKS, 1),
+    (TRACES, 1),
     (CARRIED, 1),
     (WILD, 2),
     (ALARM, 1),
@@ -234,6 +244,9 @@ const LAYOUTS: [(u32, u16); 70] = [
     (GROUND, 1),
     (GROWN, 1),
     (AIMS, 1),
+    (TRACKS, 1),
+    (WORKS, 1),
+    (TRUNKS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -308,6 +321,7 @@ impl World {
             !self.fights.spells().is_empty(),
             self.fights.has_pieces(),
             !self.marks.is_empty(),
+            !self.traces.is_empty(),
             !self.carried.is_empty(),
             !self.wild.is_quiet(),
             self.expedition.is_some(),
@@ -350,6 +364,9 @@ impl World {
             self.grounds != Default::default(),
             !self.grown.is_empty(),
             !self.aims.is_empty(),
+            !self.tracks.is_empty(),
+            !self.built.is_empty(),
+            !self.woods.trunks().is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -409,6 +426,7 @@ impl World {
             CRESTS => self.crests.put(out),
             CACHES => self.emptied.put(out),
             WOODS => self.woods.write(out),
+            TRUNKS => self.woods.trunks().put(out),
             LOOKS => self.looks.iter().map(|(p, look)| (*p, look.bytes())).collect::<BTreeMap<_, _>>().put(out),
             FINDS => self.finds.put(out),
             BLUEPRINTS => self.hunts.put(out),
@@ -421,7 +439,9 @@ impl World {
             GROUND => self.grounds.put(out),
             GROWN => self.grown.put(out),
             AIMS => self.aims.put(out),
+            TRACKS => self.tracks.squares().put(out),
             MARKS => self.marks.put(out),
+            TRACES => self.traces.put(out),
             CARRIED => self.carried.put(out),
             WANTS => self.expedition.as_ref().expect("round section").wants.put(out),
             WAGONS => self.expedition.as_ref().expect("round section").wagons.put(out),
@@ -443,6 +463,7 @@ impl World {
             FIRES => self.fires.squares().put(out),
             FLOCKS => self.flocks.write(out),
             HOUR => self.hour.put(out),
+            WORKS => self.built.put(out),
             NEEDS => self.needs.put(out),
             WAKING => self.waking.put(out),
             DEALS => self.deals.put(out),
@@ -475,6 +496,7 @@ impl World {
         let crests = parts.remove(&(CRESTS, 0));
         let emptied = parts.remove(&(CACHES, 0));
         let woods = parts.remove(&(WOODS, 0));
+        let trunks = parts.remove(&(TRUNKS, 0));
         let looks = parts.remove(&(LOOKS, 0));
         let finds = parts.remove(&(FINDS, 0));
         let hunts = parts.remove(&(BLUEPRINTS, 0));
@@ -486,11 +508,13 @@ impl World {
         let ground = parts.remove(&(GROUND, 0));
         let grown = parts.remove(&(GROWN, 0));
         let aims = parts.remove(&(AIMS, 0));
+        let tracks = parts.remove(&(TRACKS, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
         let arrows = parts.remove(&(ARROWS, 0));
         let spells = parts.remove(&(SPELLS, 0));
         let marks = parts.remove(&(MARKS, 0));
+        let traces = parts.remove(&(TRACES, 0));
         let carried = parts.remove(&(CARRIED, 0));
         let homecomings = parts.remove(&(HOMECOMINGS, 0));
         let wants = parts.remove(&(WANTS, 0));
@@ -523,6 +547,7 @@ impl World {
         let flocks = parts.remove(&(FLOCKS, 0));
         let hour = parts.remove(&(HOUR, 0));
         let needs = parts.remove(&(NEEDS, 0));
+        let built = parts.remove(&(WORKS, 0));
         let waking = parts.remove(&(WAKING, 0));
         let deals = parts.remove(&(DEALS, 0));
         let mut part =
@@ -662,6 +687,9 @@ impl World {
         }
         if let Some(bytes) = woods {
             world.woods = Woods::new(read("woods", bytes, None, Wire::get)?);
+            if let Some(bytes) = trunks {
+                world.woods.lay(read("trunks", bytes, None, Wire::get)?);
+            }
             if !world.woods_fit() {
                 return Err("woods: not possible".into());
             }
@@ -675,6 +703,10 @@ impl World {
         }
         if let Some(bytes) = orders {
             read("orders", bytes, names, |r| world.contracts.read(r))?;
+        }
+        if let Some(bytes) = built {
+            world.built = read("works", bytes, names, Wire::get)?;
+            world.settle_works();
         }
         if let Some(bytes) = folk {
             world.folk = read("folk", bytes, names, Wire::get)?;
@@ -707,6 +739,9 @@ impl World {
         }
         if let Some(bytes) = marks {
             world.marks = read("marks", bytes, None, Wire::get)?;
+        }
+        if let Some(bytes) = traces {
+            world.traces = read("traces", bytes, names, Wire::get)?;
         }
         if let Some(bytes) = wounds {
             read("wounds", bytes, None, |r| world.fights.read_wounds(step, r))?;
@@ -806,6 +841,12 @@ impl World {
         if let Some(bytes) = flocks {
             let longest = world.led_longest();
             world.flocks = read("flocks", bytes, None, |r| crate::flocks::Flocks::read(step, longest, &world.wild, r))?;
+        }
+        if let Some(bytes) = tracks {
+            world.tracks = Tracks::new(read("tracks", bytes, None, Wire::get)?);
+            if world.tracks.is_empty() || !world.tracks_fit() {
+                return Err("tracks: not possible".into());
+            }
         }
         if let Some(bytes) = fires {
             world.fires = Fires::new(read("fires", bytes, None, Wire::get)?);
@@ -937,6 +978,9 @@ impl World {
             return Err("spiders: they don't fit to the rest".into());
         }
         self.outlines_fit()?;
+        if !self.traces_fit() {
+            return Err("traces: they don't fit to the rest".into());
+        }
         if !self.marks_fit() {
             return Err("marks: they don't fit to the rest".into());
         }

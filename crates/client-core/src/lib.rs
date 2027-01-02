@@ -10,11 +10,14 @@
 //! empty and nothing is locked.
 
 mod apprentices;
+mod blockers;
 #[doc(hidden)]
 pub mod c;
+mod camera;
 mod catalogue;
 mod doings;
 mod feel;
+mod feet;
 mod fights;
 mod flasks;
 mod floating;
@@ -33,9 +36,11 @@ mod online;
 mod sizes;
 #[cfg(test)]
 mod speed;
+mod stores;
 mod swords;
 mod texts;
 mod times;
+mod trees;
 pub mod tunnel;
 mod view;
 mod voices;
@@ -44,10 +49,11 @@ mod work;
 
 pub use ff_animals::{Traits, DECK_MM};
 pub use ff_api::{Calling, Guild, GuildAct};
-pub use ff_building::{Building, Built, Kind as BuiltKind, Shape};
+pub use ff_building::{Building, Built, Foot, Kind as BuiltKind, Shape};
 pub use ff_combat::{base_names, Shown, FINE};
 pub use ff_factory::{
-    Beginning, BeltView, Power, Signals, Stands, State as MachineState, Traces, View as MachineView, Why, STRENGTHS,
+    Beginning, BeltView, Drive, Joined, Network, Power, Signals, Stands, State as MachineState, Strength, Traces,
+    View as MachineView, Why, STRENGTHS,
 };
 pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Rope, Run, Section, Setting, Tie, Unread,
@@ -65,6 +71,7 @@ pub use gear::Kit;
 pub use hands::{Planned, Sight, Use};
 pub use near::{Near, NearBelt, NearGood, NearMachine, NearPipe, NearStore, Roped};
 pub use sizes::SizeSeen;
+pub use trees::Leans;
 pub use view::{
     Alarm, AlarmKind, Animal, Cart, Happened, KnownGround, Me, Note, Other, Outline, OwnRod, Parcel, Party, Point,
     Rockfall, RoundNews, Said, State, TeamMap, Vehicle, POINT_US,
@@ -476,6 +483,11 @@ impl Client {
         &self.view.burnt
     }
 
+    /// Patches near by that carts have worn: squares of 2 m, by their number, and how deep, 1 to 4.
+    pub fn tracks(&self) -> &BTreeMap<(i32, i32), u8> {
+        &self.view.tracks
+    }
+
     /// Where the chests of the big map stand that are empty, near the player.
     pub fn empty_chests(&self) -> &[Pos] {
         &self.view.empty_chests
@@ -544,6 +556,11 @@ impl Client {
     /// The players of other teams at the same Market Hall, and what is laid out between them and this one.
     pub fn deals(&self) -> &[ff_protocol::DealSeen] {
         &self.view.deals
+    }
+
+    /// The public works as the server last told them.
+    pub fn works(&self) -> &[ff_protocol::WorkSeen] {
+        &self.view.works
     }
 
     pub fn waking(&self) -> &(Option<EntityId>, Vec<(EntityId, Pos)>) {
@@ -1050,6 +1067,16 @@ impl Client {
     /// The old machine the player stands at, and how far the search is in percent.
     pub fn searching(&self) -> Option<((i32, i32), u8)> {
         self.view.searching
+    }
+
+    /// The clocks the own team has looked at closely, each with whether the eye was a small one.
+    pub fn clocks_seen(&self) -> &BTreeSet<(ff_content::ClockId, bool)> {
+        &self.view.clocks_seen
+    }
+
+    /// For each public place the team was at, by x and z: the season it was last there, 0 to 3 from spring.
+    pub fn places_seen(&self) -> &BTreeMap<(i32, i32), u8> {
+        &self.view.places_seen
     }
 
     /// What the own team is raising, in sight. `PlayerCommand::Raise` goes on with it.
@@ -1649,6 +1676,16 @@ impl Client {
     /// What the power network of a machine or gearbox gives and needs.
     pub fn power(&self, entity: EntityId) -> Option<Power> {
         self.factory(entity)?.0.power(entity)
+    }
+
+    /// All about the shaft network that something of the own team hangs on. Walks through the whole network.
+    pub fn network(&self, entity: EntityId) -> Option<Network> {
+        self.factory(entity)?.0.network(self.content(), entity)
+    }
+
+    /// What a shaft between these two would do, before it is laid.
+    pub fn if_joined(&self, a: EntityId, b: EntityId) -> Option<Joined> {
+        self.factory(a)?.0.if_joined(self.content(), a, b)
     }
 
     /// The goods on a belt in ticks along it, from its end to its start.

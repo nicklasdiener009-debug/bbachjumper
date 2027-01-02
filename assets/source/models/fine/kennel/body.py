@@ -79,7 +79,11 @@ def feed():
     beam("stone_cut", (-1.75, -.72, .09), (1.75, -.72, .09), .44, .18, edge=.015)
     for x in (-1.2, 0, 1.2):
         lathe("iron_forged", [(0, .02), (.13, .02), (.17, .09), (.19, .10), (.18, .112), (.15, .105), (.115, .05), (0, .045)], (x, -.72, .18), sides=24)
-        lathe("leather", [(0, .075), (.13, .075)], (x, -.72, .18), sides=16)
+        with moving(f"food_{x + 2:.0f}", (x, -.72, .20), motion="level", axis="z", rise=.065):      # as much as there is
+            lathe("leather", [(0, .045), (.05, .042), (.105, .02), (.112, 0), (0, 0)], sides=20)
+            for k in range(7):
+                a = 2.4 * k
+                lathe("leather", [(0, -.016), (.022, -.006), (.020, .010), (0, .018)], (.026 * math.sqrt(k) * math.cos(a), .026 * math.sqrt(k) * math.sin(a), .045), turned(k, 0, a), sides=8)
     for x, sgn in ((-.6, -1), (.6, 1)):
         beam("oak", (x, -.86, .42), (sgn * 1.75, -.86, .42), .05, .03, edge=.003)
 

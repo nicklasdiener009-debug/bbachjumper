@@ -34,6 +34,9 @@ pub const MOST_NOISES: usize = 3;
 const MOST_BEDS: usize = 32;
 /// So many of other teams can stand at one hall and be told about.
 pub const MOST_DEALS: usize = 32;
+/// No list of public works is longer, and no stage of one asks for more kinds.
+pub const MOST_WORKS: usize = 16;
+pub const MOST_WORK_GOODS: usize = 8;
 const MOST_BODIES: usize = 128;
 /// A road has at most 16 points between two yards.
 const MOST_WAY: usize = 18;
@@ -76,6 +79,9 @@ pub const MOST_FALLEN: usize = 4000;
 /// So far off a player is told what grass burns or is burnt, and so many squares at most.
 pub const BURNT_MM: i32 = 400_000;
 pub const MOST_BURNT: usize = 1000;
+/// So far around them a player is told of worn tracks, and of no more patches than this.
+pub const TRACKS_MM: i32 = 100_000;
+pub const MOST_TRACKS: usize = 1500;
 /// The safe pocket of an expedition holds no more kinds.
 pub const MOST_IN_POCKET: usize = 8;
 
@@ -186,6 +192,9 @@ messages! {
         /// The old machines the team has learned from, by x and z, and the one this player
         /// stands at with how far the search is in percent, whenever that changes.
         40 OldMachines { searched: Vec<(i32, i32)>, at: Option<(i32, i32)>, percent: u8 } Reliable 16 * 1024;
+        /// What the own team has seen with its own eyes: the clocks looked at closely, each with whether the eye was
+        /// a small one, and for each place it had to find the season it was last there, 0 to 3 from spring.
+        82 Discoveries { clocks: Vec<(ClockId, bool)>, places: Vec<(i32, i32, u8)> } Reliable 16 * 1024;
         /// Before a `Bye` with `Crossing`: the other world's server is at `address`, and
         /// `ticket` is the token to come in with. Its next `Bye` with `Crossing` means home.
         45 Abroad { address: String, ticket: String } Reliable 512;
@@ -233,11 +242,16 @@ messages! {
         58 Waking { bed: Option<EntityId>, beds: Vec<(EntityId, Pos)> } Reliable 512;
         /// The players of other teams who stand at the same Market Hall, and what is laid out between them and you.
         74 Deals { list: Vec<DealSeen> } Reliable 16 * 1024;
+        /// The public works, whenever one changes. Each list replaces the one before.
+        84 Works { list: Vec<WorkSeen> } Reliable 4 * 1024;
         /// Trees and rocks within `FALLEN_MM` that are down: those that fell or came into that reach, and those that
         /// stand again or are out of it. One that is near when it is told for the first time falls just now.
         59 Fallen { list: Vec<Fallen>, up: Vec<Pos> } Reliable LIST_BYTES;
         /// All grass within `BURNT_MM` that burns or is burnt, whenever a square takes fire, goes out or is green again.
         76 Burnt { list: Vec<BurntSeen> } Reliable LIST_BYTES;
+        /// All patches within `TRACKS_MM` that carts have worn and this player may know of, whenever one comes, goes
+        /// or looks different, and whenever they reach another part of the land.
+        83 Tracks { list: Vec<TrackSeen> } Reliable LIST_BYTES;
         /// How the hour of the world was turned, whenever that changes, and after `Welcome` unless it never was.
         77 Hour { hour: HourSeen } Reliable 64;
         /// What the own team is raising, in sight: what is new or had something fitted, and what stands now or was
@@ -433,11 +447,23 @@ wire_struct! {
 }
 
 wire_struct! {
-    /// A felled tree or broken rock by its foot, and where it fell to: 0 north, 64 east.
+    /// A patch of 2 m that carts have worn, by its number east and north, and how deep: 1 to 4.
+    #[derive(Copy)]
+    pub struct TrackSeen {
+        pub x: i32,
+        pub z: i32,
+        pub wear: u8,
+    }
+}
+
+wire_struct! {
+    /// A felled tree or broken rock by its foot, and where it fell to: 0 north, 64 east. `lies`: its trunk is still
+    /// there and can be sawn up. Told again when that changes.
     #[derive(Copy)]
     pub struct Fallen {
         pub at: Pos,
         pub turn: u8,
+        pub lies: bool,
     }
 }
 
@@ -930,6 +956,18 @@ wire_struct! {
 }
 
 wire_struct! {
+    pub struct WorkSeen {
+        /// Its number in `GiveForWork`.
+        pub work: u8,
+        /// Stages that stand, and all of them.
+        pub stage: u8,
+        pub stages: u8,
+        /// Of the stage being built: item, pieces in all, pieces there, hundredths of a coin for a piece.
+        pub goods: Vec<(ItemId, u32, u32, u32)>,
+    }
+}
+
+wire_struct! {
     pub struct OrderNews {
         pub item: ItemId,
         /// Pieces in all, and those due by the half hour.
@@ -1316,6 +1354,9 @@ impl ServerMessage {
             Self::Calls { list } => list.len() <= MOST_CALLS,
             Self::Finds { list } => list.len() <= MOST_FINDS && list.iter().all(|f| f.percent <= 100),
             Self::OldMachines { searched, percent, .. } => searched.len() <= MOST_ENTRIES && *percent <= 100,
+            Self::Discoveries { clocks, places } => {
+                clocks.len() <= MOST_ENTRIES && places.len() <= MOST_ENTRIES && places.iter().all(|p| p.2 < 4)
+            }
             Self::Said { name, text, .. } => name.len() <= LONGEST_NAME_BYTES && text.len() <= crate::MOST_SAID_BYTES,
             Self::Pointed { name, .. } => name.len() <= LONGEST_NAME_BYTES,
             Self::Mates { list } => {
@@ -1370,6 +1411,7 @@ impl ServerMessage {
             Self::Fallen { list, up } => list.len() + up.len() <= MOST_FALLEN,
             Self::Hour { hour: h } => [h.ahead, h.run, h.from, h.storm].iter().all(|n| *n <= 1 << 47),
             Self::Burnt { list } => list.len() <= MOST_BURNT,
+            Self::Tracks { list } => list.len() <= MOST_TRACKS && list.iter().all(|t| (1..=4).contains(&t.wear)),
             Self::WallStores { list } => {
                 let lists = |s: &WallStoreSeen| s.walls.len().max(s.eats.len()).max(s.parts.len()).max(s.tools.len());
                 list.len() <= MOST_STORES && list.iter().all(|s| s.health_pct <= 100 && lists(s) <= MOST_WANTED)
@@ -1393,6 +1435,7 @@ impl ServerMessage {
                     && makers.iter().all(|(_, people)| people.len() <= MOST_FOES && people.iter().all(name))
             }
             Self::Waking { beds, .. } => beds.len() <= MOST_BEDS,
+            Self::Works { list } => list.len() <= MOST_WORKS && list.iter().all(|w| w.goods.len() <= MOST_WORK_GOODS),
             Self::Deals { list } => {
                 let lot = |l: &Option<Vec<(ItemId, u32)>>| l.as_ref().is_none_or(|l| l.len() <= ff_api::MOST_DEALT);
                 list.len() <= MOST_DEALS

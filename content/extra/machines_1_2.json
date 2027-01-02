@@ -3340,6 +3340,43 @@
   "slots": []
  },
  {
+  "id": "flywheel",
+  "name": "Flywheel",
+  "kind": "power_storage",
+  "stage": "walls",
+  "size_cm": [
+   300,
+   300,
+   200
+  ],
+  "ports": [
+   {
+    "id": "feed",
+    "kind": "shaft",
+    "flow": "in",
+    "pos_cm": [
+     150,
+     150,
+     0
+    ],
+    "facing": "east"
+   },
+   {
+    "id": "drive",
+    "kind": "shaft",
+    "flow": "out",
+    "pos_cm": [
+     -150,
+     150,
+     0
+    ],
+    "facing": "west"
+   }
+  ],
+  "tiers": [],
+  "slots": []
+ },
+ {
   "id": "millpond_wheel",
   "name": "Millpond Wheel",
   "kind": "power_storage",

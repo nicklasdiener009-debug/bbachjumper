@@ -133,11 +133,8 @@ impl World {
         let what = Smithed::from_number(what).filter(|w| w.has(packed)).ok_or(Refusal::NotPossibleHere {})?;
         let item = what.item().and_then(|name| self.content.find_item(name)).ok_or(Refusal::NotPossibleHere {})?;
         let cost = what.cost(&self.content, packed).ok_or(Refusal::NotPossibleHere {})?;
-        let player = self.players.get(who.id).ok_or(Refusal::NotInGame {})?;
-        let (mut bag, maker) = (player.bag.clone(), player.team);
-        bag.take(&cost)?;
-        self.count(|b| &mut b.used, &cost);
-        self.set_bag(who, bag);
+        let (paid, maker) = (self.can_pay(who, &cost)?, who.team);
+        self.pay(who, paid);
         let parts = Parts::from_packed(packed).unwrap_or_default();
         let left = most_wear(&self.content, item, packed, good_work(&self.content, work));
         self.fights.pieces.entry(who.id).or_default().push(Piece {
@@ -211,9 +208,8 @@ impl World {
         let mends = piece.works.past.mends;
         let cost = scarred_mend_cost(&self.content, piece.item, piece.parts, piece.left, full, mends);
         let cost = cost.ok_or(Refusal::NotPossibleHere {})?;
-        let mut bag = self.players.get(who.id).ok_or(Refusal::NotInGame {})?.bag.clone();
-        bag.take(&cost)?;
-        self.count(|b| &mut b.used, &cost);
+        let paid = self.can_pay(who, &cost)?;
+        self.pay(who, paid);
         let mut new = piece;
         if !self.able(who.id, ff_content::Ability::NoScar) {
             new.works.past.mends = mends.saturating_add(1);
@@ -223,7 +219,6 @@ impl World {
             pieces[n] = new;
         }
         self.retune(who.id);
-        self.set_bag(who, bag);
         Ok(())
     }
 

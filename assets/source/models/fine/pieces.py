@@ -124,6 +124,32 @@ def goods_post():
         rod("oak_dark", (0, 0, .5), (0, y, .86), .035, 8)
 
 
+def machine_foot():
+    """What a machine stands on where the land falls away by a hand or two: a stone, a block of oak on it, and two wedges
+    driven in from both sides. Made .25 m high and stretched to what is needed; the stone goes on into the land."""
+    from kit import box, lathe, turned
+    lathe("stone_cut", [(0, -.12), (.25, -.12), (.25, .035), (.225, .065), (0, .065)], (0, 0, 0), sides=8)
+    box("oak", (.27, .25, .125), (0, 0, .127), edge=.012)
+    for s in (-1, 1):
+        box("iron_forged", (.022, .262, .03), (s * .1, 0, .127), edge=.003)
+        box("oak_dark", (.30, .085, .032), (s * .012, s * .055, .2075), turned(0, s * .045, 0), edge=.005)
+    box("oak", (.25, .23, .028), (0, 0, .236), edge=.006)
+
+
+def machine_post():
+    """The same where it is deeper: an oak post on a stone, shod with iron, under a short beam with two braces. Made 1 m
+    high and stretched from half of that to three times."""
+    from kit import box, lathe, rod
+    lathe("stone_cut", [(0, -.20), (.24, -.20), (.24, .05), (.205, .085), (0, .085)], (0, 0, 0), sides=8)
+    box("oak", (.17, .17, .84), (0, 0, .49), edge=.014)
+    box("iron_forged", (.186, .186, .05), (0, 0, .125), edge=.004)
+    box("iron_forged", (.182, .182, .022), (0, 0, .70), edge=.003)
+    box("oak_dark", (.56, .19, .095), (0, 0, .9525), edge=.012)
+    for s in (-1, 1):
+        rod("oak_dark", (s * .07, 0, .66), (s * .235, 0, .915), .036, 8)
+        rod("iron_forged", (s * .15, -.1, .952), (s * .15, .1, .952), .011, 8)
+
+
 def rail_track():
     """A metre of iron rail on oak sleepers, laid one after the other along y. Low enough that everything drives over it,
     with the heads of the rails where the wheels of the carts run."""
@@ -406,7 +432,7 @@ PIECES = {
     "raising_crane": raising_crane,
     "flood_gate": flood_gate, "log_slide": log_slide, "log_boom": log_boom, "mill_dam": mill_dam,
     **{name: _clock(name.removeprefix("great_clock_")) for name in CLOCK},
-    "rail_track": rail_track, "stock_pen": lambda: importlib.import_module("stock_pen.body").make(),
+    "rail_track": rail_track, "stock_pen": lambda: [importlib.import_module("stock_pen." + a).make() for a in ("body", "state")],
     **{name: _keepsake(name) for name in ("keepsake_house", "fountain", "street_clock", "founders_statue", "great_orrery")},
     "hand_cart": _decor("more", "hand_cart"), "vine_trellis": _decor("more", "vine_trellis"), "sundial": _decor("more", "sundial"),
     "weather_vane": _decor("more", "weather_vane"),
@@ -418,6 +444,7 @@ PIECES = {
     "flower_box": _decor("more", "flower_box"), "bench": _decor("more", "bench"), "trestle_table": _decor("more", "table_set"),
     "rain_barrel": _decor("more", "rain_barrel"), "boardwalk": _decor("body", "boardwalk"),
     "sorter": _junction("sorter"), "programmable_sorter": _junction("programmable_sorter"), "priority_merger": _junction("priority_merger"),
+    "machine_foot": machine_foot, "machine_post": machine_post,
     "clutch": clutch, "goods_post": goods_post,
     "bedroll": lambda: importlib.import_module("bedroll.body").make(),
 }

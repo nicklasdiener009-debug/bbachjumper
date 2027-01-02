@@ -37,6 +37,7 @@ pub mod pages;
 mod parts;
 pub mod picture;
 pub mod planner;
+mod power;
 pub mod quick;
 pub mod raid;
 pub mod raid_hud;

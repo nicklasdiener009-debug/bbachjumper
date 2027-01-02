@@ -19,10 +19,10 @@ use ff_protocol::{
     LodeSeen, MarkSeen, MarketGood, MarketNews, Mate, Mount, MountPlace, MoveInbox, Moving, NoiseSeen, Numbered, Offer,
     OfferSeen, OrderNews, OutlineSeen, OwnBody, ParcelSeen, Placed, RaidAttack, RaidLoot, RaidNews, RaidReport,
     RaidSight, RaidTaker, Ride, RouteSeen, ServerMessage, Shape, SignSeen, SignSold, SpiderSeen, TallSeen, TeamNews,
-    TeamShare, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM,
+    TeamShare, TrackSeen, VillageGood, VillageNews, WallStoreSeen, WheelSeen, BUILT_SQUARE_M, BURNT_MM, FALLEN_MM,
     MOST_APPRENTICES, MOST_BUILT_SQUARES, MOST_BURNT, MOST_CELLARS, MOST_CHESTS, MOST_DAMS, MOST_DRIFTS, MOST_FALLEN,
     MOST_GAME, MOST_IN_POCKET, MOST_MAKERS, MOST_NOISES, MOST_STORES, MOST_TALL, MOST_TALL_OF_TEAM, MOST_TOUCHES,
-    MOST_VEINS, MOST_WHEELS, MOST_WOUND,
+    MOST_TRACKS, MOST_VEINS, MOST_WHEELS, MOST_WOUND, TRACKS_MM,
 };
 use ff_world::{ApprenticeView, Spider, TeamGround, Touch, Under, World};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -255,6 +255,7 @@ pub struct Guest {
     empty_chests: Vec<Pos>,
     fallen: FallenTold,
     burnt: BurntTold,
+    tracks: TracksTold,
     hour: HourSeen,
     /// The wall stores of the team and its last raid hour, as last told.
     wall_stores: Vec<WallStoreSeen>,
@@ -275,12 +276,15 @@ pub struct Guest {
     waking: (Option<EntityId>, Vec<(EntityId, Pos)>),
     /// What it was last told about trading face to face.
     deals: Vec<DealSeen>,
+    works: Vec<ff_protocol::WorkSeen>,
     unlocks: usize,
     told: Option<TeamNews>,
     /// The finds, as it was told.
     finds: Vec<FindSeen>,
     /// What was told of old machines.
     old_machines: ServerMessage,
+    /// What was told of the things the team has seen.
+    discoveries: ServerMessage,
     /// Whether the client was last told of somebody else of the team.
     mates_told: bool,
     /// The team's map as the client was told.
@@ -435,6 +439,11 @@ fn deals_for(world: &World, player: PlayerId) -> Vec<DealSeen> {
     .collect()
 }
 
+fn works_seen(world: &World) -> Vec<ff_protocol::WorkSeen> {
+    let all = world.works_view().into_iter().take(ff_protocol::MOST_WORKS);
+    all.map(|w| ff_protocol::WorkSeen { work: w.work, stage: w.stage, stages: w.stages, goods: w.goods }).collect()
+}
+
 /// How the last raid hour went, but not while one goes on: what is in a sack may still come back.
 fn raid_report(world: &World, team: TeamId) -> Option<RaidReport> {
     let raids = world.raids();
@@ -464,14 +473,15 @@ struct FallenTold {
     /// The square of the land they were in then, and `World::felled_changes`.
     at: Option<(i32, i32, u64)>,
     /// The feet, by x, y and z.
-    told: BTreeSet<(i32, i32, i32)>,
+    /// Their feet, and whether their trunks lie there.
+    told: BTreeMap<(i32, i32, i32), bool>,
 }
 
 impl FallenTold {
     /// So wide are the squares: only on the way from one into the next the reach moves.
     const SQUARE_MM: i32 = 64_000;
 
-    /// Looks only when a tree fell or came back, or the player is in another square.
+    /// Looks only when a tree fell, came back or was sawn up, or the player is in another square.
     fn news(&mut self, world: &World, me: Pos) -> Option<ServerMessage> {
         let [x, z] = [me.x, me.z].map(|v| v.div_euclid(Self::SQUARE_MM));
         let now = Some((x, z, world.felled_changes()));
@@ -481,13 +491,15 @@ impl FallenTold {
         self.at = now;
         let half = Self::SQUARE_MM / 2;
         let middle = Pos::new(x * Self::SQUARE_MM + half, me.y, z * Self::SQUARE_MM + half);
-        let near: BTreeMap<_, _> =
-            world.felled_around(middle, FALLEN_MM).map(|(at, turn)| ((at.x, at.y, at.z), turn)).collect();
+        let near: BTreeMap<_, _> = world
+            .felled_around(middle, FALLEN_MM)
+            .map(|(at, turn)| ((at.x, at.y, at.z), (turn, world.trunk_lies(at))))
+            .collect();
         let up: Vec<_> =
-            self.told.iter().filter(|foot| !near.contains_key(foot)).take(MOST_FALLEN / 2).copied().collect();
+            self.told.keys().filter(|foot| !near.contains_key(foot)).take(MOST_FALLEN / 2).copied().collect();
         let new: Vec<_> = near
             .iter()
-            .filter(|(foot, _)| !self.told.contains(foot))
+            .filter(|(foot, (_, lies))| self.told.get(foot) != Some(lies))
             .take(MOST_FALLEN / 2)
             .map(|(f, t)| (*f, *t))
             .collect();
@@ -498,10 +510,10 @@ impl FallenTold {
             return None;
         }
         up.iter().for_each(|foot| _ = self.told.remove(foot));
-        self.told.extend(new.iter().map(|(foot, _)| *foot));
+        self.told.extend(new.iter().map(|(foot, (_, lies))| (*foot, *lies)));
         let pos = |(x, y, z): (i32, i32, i32)| Pos::new(x, y, z);
         Some(ServerMessage::Fallen {
-            list: new.into_iter().map(|(foot, turn)| Fallen { at: pos(foot), turn }).collect(),
+            list: new.into_iter().map(|(foot, (turn, lies))| Fallen { at: pos(foot), turn, lies }).collect(),
             up: up.into_iter().map(pos).collect(),
         })
     }
@@ -533,6 +545,35 @@ impl BurntTold {
     }
 }
 
+/// What a player was told of the tracks that carts wear.
+#[derive(Default)]
+struct TracksTold {
+    /// The part of the land they were in then, their team then, and `World::track_changes`.
+    at: Option<(i32, i32, TeamId, u64)>,
+    any: bool,
+}
+
+impl TracksTold {
+    /// Somebody who walks this far is told again.
+    const SQUARE_MM: i32 = 32_000;
+
+    fn news(&mut self, world: &World, me: Pos, team: TeamId) -> Option<ServerMessage> {
+        let [x, z] = [me.x, me.z].map(|v| v.div_euclid(Self::SQUARE_MM));
+        let now = Some((x, z, team, world.track_changes()));
+        if self.at == now {
+            return None;
+        }
+        self.at = now;
+        let seen = world.tracks_around(me, TRACKS_MM, team).map(|((x, z), wear)| TrackSeen { x, z, wear });
+        let mut list: Vec<_> = seen.collect();
+        // the deepest come first when there are too many
+        list.sort_by_key(|t| std::cmp::Reverse(t.wear));
+        list.truncate(MOST_TRACKS);
+        let any = !list.is_empty();
+        (std::mem::replace(&mut self.any, any) || any).then_some(ServerMessage::Tracks { list })
+    }
+}
+
 /// The raid that goes on, as this player sees it.
 fn raid_sight(world: &World, player: PlayerId) -> Option<RaidSight> {
     let s = world.raid_sight(player)?;
@@ -547,6 +588,12 @@ fn raid_sight(world: &World, player: PlayerId) -> Option<RaidSight> {
 fn old_machines(hunt: Option<&ff_world::Hunt>, at: Option<((i32, i32), u8)>) -> ServerMessage {
     let searched = hunt.map_or(vec![], |h| h.searched.iter().copied().collect());
     ServerMessage::OldMachines { searched, at: at.map(|a| a.0), percent: at.map_or(0, |a| a.1) }
+}
+
+fn discoveries(traces: Option<&ff_world::TeamTraces>) -> ServerMessage {
+    let clocks = traces.map_or(vec![], |t| t.clocks.iter().copied().collect());
+    let places = traces.map_or(vec![], |t| t.seen.iter().map(|(at, season)| (at.0, at.1, *season)).collect());
+    ServerMessage::Discoveries { clocks, places }
 }
 
 fn team_news(game: &Game, team: TeamId) -> TeamNews {
@@ -735,6 +782,7 @@ impl Guest {
             empty_chests: Vec::new(),
             fallen: FallenTold::default(),
             burnt: BurntTold::default(),
+            tracks: TracksTold::default(),
             hour: HourSeen::default(),
             wall_stores: Vec::new(),
             hidden: Hidden::default(),
@@ -747,9 +795,11 @@ impl Guest {
             raid_sight: None,
             waking: Default::default(),
             deals: Vec::new(),
+            works: Vec::new(),
             unlocks: 0,
             told: None,
             old_machines: old_machines(None, None),
+            discoveries: discoveries(None),
             fights_over: 0,
             swords_told: Default::default(),
             game_told: vec![],
@@ -927,6 +977,11 @@ impl Guest {
             self.old_machines = old.clone();
             out.push(old);
         }
+        let seen = discoveries(world.team_traces(self.team));
+        if self.discoveries != seen {
+            self.discoveries = seen.clone();
+            out.push(seen);
+        }
         self.look_at_map(game, news, tick, &mut out);
         let calls = calls_for(world, self.team);
         if self.calls != calls {
@@ -974,6 +1029,11 @@ impl Guest {
         if self.deals != deals {
             self.deals.clone_from(&deals);
             out.push(ServerMessage::Deals { list: deals });
+        }
+        let works = works_seen(world);
+        if self.works != works {
+            self.works.clone_from(&works);
+            out.push(ServerMessage::Works { list: works });
         }
         out.extend(ServerMessage::answers(std::mem::take(&mut self.answers)));
         let events = news.events.iter().filter(|(to, event)| self.may_know(game, me, to, event));
@@ -1058,6 +1118,7 @@ impl Guest {
         }
         out.extend(self.fallen.news(world, me.pos));
         out.extend(self.burnt.news(world, me.pos));
+        out.extend(self.tracks.news(world, me.pos, self.team));
         // Who leads changes with a delivery only; a turn is told two minutes ahead.
         if first || world.step().is_multiple_of(STEPS_PER_SECOND) {
             let ff_world::Hour { turned: t, free } = *world.hour();
