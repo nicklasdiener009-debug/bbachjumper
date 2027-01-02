@@ -1,0 +1,74 @@
+# What each step of the research road is about, and what a piece of goods weighs.
+# A step that is found (a plan or another way to make something) takes the subject of the step that gives the plain thing.
+
+[subjects]
+building: first_camp heart_of_the_works stone_and_lime joinery strong_frames great_foundations heavy_frames the_marble_yard
+metal: fire_and_iron flax_and_copper crucible_craft steel_shapes tin_lead_and_bronze gold_washing the_blast_works calamine_and_brass quicksilver damask_steel sky_iron
+mining: first_mine
+power: water_wheels oil_springs oil_engines pumps_and_pistons blackfire seven_lights
+moving: moving_goods splitting_and_joining faster_belts into_the_saddle carts_and_roads cooperage rail_carts river_boats master_belts the_portal
+tools: first_tools choice_of_tools gears_to_choose fire_and_sieve hubs_and_beds masters_tools
+farming: the_kitchen_garden the_copper_kitchen the_first_field
+cloth: weaving tanning wool_and_dyes silk_and_lanterns
+alchemy: coal_and_coke alchemy wine_and_poppy amber_and_light kings_water
+healing: field_dressings herbs_and_clean_cloth the_surgeon
+fighting: the_quiet_watch the_raid_gate the_great_alarm last_defences
+crafts: glass_and_paper the_weathering_yard coloured_glass ink_and_type bookbinding gilding lens_grinding bell_founding organ_pipes windows_and_libraries jewelled_works the_masters_hall
+clockwork: clockwork dials_and_clocks star_charts the_observatory wandering_stars dials_of_heaven automata the_great_movement
+
+# Grams per piece: by category, and single goods that differ.
+[weights]
+ore 2000
+wood 5000
+metal 1000
+material 800
+part 600
+assembly 8000
+masterwork 20000
+machine_part 3000
+gear 2500
+tool 1500
+food 300
+crop 300
+textile 500
+by_product 500
+barrel 25000
+alchemy 500
+raid_tool 1000
+treatment 200
+ammunition 50
+reagent 100
+find 100
+
+[goods]
+oak_log 6000
+limestone 2500
+plank 1200
+timber_beam 4000
+stick 300
+loose_stone 1500
+cut_stone 2000
+clay 1500
+sand 1500
+wet_brick 2000
+brick 2000
+peg 20
+nail 10
+rope 400
+linen_thread 50
+flax_fibre 100
+iron_strap 500
+steel_plate 2000
+iron_chain 3000
+gold_bar 2000
+gold_leaf 10
+glass_dust 100
+goods_cart 60000
+folded_hound 12000
+church_organ 200000
+bell_tower_clock 150000
+hung_bell 50000
+bronze_bell 30000
+marble_column 60000
+marble_statue 80000
+marble_slab 20000

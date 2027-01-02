@@ -361,6 +361,8 @@ impl Grip {
         if pressed(key::SAME) {
             if self.tool.choice() == Some(&Choice::Remove) {
                 out.felt.push(Felt::OnlySame(self.tool.only_same(sight.scene, &sight.look)));
+            } else if self.tool.next_opening(sight.content, sight.scene, &sight.look) {
+                out.felt.push(Felt::Ticks);
             } else if let Some((id, socket)) = self.tool.port_at(sight.content, sight.scene, &sight.look) {
                 self.choose(Some(Choice::Line(id)));
                 self.tool.begin_at(socket);

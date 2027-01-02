@@ -145,15 +145,22 @@ impl Site {
 
     /// Sets how fast each tower fills or empties until the next weighing. Gives back how much
     /// they take from the generators.
-    fn move_towers(&mut self, towers: &[u32], given: &[u64], mut surplus: u64, broken: bool) -> u64 {
+    fn move_towers(
+        &mut self,
+        towers: &[u32],
+        given: &[u64],
+        arrives: Option<&[u64]>,
+        mut surplus: u64,
+        broken: bool,
+    ) -> u64 {
         let now = self.floor.clock.now;
         let mut taken = 0;
-        for (&n, &give) in towers.iter().zip(given) {
+        for (i, (&n, &give)) in towers.iter().zip(given).enumerate() {
+            let want = if broken { 0 } else { arrives.map_or_else(|| self.wants(n), |a| a[i]) };
             let node = &mut self.nodes[n];
             let on = node.on;
             let What::Tower(t) = &mut node.what else { continue };
-            let room = t.at(now) < t.most;
-            let take = if on && !broken && room { u64::from(t.max_in).min(surplus) } else { 0 };
+            let take = want.min(surplus);
             surplus -= take;
             taken += take;
             let inflow = if on { i64::from(t.inflow) } else { 0 };
@@ -161,6 +168,14 @@ impl Site {
             t.set(now, inflow + take as i64 - give);
         }
         taken
+    }
+
+    /// What a tower would take in now.
+    fn wants(&self, n: u32) -> u64 {
+        match &self.nodes[n].what {
+            What::Tower(t) if self.nodes[n].on && t.at(self.floor.clock.now) < t.most => t.max_in.into(),
+            _ => 0,
+        }
     }
 
     /// The closed clutch of a network that has to open next.
@@ -211,7 +226,15 @@ impl Site {
         if pin.broken {
             (pin.strain, pct) = (0, 0);
         }
-        let charging = self.move_towers(&towers, &given, made.saturating_sub(demand), pin.broken);
+        // A tower gets no more than its shafts have room for.
+        let surplus = made.saturating_sub(demand);
+        let arrives = if surplus > 0 && !pin.broken {
+            let wants: Vec<u64> = towers.iter().map(|&n| self.wants(n)).collect();
+            self.arrives(&self.nets[k].members, &towers, &wants, surplus, slip)
+        } else {
+            None
+        };
+        let charging = self.move_towers(&towers, &given, arrives.as_deref(), surplus, pin.broken);
         let new = (pct as u8, (demand > 0 || charging > 0) && !pin.broken);
         let spared = self.spared(k, made, (demand * slip).div_ceil(100) + charging);
         let net = &mut self.nets[k];

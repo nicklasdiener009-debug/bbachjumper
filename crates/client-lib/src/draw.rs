@@ -26,6 +26,9 @@ const GOODS_WITHIN: f64 = 80.0;
 /// Whether machines and belts run is looked up as far as their movement is drawn, but less often.
 const STATES_WITHIN: f64 = 220.0;
 const STATES_EVERY: u64 = 10;
+/// So often the signs of all machines of the team are brought up to date, also those farther than
+/// `STATES_WITHIN`: every 3 seconds.
+const FAR_STATES_EVERY: u64 = 60;
 /// Signal ropes are drawn this near to the player, and looked at as often as signals move on.
 const ROPES_WITHIN: f64 = 100.0;
 const ROPES_EVERY: u64 = 5;
@@ -710,6 +713,9 @@ impl Drawing {
     /// What machines do and what lies on belts, at a new tick.
     fn look(&mut self, client: &Client, tick: u64, first: bool) {
         let middle = client.me().feet;
+        if first || tick.is_multiple_of(FAR_STATES_EVERY) {
+            self.states(client.content(), &client.machine_states());
+        }
         if first || tick.is_multiple_of(STATES_EVERY) {
             let near = client.near(middle, STATES_WITHIN * 1000.0);
             self.states(client.content(), &near);

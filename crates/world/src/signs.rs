@@ -333,7 +333,7 @@ impl World {
             p.plus(ff_base::Pos::new(0, down, 0))
         };
         let who = Who { id: player, team: me.team, pos: self.eyes_of(player).map_or(me.pos, low) };
-        let reach = self.number("sign_seen_mm", 8000);
+        let reach = self.length("sign_seen_mm", 8000);
         let mut seen: Vec<(u64, SignSeen)> = vec![];
         for (&keeper, lots) in &self.signs.lots {
             let Some((on, far, part)) = self.sign_near(who, keeper, reach) else { continue };

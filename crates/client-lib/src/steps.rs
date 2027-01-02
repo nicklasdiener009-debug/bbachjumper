@@ -50,6 +50,8 @@ pub fn steps(screens: &Screens, client: &Client, entity: EntityId) -> Vec<Value>
                     Some(item) => too_little(screens, client, root.entity, from, item),
                     None => vec![],
                 },
+                Beginning::TooHigh => one("pump_it_up"),
+                Beginning::SlowPiece(into) => vec![step(client, "slow_belt", into, &about)],
                 Beginning::Itself => vec![],
             }
         }

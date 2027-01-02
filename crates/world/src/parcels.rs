@@ -101,7 +101,10 @@ impl World {
         if self.parcel_stacks(who.team, stack) > u64::from(BAG_SLOTS) {
             return Err(Refusal::NoRoom {});
         }
-        let near = self.parcels.iter().filter(|(_, p)| p.team == who.team && p.pos.within(who.pos, HAND_REACH_MM));
+        let near = self
+            .parcels
+            .iter()
+            .filter(|(_, p)| p.team == who.team && p.pos.within(who.pos, self.arm(who.id, HAND_REACH_MM)));
         let near = near.min_by_key(|(id, p)| (p.pos.distance(who.pos), **id)).map(|(id, _)| *id);
         let (id, next) = match near {
             Some(id) => (id, self.next_entity),
@@ -142,7 +145,7 @@ impl World {
         if parcel.team != who.team {
             return Err(Refusal::NotYours {});
         }
-        if self.parcel_distance(parcel.pos, who.pos) > HAND_REACH_MM {
+        if self.parcel_distance(parcel.pos, who.pos) > self.arm(who.id, HAND_REACH_MM) {
             return Err(Refusal::TooFar {});
         }
         if stack.amount == 0 {

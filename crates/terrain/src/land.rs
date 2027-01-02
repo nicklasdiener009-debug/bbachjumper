@@ -384,6 +384,11 @@ impl Land {
 
     /// For made-up maps: a tree or rock of the sort `name`, of its own size, at a place.
     pub fn plant(&mut self, name: &str, half_mm: u16, height_mm: u16, x: i32, z: i32) {
+        self.plant_sized(name, half_mm, height_mm, 100, x, z);
+    }
+
+    /// `plant`, grown to so many hundredths of that size.
+    pub fn plant_sized(&mut self, name: &str, half_mm: u16, height_mm: u16, size_pct: u8, x: i32, z: i32) {
         let kind = self.kinds.iter().position(|k| k.name == name).unwrap_or_else(|| {
             self.kinds.push(ThingKind { name: name.into(), half_mm, height_mm });
             self.kinds.len() - 1
@@ -395,7 +400,7 @@ impl Land {
         let ((column, x_cm), (row, z_cm)) = (split(x), split(z));
         let things = &mut self.things[row * self.side + column];
         let at = things.partition_point(|t| t.z_cm <= z_cm);
-        things.insert(at, Thing { kind: kind as u8, x_cm, z_cm, turn: 0, size_pct: 100 });
+        things.insert(at, Thing { kind: kind as u8, x_cm, z_cm, turn: 0, size_pct });
     }
 }
 

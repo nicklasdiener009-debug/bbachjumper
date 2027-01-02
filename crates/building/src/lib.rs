@@ -98,6 +98,8 @@ struct Solid {
     whole: Box3,
     /// What stops bodies and lines, if that is less, as with stairs and doorways.
     parts: Vec<Box3>,
+    /// Of a machine with open corners: what stops a walking body, if that is less than all.
+    walk: Vec<Box3>,
     /// What stops them besides that while the door is shut.
     leaf: Option<Box3>,
     /// New doors are open.
@@ -224,6 +226,10 @@ fn solid(content: &Content, kind: &BuildKind, pos: Pos, size: Pos, turn: u8) -> 
     Solid {
         whole: Box3::standing(pos, size, turn),
         parts: structure.map_or(vec![], |s| s.boxes.iter().map(turned).collect()),
+        walk: match kind {
+            BuildKind::Machine { id } => content.machine(*id).map_or(vec![], |m| m.walk.iter().map(turned).collect()),
+            _ => vec![],
+        },
         leaf: structure.and_then(|s| s.leaf.as_ref()).map(turned),
         shut: false,
         broken: false,
@@ -490,12 +496,24 @@ impl Building {
     /// Everything solid that overlaps `area`: blocks in the order of their ids, and the
     /// parts of each in the order of the content.
     fn blocks_in(&self, area: &Box3, mut each: impl FnMut(EntityId, &Box3)) {
+        self.blocks_in_as(area, false, &mut each);
+    }
+
+    fn blocks_in_as(&self, area: &Box3, walking: bool, each: &mut dyn FnMut(EntityId, &Box3)) {
         for (entity, whole) in self.grid.overlapping(area) {
             match self.all.get(&entity).and_then(|s| s.solid.as_ref()) {
+                Some(solid) if walking && !solid.walk.is_empty() => {
+                    solid.walk.iter().filter(|b| b.overlaps(area)).for_each(|b| each(entity, b))
+                }
                 Some(solid) => solid.parts().filter(|b| b.overlaps(area)).for_each(|b| each(entity, b)),
                 None => each(entity, &whole),
             }
         }
+    }
+
+    /// `blocks_in` for a walking body.
+    fn walked_in(&self, area: &Box3, mut each: impl FnMut(EntityId, &Box3)) {
+        self.blocks_in_as(area, true, &mut each);
     }
 
     /// Whether a wall, floor or shut door stands on the straight way between two places. What
@@ -1168,6 +1186,9 @@ impl Default for Building {
 impl Solids for Building {
     fn solids(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
         self.blocks_in(area, |_, b| each(b));
+    }
+    fn walking(&self, area: &Box3, each: &mut dyn FnMut(&Box3)) {
+        self.walked_in(area, |_, b| each(b));
     }
     fn belts(&self, area: &Box3, each: &mut dyn FnMut(&Box3, [i32; 2])) {
         for (entity, _) in self.line_grid.overlapping(area) {

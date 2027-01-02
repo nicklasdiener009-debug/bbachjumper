@@ -2,7 +2,7 @@
 
 mod common;
 use common::lab::Lab;
-use ff_api::{EntityId, SiteChange, TeamId};
+use ff_api::{EntityId, PortRef, SiteChange, TeamId};
 use ff_content::PortKind;
 use ff_factory::{Network, Slip, Strength};
 
@@ -114,6 +114,53 @@ fn a_shaft_that_carries_too_much_slows_all_and_breaks_nothing() {
     l.shaft(120, from, to).unwrap();
     l.run(41);
     assert_eq!((net(&l, 1).slip, l.pct(3)), (None, 100));
+}
+
+/// A second way round carries its share, but the two together still have a limit.
+#[test]
+fn doubling_a_line_does_not_dodge_the_rating() {
+    let mut l = row(0);
+    l.junction(5, "gearbox_1").unwrap();
+    // A strong shaft from the engine to a coupling, and from there a ring of weak ones through three hearths.
+    let strong = l.c.find_transport("shaft_2").unwrap();
+    let from = shaft_at(&l, 1, "wood_engine", 0);
+    let port = |(e, port): (u32, u8)| PortRef { entity: EntityId(e), port };
+    l.change(SiteChange::AddShaft { entity: EntityId(100), kind: strong, a: port(from), b: port((5, 0)) });
+    l.c.transports.iter_mut().filter(|t| t.id == "shaft_1").for_each(|t| t.max_power_w = 6_000);
+    for h in 2..5 {
+        l.machine(h, "hearth");
+        l.recipe(h, "iron_bar").unwrap();
+        l.put(h, "iron_ore", 100).unwrap();
+        let from = if h == 2 { (5, 1) } else { shaft_at(&l, h - 1, "hearth", 1) };
+        let to = shaft_at(&l, h, "hearth", 0);
+        l.shaft(100 + h, from, to).unwrap();
+    }
+    l.run(41);
+    assert_eq!((net(&l, 1).slip.map(|s| s.needs), l.pct(3)), (Some(15_000), 40), "one way in: {:?}", net(&l, 1));
+    // The second way in doubles what gets there, and it is still not enough.
+    let from = shaft_at(&l, 4, "hearth", 1);
+    l.shaft(120, from, (5, 2)).unwrap();
+    l.run(41);
+    let slip = net(&l, 1).slip.unwrap();
+    assert_eq!((slip.needs, slip.carries, slip.pct, l.pct(3)), (15_000, 12_000, 80, 80), "{slip:?}");
+}
+
+/// What a flywheel holds came to it through its shaft: no more than the machines left room for.
+#[test]
+fn a_flywheel_takes_in_no_more_than_arrives() {
+    let mut l = row(2);
+    l.c.transports.iter_mut().filter(|t| t.id == "shaft_1").for_each(|t| t.max_power_w = 12_000);
+    let (from, to) = (shaft_at(&l, 1, "wood_engine", 0), shaft_at(&l, 2, "hearth", 0));
+    l.change(SiteChange::Remove { entity: EntityId(102) });
+    l.shaft(102, from, to).unwrap();
+    l.machine(20, "flywheel");
+    let (from, to) = (shaft_at(&l, 3, "hearth", 1), shaft_at(&l, 20, "flywheel", 0));
+    l.shaft(120, from, to).unwrap();
+    l.run(41);
+    let before = net(&l, 1).charge;
+    l.run(20 * 5);
+    // 12 kW through the first shaft, 10 of it used: 2 kW are left for the wheel.
+    assert_eq!(net(&l, 1).charge - before, 10_000);
 }
 
 /// A flywheel holds the line over a short gap of its drive.

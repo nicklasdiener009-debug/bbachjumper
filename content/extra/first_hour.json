@@ -20,6 +20,11 @@
      "timber_beam",
      "peg"
     ],
+    "machines": [
+     "work_bench",
+     "clay_hearth",
+     "camp_chest"
+    ],
     "structures": [
      "timber_foundation",
      "timber_foundation_stairs"
@@ -75,15 +80,23 @@
     "recipes": [
      "nail",
      "iron_axe",
-     "iron_pick"
+     "iron_pick",
+     "flax_fibre",
+     "oak_bast",
+     "linen_thread",
+     "rope"
     ],
     "machines": [
      "shaping_bench",
+     "chest",
+     "hand_crank",
      "wood_engine",
      "horse_mill"
     ],
     "transports": [
-     "shaft_1"
+     "shaft_1",
+     "belt_1",
+     "goods_post"
     ],
     "structures": [
      "plank_floor",
@@ -174,7 +187,6 @@
     ],
     "machines": [
      "farmstead",
-     "chest",
      "trencher_table"
     ]
    },
@@ -221,10 +233,7 @@
    ],
    "gives": {
     "recipes": [
-     "iron_strap",
-     "flax_fibre",
-     "linen_thread",
-     "rope"
+     "iron_strap"
     ],
     "machines": [
      "hearth"
@@ -312,16 +321,6 @@
        "like": "wood_engine"
       }
      ]
-    },
-    {
-     "text": "unlock.first_mine.task_2",
-     "done_when": [
-      {
-       "kind": "drive",
-       "like": "wood_engine",
-       "amount": 2
-      }
-     ]
     }
    ]
   },
@@ -346,10 +345,6 @@
     "recipes": [
      "wet_brick",
      "cut_stone"
-    ],
-    "transports": [
-     "belt_1",
-     "goods_post"
     ]
    },
    "tasks": [
@@ -5130,6 +5125,7 @@
    "mushroom_bite",
    "nail",
    "nut_bite",
+   "oak_bast",
    "padded_cap",
    "padded_hose",
    "padded_jack",
@@ -5156,11 +5152,14 @@
    "woven_belting"
   ],
   "machines": [
+   "camp_chest",
    "charcoal_clamp",
    "chest",
+   "clay_hearth",
    "expedition_gate",
    "farmstead",
    "foresters_lodge",
+   "hand_crank",
    "hearth",
    "horse_mill",
    "joiner_bench",
@@ -5176,7 +5175,8 @@
    "wall_store",
    "water_wheel",
    "weaving_shed",
-   "wood_engine"
+   "wood_engine",
+   "work_bench"
   ],
   "transports": [
    "belt_1",
