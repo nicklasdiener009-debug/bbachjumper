@@ -163,6 +163,34 @@ pub const LOOSED_LONG: i64 = 4;
 fn heavy(r: &Rules, f: &Fighter) -> bool {
     f.act == 1 && matches!(f.phase, SWING | RECOVER) && r.weapon_is_fists(f)
 }
+/// Does a punch come from above (`0`) or from below (half a turn)?
+fn from(f: &Fighter, side: i64) -> bool {
+    turn(f.side, side).abs() <= 45_000
+}
+/// A heavy punch from above.
+fn overhand(r: &Rules, f: &Fighter) -> bool {
+    heavy(r, f) && from(f, 0)
+}
+/// How much more, in percent, a blow of the bare arm takes than a plain punch: from below into one who is down low,
+/// and from above when it was held back.
+fn arm_pct(r: &Rules, by: &Fighter, struck: &Fighter) -> i64 {
+    if !r.weapon_is_fists(by) || by.stab {
+        return 100;
+    }
+    let a = &r.arm;
+    let mut pct = 100;
+    if from(by, TURN / 2) && (struck.low > 0 || struck.is_open()) {
+        pct += a.uppercut_more_pct;
+    }
+    if overhand(r, by) {
+        pct += a.overhand_more_pct;
+    }
+    pct
+}
+/// Is the bare arm so close that it is the elbow that lands?
+fn elbow(r: &Rules, by: &Fighter, struck: &Fighter) -> bool {
+    r.weapon_is_fists(by) && !by.stab && hyp(by.x - struck.x, by.z - struck.z) <= r.arm.elbow_mm * MM
+}
 /// Puts somebody on the ground, unless they have only just got up. Says whether it did.
 pub fn knock_down(r: &Rules, f: &mut Fighter) -> bool {
     if !f.alive || f.bare || matches!(f.phase, DOWN | HOLD) || f.steady > 0 || r.ground.lie_steps == 0 {
@@ -317,6 +345,8 @@ fn next_phase(r: &Rules, f: &mut Fighter, i: &Input, side: Option<i64>) {
             } * r.weapon(f).pace_pct
                 / 100
                 * if heavy(r, f) { r.punch.heavy_recover_pct } else { 100 }
+                / 100
+                * if overhand(r, f) { 100 + r.arm.overhand_slow_pct } else { 100 }
                 / 100
                 // whoever is weighed down is slower to be ready again
                 * 100
@@ -734,6 +764,10 @@ pub fn landed(r: &Rules, by: &mut Fighter, struck: &mut Fighter, throws: Option<
     if !struck.alive || struck.bare {
         return;
     }
+    if throws.is_none() && elbow(r, by, struck) {
+        struck.stamina = (struck.stamina - r.arm.elbow_breath * 1000).max(0);
+        struck.rest = 0;
+    }
     if throws == Some(true) {
         let (h, push) = (hyp(way.x, way.z).max(1), r.grab.push_mm_s * MM);
         struck.push(r, way.x * push / h, way.z * push / h);
@@ -761,6 +795,7 @@ pub fn damage(r: &Rules, by: &Fighter, struck: &Fighter, part: usize) -> i64 {
     if r.grabs(by, by.stab) {
         more = more * r.grab.harm_pct / 100;
     }
+    more = more * arm_pct(r, by, struck) / 100;
     let back = r.weapon(by).back_pct;
     if back != 100 && turn(atan2(by.x - struck.x, by.z - struck.z), struck.body).abs() > BEHIND {
         more = more * back / 100;

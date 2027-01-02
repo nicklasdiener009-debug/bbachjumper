@@ -93,3 +93,7 @@ Against a longsword with both in plate: axe 52, mace 97, dagger 66, fists 52, sh
 **2027-01-02, ducking and leaning.** With a weapon out, the crouch key takes head and chest down; with a step to a side it leans them out of line and the feet stay. It works while nothing else is under way, costs breath and holds back its return. Numbers are `fight_duck_*`. The uppercut and the other punches and kicks have no moves of their own yet.
 
 **2027-01-02, kicks and a shove.** One key (the build-rotate key, free while a weapon is out): a front kick to the body, which a guard towards it mostly takes; from a duck a low kick to a leg, which no guard covers; with the guard up a shove that only makes room. Each is shown for a third of a second before it lands and is judged where both stand then, without the waiting for slow connections that blades have. Numbers are `fight_kick_*`.
+
+2027-01-02. Uppercut, overhand and elbow need no key of their own. A punch from below takes more of one who is ducked or
+reels. A heavy punch from above takes more and is slower to come back from. Bodies closer than 65 cm are struck with the
+elbow, which takes breath on top; it adds no wound, so that the bare arm stays weaker than a blade. Numbers: `fight_arm_*`.
