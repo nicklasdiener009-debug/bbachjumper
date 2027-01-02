@@ -1280,6 +1280,17 @@ void AFFHands::Draw(const FfHands& Hands, double Seconds)
 		{
 			DrawPorts(Sketch, *Kind);
 		}
+		// What stands in its way is boxed in the same red.
+		for (const uint32 Entity : MakeArrayView(Look.marked, Look.marked_count))
+		{
+			const FStanding* One = Standing.Find(Entity);
+			const FfBuildable* Blocker = One && One->Points.Num() <= 1 ? Buildable(One->List, One->Id) : nullptr;
+			if (Blocker)
+			{
+				const FQuat Turn = Place.InverseTransformRotation(Quarters(One->Turn).Quaternion());
+				Sketch.Box(FTransform(Turn, Place.InverseTransformPosition(One->Place).GridSnap(0.1)), Half(Blocker->extent) + 2.0);
+			}
+		}
 		break;
 	case FF_GHOST_LINE:
 	{

@@ -10,6 +10,7 @@
 //! empty and nothing is locked.
 
 mod apprentices;
+mod blockers;
 #[doc(hidden)]
 pub mod c;
 mod catalogue;
