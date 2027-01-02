@@ -3,7 +3,7 @@
 # by_hand item n: made by hand. build thing n: the team has so many standing. join a b: a shaft or belt path leads from an a to a b; b/c means one of the two.
 # run machine recipe n: a machine of that kind finished n runs of that recipe. feed machine item: the item lies in that machine.
 first_camp | 1 | hold stone_axe 1, hold stone_pick 1
-first_camp | 2 | build work_bench 1, build clay_hearth 1, by_hand iron_bar 10
+first_camp | 2 | by_hand plank 20, by_hand iron_bar 10
 first_tools | 1 | build horse_mill 1, feed horse_mill barley
 first_tools | 2 | build shaping_bench 1, join horse_mill shaping_bench
 first_tools | 3 | run shaping_bench plank 5

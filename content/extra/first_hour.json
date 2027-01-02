@@ -50,14 +50,9 @@
      "text": "unlock.first_camp.task_2",
      "done_when": [
       {
-       "kind": "build",
-       "machine": "work_bench",
-       "amount": 1
-      },
-      {
-       "kind": "build",
-       "machine": "clay_hearth",
-       "amount": 1
+       "kind": "by_hand",
+       "item": "plank",
+       "amount": 20
       },
       {
        "kind": "by_hand",

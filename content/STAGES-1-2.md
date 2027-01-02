@@ -211,7 +211,7 @@ A Joiner's Bench needs two different parts. Look at how much of each it uses a m
 | Lime Mortar | Joiner's Bench | 20 Quicklime, 50 Sand | 60 Lime Mortar |
 | Wooden Cog (also by hand) | Joiner's Bench | 30 Plank, 60 Oak Peg | 15 Wooden Cog |
 | Rope Pulley (also by hand) | Joiner's Bench | 18 Plank, 12 Laid Rope | 12 Rope Pulley |
-| Pegged Frame (also by hand) | Joiner's Bench | 20 Timber Beam, 60 Oak Peg | 10 Pegged Frame |
+| Pegged Frame | Joiner's Bench | 20 Timber Beam, 60 Oak Peg | 10 Pegged Frame |
 
 ### 1.9 Splitting and Joining
 

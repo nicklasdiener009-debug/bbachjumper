@@ -188,10 +188,12 @@ fn the_skills_that_go_together_stay_within_bounds() {
             "{name}: {skills} skills and {guilds} guilds or works give it"
         );
     }
+    // What everybody makes by hand is no gift, unless others need a bench for it: a skill frees the hands of the bench.
     for recipe in c.skills.iter().flat_map(|s| &s.by_hand).map(|(r, _)| c.recipe(*r).unwrap()) {
         let mut all = recipe.inputs.iter().chain(&recipe.outputs);
         assert!(
-            !recipe.by_hand && all.all(|(i, _)| c.item(*i).unwrap().form == ff_content::Form::Solid),
+            (!recipe.by_hand || recipe.hand_at.is_some())
+                && all.all(|(i, _)| c.item(*i).unwrap().form == ff_content::Form::Solid),
             "{}",
             recipe.id
         );
