@@ -112,6 +112,24 @@ fn a_ghost_says_why_not_and_what_it_costs() {
 }
 
 #[test]
+fn a_ghost_that_collides_names_what_is_in_its_way() {
+    let mut c = land();
+    let chest = place(&mut c, "chest", 6000.0);
+    let choice = machine(&c, "chest");
+    assert!(c.hold(Some(choice)));
+    let [x, y, z] = c.me().feet;
+    // The land just beyond it: the new one would reach back into it.
+    let ghost = c.look([x, y + 9000.0, z + 8400.0], [0.0, -1.0, 0.0]).ghost.unwrap();
+    assert!(ghost.allowed.is_err(), "{ghost:?}");
+    let Ghost::Block { kind, places, turn, size } = &ghost.ghost else { panic!("{ghost:?}") };
+    assert_eq!(c.in_the_way(kind, places, *turn, *size), vec![chest]);
+    // Well clear of it, nothing is.
+    let ghost = c.look([x, y + 9000.0, z + 14_000.0], [0.0, -1.0, 0.0]).ghost.unwrap();
+    let Ghost::Block { kind, places, turn, size } = &ghost.ghost else { panic!("{ghost:?}") };
+    assert!(c.in_the_way(kind, places, *turn, *size).is_empty());
+}
+
+#[test]
 fn ore_is_seen_where_it_lies() {
     let mut c = land();
     let (id, ore) = c.land().deposits().map(|(id, o)| (id, o.clone())).next().unwrap();
