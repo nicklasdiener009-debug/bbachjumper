@@ -9,6 +9,7 @@ pub use walk::{at_water, crawl, on_ladder, step as walk, swims, Afloat, Motion, 
 use ff_api::{BodySize, Box3, Ground, PlayerId, Refusal, Solids, Stack, TeamId, LONGEST_NAME};
 use ff_base::{Bad, Pos, Reader, Wire, STEPS_PER_SECOND, STEPS_PER_TICK};
 use ff_content::{Amounts, Content, Form, ItemId, Recipe, RecipeId};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, VecDeque};
 
 /// Slots in the bag of a player (starting value).
@@ -145,6 +146,13 @@ fn by_hand(content: &Content, recipe: &Recipe, skilled: bool) -> bool {
     (recipe.by_hand || skilled) && parts.all(|(i, _)| content.item(*i).is_some_and(|i| i.form == Form::Solid))
 }
 
+/// What a run makes fits into the bag once its goods have left it. Without the goods it doesn't either.
+fn leaves_room(content: &Content, bag: &Bag, recipe: &Recipe) -> bool {
+    let mut after = bag.clone();
+    let made: Vec<Stack> = recipe.outputs.iter().map(|&(item, amount)| Stack { item, amount }).collect();
+    after.take(&recipe.inputs).is_ok() && after.fits(content, &made)
+}
+
 impl Input {
     /// Neither walks nor jumps. Looking around is fine.
     /// Neither walking nor jumping.
@@ -196,6 +204,14 @@ impl Who {
         fits.then_some(one)
     }
 
+    /// The bag with the goods of the run that was begun back in it. `None` when they have no room there.
+    fn bag_for_another(&self, content: &Content) -> Option<Cow<'_, Bag>> {
+        let Some((_, taken)) = &self.working else { return Some(Cow::Borrowed(&self.player.bag)) };
+        let mut bag = self.player.bag.clone();
+        bag.add(content, taken).ok()?;
+        Some(Cow::Owned(bag))
+    }
+
     /// Gives what was used and made by a run that ends in this step.
     fn craft(
         &mut self,
@@ -203,11 +219,13 @@ impl Who {
         pace: impl Fn(RecipeId, &Recipe) -> u32,
     ) -> Option<(RecipeId, Vec<Stack>, Vec<Stack>)> {
         // No speed at all: the work waits, as when its bench is out of reach. The first job that can go on now goes
-        // first, so that none without its bench or its goods holds up the others.
-        let (bag, begun) = (&self.player.bag, self.working.is_some());
+        // first, so that none without its bench, its goods or room for what it makes holds up the others.
+        let begun = self.working.is_some();
+        // For another job than the one that was begun, the goods of that one come back into the bag first.
+        let bag = self.bag_for_another(content);
         let goes = |(k, (id, _)): (usize, &(RecipeId, u16))| {
             let Some(recipe) = content.recipe(*id).filter(|r| pace(*id, r) > 0) else { return false };
-            (k == 0 && begun) || recipe.inputs.iter().all(|(item, n)| bag.count(*item) >= *n)
+            (k == 0 && begun) || bag.as_ref().is_some_and(|bag| leaves_room(content, bag, recipe))
         };
         let next = self.queue.iter().enumerate().position(goes)?;
         if next > 0 {
@@ -424,9 +442,9 @@ impl Players {
         }
     }
 
-    /// Queues a recipe to make by hand. Inputs leave the bag when each one starts;
-    /// outputs come in when it ends, and wait if the bag is full. Ends gathering, which
-    /// may start again while the queue goes on.
+    /// Queues a recipe to make by hand. Inputs leave the bag when each one starts, and only if there is room for what it
+    /// makes; outputs come in when it ends, and wait if the bag has filled up meanwhile. `NoRoom` when the first run
+    /// could begin now but for the room. Ends gathering, which may start again while the queue goes on.
     /// `skilled`: these hands can make it although others need a machine for it.
     pub fn craft(
         &mut self,
@@ -440,11 +458,17 @@ impl Players {
         if !(1..=MOST_TIMES).contains(&times) {
             return Err(Refusal::Invalid {});
         }
-        if !by_hand(content, content.recipe(recipe).ok_or(Refusal::NoSuchThing {})?, skilled) {
+        let made = content.recipe(recipe).ok_or(Refusal::NoSuchThing {})?;
+        if !by_hand(content, made, skilled) {
             return Err(Refusal::NotPossibleHere {});
         }
         if who.queue.len() >= MOST_QUEUED {
             return Err(Refusal::Busy {});
+        }
+        let bag = &who.player.bag;
+        let has_all = made.inputs.iter().all(|(item, n)| bag.count(*item) >= *n);
+        if who.queue.is_empty() && has_all && !leaves_room(content, bag, made) {
+            return Err(Refusal::NoRoom {});
         }
         who.queue.push_back((recipe, times));
         who.mining = None;
