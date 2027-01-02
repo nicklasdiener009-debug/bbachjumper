@@ -388,8 +388,14 @@ impl Screens {
     }
 
     fn stacks(&self, stacks: &[crate::Stack]) -> Vec<Value> {
-        let most = |i: &str| self.all.items.get(i).map_or(0, |i| i.stack);
-        stacks.iter().map(|s| json!({"item": s.item, "amount": s.amount, "stack": most(&s.item)})).collect()
+        let of = |i: &str| self.all.items.get(i).map_or((0, 0), |i| (i.stack, i.weight_g));
+        stacks
+            .iter()
+            .map(|s| {
+                let (stack, weight_g) = of(&s.item);
+                json!({"item": s.item, "amount": s.amount, "stack": stack, "weight_g": weight_g})
+            })
+            .collect()
     }
 
     /// What can be made by hand, with how often what is carried reaches. Without `at`: everything,

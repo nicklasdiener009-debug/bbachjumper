@@ -17,5 +17,18 @@
 	"stage.goal": "Our goal",
 	"stage.optional": "Optional",
 	"stage.leads": "On the way to our goal",
-	"stage.plans": "Plans found {n}/{of}"
+	"stage.plans": "Plans found {n}/{of}",
+	"stage.subject.alchemy": "Alchemy",
+	"stage.subject.building": "Building",
+	"stage.subject.clockwork": "Clockwork",
+	"stage.subject.cloth": "Cloth",
+	"stage.subject.crafts": "Crafts",
+	"stage.subject.farming": "Farming",
+	"stage.subject.fighting": "Fighting",
+	"stage.subject.healing": "Healing",
+	"stage.subject.metal": "Metal",
+	"stage.subject.mining": "Mining",
+	"stage.subject.moving": "Moving goods",
+	"stage.subject.power": "Power",
+	"stage.subject.tools": "Tools"
 }

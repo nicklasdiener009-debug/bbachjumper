@@ -235,6 +235,10 @@ impl Road {
                     fine::glow(&p, middle, Vec2::splat(ring * 1.35), m::faded(m::LIT, 0.16));
                 }
             }
+            // With a subject chosen, the other branches step back.
+            if !of.subject.is_empty() && step["subject"] != of.subject {
+                p.circle_filled(middle, size * 0.62, Color32::from_black_alpha(175));
+            }
             if of.aim == id {
                 pennant(&p, on.right_top() + vec2(-8.0, -6.0));
             }
@@ -315,6 +319,8 @@ pub struct Look<'a> {
     pub about: &'a Value,
     pub chosen: &'a str,
     pub aim: &'a str,
+    /// The subject whose steps stand out, or empty for all alike.
+    pub subject: &'a str,
     pub time: f64,
     /// When the page was opened.
     pub since: f64,

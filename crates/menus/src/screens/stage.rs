@@ -67,6 +67,8 @@ pub struct Stage {
     since: Option<f64>,
     /// The steps that were reached a moment ago, and when that was first seen here.
     new: Vec<(String, Option<f64>)>,
+    /// The subject whose branches stand out on the road.
+    subject: String,
 }
 
 impl Stage {
@@ -114,8 +116,15 @@ impl Stage {
         let goal = self.moved_to(ui, road.width());
         let aim = text_of(&self.about["aim"]).to_owned();
         let shown = {
-            let mut look =
-                Look { about: &self.about, chosen: &self.chosen, aim: &aim, time: now, since, new: &mut self.new };
+            let mut look = Look {
+                about: &self.about,
+                chosen: &self.chosen,
+                aim: &aim,
+                subject: &self.subject,
+                time: now,
+                since,
+                new: &mut self.new,
+            };
             self.road.show(ui, kit, road, &mut look, goal)
         };
         self.moved = Some(shown.moved);
@@ -280,7 +289,7 @@ impl Stage {
         let middle = pos2(on.center().x, on.top() + side * 0.5);
         let picture = Rect::from_center_size(middle, Vec2::splat(side));
         let key = kit.icon_key(text_of(&step["like"]));
-        let mut look = Look { about, chosen: "", aim: "", time: now, since: now, new: &mut self.new };
+        let mut look = Look { about, chosen: "", aim: "", subject: "", time: now, since: now, new: &mut self.new };
         match look.coming(id) {
             Some(share) => comes(kit, &p, &key, picture, share),
             None if state == "done" => m::thing(kit, &p, middle, side, &key, 1.0),
@@ -296,6 +305,19 @@ impl Stage {
             let leads = kit.say("stage.leads");
             let at = pos2(middle.x, y + 2.0);
             y = m::words(&p, at, Align::Center, &leads, m::SENTENCE, m::LIT, Weight::Medium, false).bottom();
+        }
+
+        let subject = text_of(&step["subject"]);
+        if !subject.is_empty() {
+            let words = kit.say(&format!("stage.subject.{subject}"));
+            let chosen = self.subject == subject;
+            let long = p.layout_no_wrap(words.clone(), Weight::Medium.font(m::SENTENCE), m::BONE).size().x;
+            let r = m::word_button(ui, kit, pos2(middle.x - long / 2.0, y + 2.0), &words, m::SENTENCE, chosen, true);
+            if r.clicked() {
+                // Pressed again all branches are alike.
+                self.subject = if chosen { String::new() } else { subject.to_owned() };
+            }
+            y = r.rect.bottom();
         }
 
         let mut next = None;

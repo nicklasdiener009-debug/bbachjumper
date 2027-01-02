@@ -158,5 +158,9 @@
 	"bag.give_back": "Give back",
 	"parcel.title": "Left on the ground",
 	"cellar.title": "Hidden cellar",
-	"parcel.stayed": "Your bag is full. The rest stays on the ground."
+	"parcel.stayed": "Your bag is full. The rest stays on the ground.",
+	"bag.grams": "{n} g",
+	"bag.kilos": "{n} kg",
+	"bag.weight": "{each} each, {all} in all",
+	"bag.weight_one": "{each}"
 }
