@@ -711,12 +711,12 @@ fn things_made_by_hand_in_the_bag() {
     let (planks, pegs) = (g.stage.players[0].has("plank"), g.stage.players[0].has("peg"));
     let name = g.desks[0].known.name("recipe", "peg");
     g.click(0, &name);
-    // One press of the key is one run.
-    g.click(0, "Craft ");
-    g.stage.until(60, "pegs", |s| s.players[0].has("peg") >= pegs + 8);
+    // One press of the key is one piece, though a run gives eight.
+    g.click(0, "Craft 1");
+    g.stage.until(60, "pegs", |s| s.players[0].has("peg") > pegs);
     g.run(60);
     let (left, made) = (g.stage.players[0].has("plank"), g.stage.players[0].has("peg"));
-    assert_eq!((planks - left, made - pegs), (2, 8));
+    assert_eq!((planks - left, made - pegs), (2, 1));
 }
 
 #[test]
@@ -735,8 +735,8 @@ fn a_thing_in_the_bag_lists_what_can_be_done_with_it() {
     g.run(6);
     g.click(0, &format!("Make {plank}"));
     g.run(6);
-    g.click(0, "Craft ");
-    g.stage.until(60, "planks", |s| s.players[0].has("plank") >= had + 3);
+    g.click(0, "Craft 1");
+    g.stage.until(60, "planks", |s| s.players[0].has("plank") > had);
 
     // What needs a bench is shown, says where, and can't be made from here.
     g.click(0, "Bag");

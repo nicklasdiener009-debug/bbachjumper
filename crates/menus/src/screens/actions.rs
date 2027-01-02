@@ -32,6 +32,8 @@ pub enum Act {
     Wear(Vec<u64>),
     Treat,
     Build,
+    /// Factory armour of one of the further places goes on from the bag.
+    Don,
     /// On the first free quick slot.
     Quick,
     Uses,
@@ -77,6 +79,11 @@ pub fn wear(gear: &Value, item: &str) -> Option<(usize, Vec<u64>)> {
     Some((place, worn))
 }
 
+/// `item` is armour of a further place, which goes on by its name and not by the code of gear.
+pub fn dons(gear: &Value, item: &str) -> bool {
+    list(&gear["further"]).iter().any(|a| a["item"] == item && num(&a["bag"]) > 0.0)
+}
+
 /// The goods that the own piece worn at this place counts as; none for bare hands and plain clothes.
 pub fn worn(gear: &Value, place: usize) -> Option<&str> {
     let now = gear["gear"][place].as_u64()?;
@@ -113,6 +120,9 @@ fn entries(kit: &Kit, item: &str, stack: u64, about: &About) -> Vec<(String, Act
     if let Some((place, worn)) = wear(about.gear, item) {
         let key = if place == 0 { "bag.act.hold" } else { "bag.act.wear" };
         all.push((kit.say(key), Act::Wear(worn)));
+    }
+    if dons(about.gear, item) {
+        all.push((kit.say("bag.act.wear"), Act::Don));
     }
     if handy(kit, about.gear, item) || item == about.bite {
         all.push((kit.say("bag.act.quick"), Act::Quick));
@@ -255,6 +265,7 @@ pub fn wish(act: &Act, item: &str) -> Option<Value> {
     Some(match act {
         Act::Eat => json!({"do": "eat", "item": item}),
         Act::Wear(gear) => json!({"do": "equip", "gear": gear}),
+        Act::Don => json!({"do": "parts_don", "item": item}),
         Act::Keep(mark) => json!({"do": "keep", "item": item, "mark": mark}),
         Act::Pocket(n) => json!({"do": "pocket", "item": item, "amount": n}),
         Act::Drop(n) => json!({"do": "drop", "item": item, "amount": n}),

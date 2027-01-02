@@ -253,6 +253,8 @@ impl Bag {
                 next = actions::wish(&Act::Split(amount / 2, amount), item).map_or(next, Next::Wish);
             } else if let Some((_, worn)) = actions::wear(&self.gear, item).filter(|_| touched.twice) {
                 next = actions::wish(&Act::Wear(worn), item).map_or(next, Next::Wish);
+            } else if touched.twice && actions::dons(&self.gear, item) {
+                next = actions::wish(&Act::Don, item).map_or(next, Next::Wish);
             }
         }
         if let Some(order) = touched.moved.filter(|_| all).and_then(|(from, to)| moved(&stacks, from, to)) {
@@ -267,7 +269,8 @@ impl Bag {
                 let act = if trip {
                     Some(Act::Pocket(amount as u64))
                 } else {
-                    actions::wear(&self.gear, item).map(|(_, worn)| Act::Wear(worn))
+                    let worn = actions::wear(&self.gear, item).map(|(_, worn)| Act::Wear(worn));
+                    worn.or_else(|| actions::dons(&self.gear, item).then_some(Act::Don))
                 };
                 next = act.and_then(|act| actions::wish(&act, item)).map_or(next, Next::Wish);
             } else if at.x > w.room.right() + 40.0 && !quick::takes(ui.ctx().content_rect(), at) {
@@ -387,6 +390,9 @@ impl Bag {
             Some(fare) => {
                 let words = kit.say(if yes(&fare["drink"]) { "trades.drink" } else { "trades.eat" });
                 Some((words, json!({"do": "eat", "item": self.item})))
+            }
+            None if actions::dons(&self.gear, &self.item) => {
+                Some((kit.say("bag.act.wear"), json!({"do": "parts_don", "item": self.item})))
             }
             None => actions::wear(&self.gear, &self.item).and_then(|(place, worn)| {
                 let words = kit.say(if place == 0 { "bag.act.hold" } else { "bag.act.wear" });

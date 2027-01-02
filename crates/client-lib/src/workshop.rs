@@ -245,7 +245,8 @@ pub fn further(client: &Client) -> Vec<Value> {
         let on = f.own.iter().find(|p| Some(p.works.tag) == f.on);
         let used = on.or_else(|| f.own.iter().min_by_key(|p| p.left));
         let list = f.own.iter().map(|p| json!({"tag": p.works.tag, "parts": p.parts, "left": p.left}));
-        json!({"sets": f.part + 1, "choice": f.make, "item": name_of(content, f.item), "bag": 0, "own": f.own.len(),
+        let bag = client.bag().get(&f.item).copied().unwrap_or(0);
+        json!({"sets": f.part + 1, "choice": f.make, "item": name_of(content, f.item), "bag": bag, "own": f.own.len(),
                "mark": 0, "left": used.map_or(0, |p| p.left), "tag": used.map_or(0, |p| p.works.tag),
                "parts": used.map_or(0, |p| p.parts), "on": on.is_some(), "pieces": list.collect::<Vec<_>>()})
     };

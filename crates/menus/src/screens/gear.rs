@@ -248,6 +248,10 @@ impl Gear {
     fn put_further(&self, make: u64, plies: u32) -> Next {
         let shown = if make == 0 { self.worn[self.open] } else { make };
         let Some(of) = self.of(self.open, shown) else { return Next::Stay };
+        // None of the own: one of the factory's from the bag.
+        if make > 0 && num(&of["own"]) == 0.0 {
+            return Next::Wishes(vec![json!({"do": "parts_don", "item": of["item"]})]);
+        }
         let pieces = of["pieces"].as_array().into_iter().flatten();
         let like = pieces.filter(|p| make > 0 && num(&p["parts"]) as u32 == plies);
         let tag = like

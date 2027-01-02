@@ -169,7 +169,7 @@ const NEEDS: u32 = 76;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 72] = [
+const LAYOUTS: [(u32, u16); 73] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -712,7 +712,10 @@ impl World {
         }
         if let Some(bytes) = keeps {
             world.keeps = read("keeps", bytes, names, Wire::get)?;
-            let odd = |marks: &crate::keeps::Marks| marks.is_empty() || marks.values().any(|m| !(crate::keeps::FAVOURITE..=crate::keeps::LOCKED).contains(m));
+            let odd = |marks: &crate::keeps::Marks| {
+                marks.is_empty()
+                    || marks.values().any(|m| !(crate::keeps::FAVOURITE..=crate::keeps::LOCKED).contains(m))
+            };
             if world.keeps.values().any(odd) {
                 return Err("keeps: not a mark".into());
             }
