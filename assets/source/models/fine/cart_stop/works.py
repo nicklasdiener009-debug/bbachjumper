@@ -239,7 +239,7 @@ def goods():
     boards rise, so that from above, too, one sees how full the yard is."""
     d = random.Random(11)
     for n, (s, y) in enumerate(BINS):
-        with moving(f"store_{n + 1}", (s * 3.35, y, .357 - BOARD_HIGH), None if s > 0 else turned(0, 0, pi), motion="level", axis=(0.0, 1.0, 0.0), rise=BOARD_HIGH):
+        with moving(f"store_{n + 1}", (s * 3.35, y, .357 - BOARD_HIGH), None if s > 0 else turned(0, 0, pi), motion="level", axis="z", rise=BOARD_HIGH):
             kind = (int(abs(y) * 10) + (s > 0)) % 2
             for i in range(3):                              # the row at the board: 1.05 m deep, all that anybody sees
                 yy = -.60 + .60 * i

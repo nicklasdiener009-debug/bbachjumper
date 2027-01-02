@@ -79,6 +79,41 @@ impl Home {
         door.ask(&json!({"ask": "invite"}))["line"].as_str().unwrap().to_owned()
     }
 
+    /// A private home: invites `who` and gives the line for them alone.
+    fn invite(&mut self, who: &str) -> String {
+        assert_eq!(self.wish(json!({"do": "invite", "name": who})), json!({"ok": true}));
+        let start = Instant::now();
+        loop {
+            let mut known = Known::new("en").unwrap();
+            let about = known.door(self.game.as_mut().unwrap()).ask(&json!({"ask": "invite"}));
+            let mine = about["invited"].as_array().into_iter().flatten().find(|i| i["name"] == who);
+            if let Some(line) = mine.and_then(|i| i["line"].as_str()) {
+                assert_eq!(about["line"], "", "the team's code opens nothing here");
+                return line.to_owned();
+            }
+            assert!(start.elapsed() < Duration::from_secs(30), "no invitation for {who}");
+            self.picture();
+            std::thread::sleep(Duration::from_micros(PICTURE_US));
+        }
+    }
+
+    /// Waits until the friends page tells this about somebody who has been here.
+    fn until_guest(&mut self, who: &str, right: (bool, bool, bool)) {
+        let start = Instant::now();
+        loop {
+            let mut known = Known::new("en").unwrap();
+            let about = known.door(self.game.as_mut().unwrap()).ask(&json!({"ask": "invite"}));
+            let one = about["people"].as_array().into_iter().flatten().find(|p| p["name"] == who);
+            let told = |key: &str| one.and_then(|p| p[key].as_bool());
+            if (told("store"), told("dismantle"), told("trade")) == (Some(right.0), Some(right.1), Some(right.2)) {
+                return;
+            }
+            assert!(start.elapsed() < Duration::from_secs(30), "{who} is not told as {right:?}: {about}");
+            self.picture();
+            std::thread::sleep(Duration::from_micros(PICTURE_US));
+        }
+    }
+
     /// Something for the menus of the running game.
     fn wish(&mut self, wish: Value) -> Value {
         let mut known = Known::new("en").unwrap();
@@ -202,7 +237,7 @@ fn private_homes_and_a_shared_world_stay_apart() {
         until(&mut [&mut ada], "a code", |h| h[0].game.as_ref().is_some_and(|g| g.join_code().is_some()));
         assert_eq!(ada.game().is_private(), n < 2);
         if n == 0 {
-            let line = nearby(&ada.invitation());
+            let line = nearby(&ada.invite("Bob"));
             // Without the code nobody gets in, as there is never a second team.
             assert_eq!(eve.send(join(line.rsplit_once('/').unwrap().0)), json!({"ok": true}));
             until(&mut [&mut ada, &mut eve], "Eve is told", |h| h[1].link()["state"] == "ended");
@@ -212,6 +247,11 @@ fn private_homes_and_a_shared_world_stay_apart() {
                 h[1].game.is_some() && (0..2).all(|n| h[n].game().others().len() == 1)
             });
             assert_eq!(kind(&bob, 1), (json!("Ours"), json!(true)), "a friend's book learns it at the door");
+            // What the guest may do is shown on the friends page, and changed there.
+            ada.until_guest("Bob", (true, true, true));
+            let set = json!({"do": "set_rights", "name": "Bob", "store": false, "dismantle": false, "trade": true});
+            assert_eq!(ada.wish(set), json!({"ok": true}));
+            ada.until_guest("Bob", (false, false, true));
             bob.leave();
         }
         // So far in each, as a mark.

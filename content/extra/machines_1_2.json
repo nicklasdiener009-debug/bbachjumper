@@ -1,5 +1,47 @@
 [
  {
+  "id": "work_bench",
+  "name": "Work Bench",
+  "kind": "special",
+  "stage": "settlement",
+  "size_cm": [
+   200,
+   100,
+   100
+  ],
+  "ports": [],
+  "tiers": [],
+  "slots": []
+ },
+ {
+  "id": "clay_hearth",
+  "name": "Clay Hearth",
+  "kind": "special",
+  "stage": "settlement",
+  "size_cm": [
+   200,
+   150,
+   200
+  ],
+  "ports": [],
+  "tiers": [],
+  "slots": []
+ },
+ {
+  "id": "camp_chest",
+  "name": "Camp Chest",
+  "kind": "storage",
+  "stage": "settlement",
+  "size_cm": [
+   100,
+   100,
+   100
+  ],
+  "ports": [],
+  "tiers": [],
+  "slots": []
+ },
+ {
   "id": "hearth",
   "name": "Smelting Hearth",
   "kind": "crafter",
@@ -1175,6 +1217,32 @@
     ]
    }
   ]
+ },
+ {
+  "id": "hand_crank",
+  "name": "Hand Crank",
+  "kind": "generator",
+  "stage": "settlement",
+  "size_cm": [
+   200,
+   200,
+   200
+  ],
+  "ports": [
+   {
+    "id": "drive",
+    "kind": "shaft",
+    "flow": "out",
+    "pos_cm": [
+     -100,
+     100,
+     0
+    ],
+    "facing": "west"
+   }
+  ],
+  "tiers": [],
+  "slots": []
  },
  {
   "id": "wood_engine",
@@ -3399,6 +3467,43 @@
      300
     ],
     "facing": "north"
+   }
+  ],
+  "tiers": [],
+  "slots": []
+ },
+ {
+  "id": "flywheel",
+  "name": "Flywheel",
+  "kind": "power_storage",
+  "stage": "walls",
+  "size_cm": [
+   300,
+   300,
+   200
+  ],
+  "ports": [
+   {
+    "id": "feed",
+    "kind": "shaft",
+    "flow": "in",
+    "pos_cm": [
+     150,
+     150,
+     0
+    ],
+    "facing": "east"
+   },
+   {
+    "id": "drive",
+    "kind": "shaft",
+    "flow": "out",
+    "pos_cm": [
+     -150,
+     150,
+     0
+    ],
+    "facing": "west"
    }
   ],
   "tiers": [],

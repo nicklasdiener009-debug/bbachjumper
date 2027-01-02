@@ -294,3 +294,24 @@ fn an_overview_names_what_is_short_and_where_that_begins() {
     l.switch(1, false);
     assert_eq!(overview(&l, usize::MAX).0.stuck[0].holds, 0);
 }
+
+/// An ore mine feeds a hearth over two belts with a junction between them, the first far slower than it could be.
+#[test]
+fn a_slow_belt_on_the_way_is_named() {
+    let mut l = Lab::hearth("water_wheel");
+    l.extractor(10, "mine_head_1", "iron_ore", 100).unwrap();
+    l.machine(11, "water_wheel");
+    l.shaft(12, (10, 2), (11, 0)).unwrap();
+    l.junction(13, "splitter").unwrap();
+    // The first belt carries one item in half a minute, the second is a usual one.
+    let slow = 20 * 30;
+    l.c.transports.iter_mut().filter(|t| t.id == "belt_1").for_each(|t| t.gap_ticks = slow);
+    l.any_belt(14, (10, 0), (13, 0), slow, slow).unwrap();
+    let kind = l.c.find_transport("belt_2").unwrap();
+    let gap = l.c.transport(kind).unwrap().gap_ticks;
+    let end = |e, port| PortRef { entity: EntityId(e), port };
+    l.change(SiteChange::AddBelt { entity: EntityId(15), kind, from: end(13, 1), to: end(1, 0), travel: gap, gap });
+    l.run(5 * 1200);
+    let why = l.f.why(&l.c, IT, &mut Default::default()).unwrap();
+    assert_eq!(why.beginning, ff_factory::Beginning::SlowPiece(EntityId(13)), "{why:?}");
+}

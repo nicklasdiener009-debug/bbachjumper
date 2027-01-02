@@ -109,7 +109,7 @@ impl World {
     fn cracked_walls(&self, around: &[RaidId], from: Pos) -> Vec<(EntityId, u8)> {
         let damaged = around.iter().flat_map(|raid| self.hours.raids.damaged_walls(*raid));
         let near = |(wall, damage)| {
-            let far = self.building.distance(&self.content, wall, from).filter(|far| *far <= CRACKS_MM)?;
+            let far = self.building.distance(&self.content, wall, from).filter(|far| *far <= self.far(CRACKS_MM))?;
             Some((far, wall, damage))
         };
         let mut near: Vec<(u64, EntityId, u64)> = damaged.filter_map(near).collect();

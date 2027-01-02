@@ -36,6 +36,10 @@ gauge_1 3 1 0 high 4
 model gauge
 model charcoal_clamp
 states banked burning drawn
+model machine_foot
+model machine_post
+model tier_mark_1
+model tier_mark_2
 ";
 
 struct Game {
@@ -205,6 +209,40 @@ fn goods_ride_through_a_hearth() {
     let belts = g.count(Kind::Belt, 0);
     g.send(PlayerCommand::Remove { entity: hearth });
     assert!(g.count(Kind::Machine, 3) == 0 && g.count(Kind::Belt, 0) < belts);
+}
+
+/// A hearth that is improved gets a post with a band by it, and it goes when the hearth goes.
+#[test]
+fn an_improved_machine_has_its_post() {
+    let mut content = content().unwrap();
+    content.machines.iter_mut().for_each(|m| {
+        m.power_w = 0;
+        let stage = m.stage;
+        m.tiers.iter_mut().for_each(|t| {
+            t.stage = stage;
+            t.build_cost.clear();
+            t.key_part = None;
+        });
+    });
+    let mut g = Game::with(content);
+    let hearth = g.machine("hearth", 4000);
+    let posts = |g: &Game| {
+        let of = |name: &str| MARKS.lines().filter_map(|l| l.strip_prefix("model ")).position(|m| m == name).unwrap();
+        let [one, two] = ["tier_mark_1", "tier_mark_2"].map(|n| g.count(Kind::Machine, of(n) as u32));
+        (one, two)
+    };
+    (0..60).for_each(|_| _ = g.frame());
+    assert_eq!(posts(&g), (0, 0));
+
+    g.send(PlayerCommand::Upgrade { entity: hearth });
+    (0..600).for_each(|_| _ = g.frame());
+    assert_eq!(posts(&g), (1, 0));
+    g.send(PlayerCommand::Upgrade { entity: hearth });
+    (0..600).for_each(|_| _ = g.frame());
+    assert_eq!(posts(&g), (0, 1));
+
+    g.send(PlayerCommand::Remove { entity: hearth });
+    assert_eq!(posts(&g), (0, 0));
 }
 
 /// Turns of the first shaft in a second, by its engine: 0 while nothing works.
@@ -569,4 +607,37 @@ fn a_placed_machine_builds_itself() {
     assert_eq!(rising(&g), 1);
     (0..400).for_each(|_| _ = g.frame());
     assert_eq!(rising(&g), 0);
+}
+
+/// A chest over uneven land stands on feet of the right height, and they go with it. On the land itself it has none.
+#[test]
+fn what_hangs_over_the_land_gets_feet() {
+    let mut g = Game::new();
+    let id = g.client.content().find_machine("chest").unwrap();
+    let me = g.client.me().pos;
+    let put = |g: &mut Game, east: i32, up: i32| {
+        let (x, z) = (me.x + east, me.z + 3000);
+        let pos = Pos::new(x, g.client.land().height(x, z) + up, z);
+        g.send(PlayerCommand::Place { kind: BuildKind::Machine { id }, pos, turn: QuarterTurn::new(0) }).unwrap()
+    };
+    let model = |name| MARKS.lines().filter(|l| l.starts_with("model ")).position(|l| l == format!("model {name}"));
+    let [foot, post] = ["machine_foot", "machine_post"].map(|name| model(name).unwrap() as u32);
+    put(&mut g, -3000, 0);
+    assert_eq!((g.count(Kind::Leg, foot), g.count(Kind::Leg, post)), (0, 0));
+    let low = put(&mut g, 0, 200);
+    let feet = g.client.feet_of(low);
+    assert_eq!((g.count(Kind::Leg, foot), g.count(Kind::Leg, post)), (feet.len(), 0));
+    assert!(!feet.is_empty());
+    let rows = g.rows.iter().filter(|(key, _)| key.0 == Kind::Leg as u32).flat_map(|(_, rows)| rows);
+    for (row, f) in rows.zip(&feet) {
+        assert!(
+            (row.at.y - f.at.y as f32 / 1000.0).abs() < 0.001 && (row.length * 250.0 - f.high_mm as f32).abs() < 0.1
+        );
+    }
+    let high = put(&mut g, 3000, 900);
+    assert_eq!(g.count(Kind::Leg, post), g.client.feet_of(high).len());
+    for entity in [low, high] {
+        g.send(PlayerCommand::Remove { entity });
+    }
+    assert_eq!((g.count(Kind::Leg, foot), g.count(Kind::Leg, post)), (0, 0));
 }

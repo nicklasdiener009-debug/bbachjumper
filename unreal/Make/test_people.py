@@ -180,6 +180,38 @@ class People(unittest.TestCase):
             found = re.search(rf"\b{name} = (-?[0-9.]+)f?[,;]", code)
             self.assertEqual(float(found.group(1)), rules[f"fight_arms_{key}"] / part, name)
 
+    def test_every_spade_and_sickle_is_known_by_its_name(self):
+        """The drawing tells digging and reaping apart by the end of the item's name, see FFDoings.h."""
+        kinds = {}
+        for file in (UNREAL.parent / "content/data/items").glob("*.json"):
+            told = json.loads(file.read_text())
+            for item in told if isinstance(told, list) else told["items"]:
+                kinds[item["id"]] = (item.get("tool") or {}).get("kind")
+        for kind in ("spade", "sickle"):
+            named = {name for name in kinds if name.endswith("_" + kind)}
+            self.assertEqual(named, {name for name, is_ in kinds.items() if is_ == kind})
+            self.assertTrue(named)
+
+    def test_knocked_down_and_joined(self):
+        measured = self.measured("grapple")
+        self.assertLess(measured["most"], 0.25)       # no hand jumps from one doing to the next
+        self.assertGreater(measured["reach"], 0.2)    # who is held has hands on the other one
+        self.assertGreater(measured["covers"], -0.2)  # forearms before the head
+
+    def test_ducking_kicking_and_shoving(self):
+        measured = self.measured("kick")
+        self.assertGreater(measured["down"], 0.25)    # the head goes down
+        self.assertGreater(measured["aside"], 0.08)   # left and right are apart
+        self.assertGreater(measured["foot"], 0.6)     # the kick is up
+        self.assertGreater(measured["ahead"], 0.4)    # and out
+        self.assertGreater(measured["hands"], 0.35)   # both hands out
+
+    def test_the_next_arrow_is_taken(self):
+        measured = self.measured("loose")
+        self.assertLess(measured["low"], 1.2)                  # down to the quiver
+        self.assertGreater(measured["up"], measured["low"] + 0.15)  # and back up
+        self.assertLess(measured["most"], 0.2)                 # without a jump
+
     def test_a_long_walk(self):
         """Starts, stops, curves, sideways, back, work, a load and a leap."""
         for rate in (30, 60, 144):

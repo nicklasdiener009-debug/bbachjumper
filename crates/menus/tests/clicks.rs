@@ -44,6 +44,20 @@ impl Door for Sample {
             return json!({"machine": id, "signal": {"on": true, "set": set, "sets": sets, "item": "iron_ore",
                 "choices": ["iron_ore", "plank"], "inputs": rows, "outputs": rows}});
         }
+        if q["ask"] == "network" && q["entity"] == 106 {
+            let thing = |e: u32, id: &str| json!({"entity": e, "kind": "machine", "id": id, "m": 4.0, "eighth": 2});
+            let mut engine = thing(101, "wood_engine");
+            let mut works = thing(106, "bloomery");
+            for (key, value) in [("gives_kw", 15), ("could_kw", 15), ("fire_pct", 100), ("lasts_s", 240)] {
+                engine[key] = json!(value);
+            }
+            (works["asks_kw"], works["most_kw"]) = (json!(20), json!(20));
+            return json!({"state": "short", "made_kw": 15, "stored_kw": 0, "asked_kw": 20, "most_kw": 20,
+                "free_kw": -5, "free_at_most_kw": -5, "strained_s": 10, "breaks_after_s": 60, "fuel_s": 240,
+                "most_charge_kj": 0, "all_drives": 1, "all_loads": 3, "working": 1, "drives": [engine],
+                "loads": [works, {"entity": 77, "asks_kw": 0, "most_kw": 5}], "newest": thing(106, "bloomery"),
+                "open": [], "slip": null, "joined": null});
+        }
         let own = q["ask"].as_str().and_then(|a| self.1.get(a));
         own.cloned().unwrap_or_else(|| self.0.ask(q))
     }
@@ -289,6 +303,40 @@ fn a_recipe_a_part_and_the_switch() {
     assert_eq!(p.machine(106)["on"], false);
     p.click("Close");
     assert!(!p.menus.is_open());
+}
+
+#[test]
+fn a_machine_shows_its_flow_and_the_recipes_again() {
+    let mut p = Player::new();
+    p.door.0.game.machines.iter_mut().find(|m| m.entity == 106).unwrap().worked = Some(50);
+    p.open(Screen::Machine(106));
+    // All the sides have room before the switch.
+    let (last, switch) = (p.menus.place_of("Refine").unwrap(), p.menus.place_of("Switch off").unwrap());
+    assert!(last.right() < switch.left(), "{last} {switch}");
+    p.click("Flow");
+    let flows = p.machine(106)["flows"].clone();
+    let n = |v: &Value| v.as_f64().unwrap();
+    assert_eq!(n(&flows["outputs"][0]["measured"]) * 2.0, n(&flows["outputs"][0]["rated"]), "{flows}");
+    assert!(p.menus.place_of("Steel Bar: about").is_some());
+    p.click("Flow");
+    assert!(p.menus.place_of("Steel Bar: about").is_none());
+}
+
+#[test]
+fn the_power_page_tells_what_is_lacking_and_leads_to_the_engine() {
+    let mut p = Player::new();
+    p.open(Screen::Machine(106));
+    p.click("Power");
+    assert!(p.menus.place_of("Too little force").is_none(), "a headline is only read");
+    for words in ["Made now: 15", "Lacking now: 5", "Something out of sight", "Wood Fire Engine, 4 m east: gives 15"] {
+        assert!(p.menus.place_of(words).is_some(), "{words}");
+    }
+    p.click("Back to the machine");
+    assert!(p.menus.place_of("Made now: 15").is_none());
+    p.click("Power");
+    p.click("Wood Fire Engine, 4 m east: gives 15");
+    p.rest();
+    assert!(p.menus.place_of("Made now: 15").is_none(), "the engine's own window");
 }
 
 #[test]
@@ -751,6 +799,26 @@ fn a_new_player_starts_a_world() {
 }
 
 #[test]
+fn into_a_private_world_one_is_invited_by_name() {
+    let mut p = Player::new();
+    p.door.1.insert(
+        "invite",
+        json!({"mine": true, "private": true, "friends": true, "line": "", "people": [
+            {"name": "Ada", "me": true, "online": true, "team": 0},
+            {"name": "Bo", "online": true, "team": 0, "store": true, "dismantle": false, "trade": false},
+        ], "invited": [{"name": "Cy", "line": "here#1", "hours_left": 3.5}]}),
+    );
+    p.open(Screen::Friends);
+    assert!(p.menus.place_of("Invite only, home protected").is_some() || p.menus.place_of("Their name").is_some());
+    p.click("Their name");
+    p.frame(vec![Event::Text("Dee".into())]);
+    p.click("May trade");
+    p.click("Make the invitation");
+    assert!(p.menus.place_of("Cy, 4 h left").is_some() || p.menus.place_of("Copy").is_some());
+    p.click("Call off");
+}
+
+#[test]
 fn a_private_world_is_begun_resumed_and_joined() {
     // Somebody new finds no old one there, and begins alone.
     let mut p = at_the_start(false);
@@ -1037,6 +1105,11 @@ fn the_map_moves_zooms_and_finds() {
 #[test]
 fn everything_stays_in_sight_at_every_size_of_text() {
     let mut p = Player::new();
+    p.door.1.insert("works", json!({"bag": [], "works": [{"work": 0, "stage": 0, "stages": 3, "goods": []}]}));
+    p.door.1.insert(
+        "invite",
+        json!({"mine": true, "private": true, "friends": true, "line": "x", "people": [], "invited": []}),
+    );
     for (size, text) in [([1280, 720], 115), ([1280, 720], 80), ([1024, 768], 115), ([2560, 1080], 115)] {
         p.size = size;
         p.menus.settings.insert("text".into(), json!(text));
@@ -1057,6 +1130,9 @@ fn everything_stays_in_sight_at_every_size_of_text() {
             (Screen::Team, vec!["Close", "Maker's mark 12"]),
             (Screen::Notebook, vec!["Close"]),
             (Screen::Overview, vec!["Close", "Iron Ore", "Horse Mill"]),
+            (Screen::Contract, vec!["Close", "Order", "Public works"]),
+            (Screen::Friends, vec!["Close", "Copy an invitation", "Their name", "May trade", "Ends after a day"]),
+            (Screen::Machine(106), vec!["Close", "Switch off", "Flow", "Refine"]),
         ] {
             p.open(screen);
             let points = p.menus.points();
@@ -1288,6 +1364,24 @@ fn a_plan_kept_on_the_screen_stays_during_play() {
     p.menus.close();
     p.rest();
     assert!(p.frame(vec![]) < with, "the list is gone from the screen");
+}
+
+#[test]
+fn a_public_work_is_given_what_one_carries() {
+    let mut p = Player::new();
+    p.door.1.insert(
+        "works",
+        json!({"bag": [{"item": "plank", "amount": 30}], "works": [
+            {"work": 0, "stage": 0, "stages": 3, "goods": [{"item": "plank", "need": 40, "have": 25, "pay": 1.2}]},
+            {"work": 3, "stage": 2, "stages": 2, "goods": []},
+        ]}),
+    );
+    p.open(Screen::Contract);
+    p.click("Public works");
+    assert!(p.menus.place_of("Plank: 25 of 40 · 1.2 coins each").is_some());
+    assert!(p.menus.place_of("Give 15 Plank").is_some(), "only what still fits");
+    p.click("Order");
+    assert!(p.menus.place_of("Plank: 25 of 40").is_none());
 }
 
 #[test]
@@ -1888,8 +1982,9 @@ fn a_bench_recipe_is_made_only_where_its_bench_is_near() {
         let mut p = Player::new();
         let mut bag = p.door.ask(&json!({"ask": "bag"}));
         let all = bag["by_hand"].as_array_mut().unwrap();
-        all.retain(|r| r["recipe"] == "peg");
+        all.retain(|r| r["recipe"] == "nail");
         all[0]["near"] = json!(near);
+        (all[0]["room"], all[0]["times"]) = (json!(true), json!(3)); // whatever else the bag of the sample holds
         p.door.1.insert("bag", bag);
         p.open(Screen::Craft);
         assert_eq!(p.menus.place_of("Craft ").is_some(), near);

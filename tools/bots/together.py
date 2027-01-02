@@ -20,7 +20,8 @@ from pathlib import Path
 from real import ROOT, BadLine, Broken, RealClient, Server, build
 
 COSTS = {"mine_head_1": {"plank": 6}, "horse_mill": {"plank": 6}, "chest": {"plank": 4}, "hearth": {"iron_bar": 4},
-         "belt_1": {"plank": 1}, "shaft_1": {"plank": 1}, "plank_floor": {"plank": 2}}
+         "belt_1": {"plank": 1}, "shaft_1": {"plank": 1}, "plank_floor": {"plank": 2},
+         "clay_hearth": {"iron_ore": 2}}
 
 
 def hurried(folder):
@@ -122,8 +123,11 @@ def story(server, anna, bert, say):
     anna.ask(walk=[oak["pos"][0], oak["pos"][2]], near=3000)
     bert.go([x, z - 12000], 1000)
     bert.go([x, z], 3000)
-    gather(bert, ore, "iron_ore", 12)
+    gather(bert, ore, "iron_ore", 14)
+    bert.go([x + 9000, z + 4000], 500)                     # bars are made by hand only at a clay hearth
+    bert.do("Place", machine="clay_hearth", pos=[x + 11000, y, z + 5000], turn=0)
     craft(bert, "iron_bar", 4, 8)
+    bert.go([x, z], 3000)                                  # back to where the line goes up
     anna.until(lambda s: s["arrived"], 60, "oaks")
     gather(anna, oak, "oak_log", 10)
     craft(anna, "plank", 4, 80)
@@ -190,7 +194,7 @@ def story(server, anna, bert, say):
     say("the line makes iron bars, and both compute the same factory as the server")
     for who in (anna, bert):
         kinds = sorted(t["kind"] for t in who.look()["things"].values())
-        need(kinds == ["belt_1", "belt_1", "chest", "hearth", "horse_mill", "mine_head_1", "shaft_1", "shaft_1"],
+        need(kinds == ["belt_1", "belt_1", "chest", "clay_hearth", "hearth", "horse_mill", "mine_head_1", "shaft_1", "shaft_1"],
              f"{who.name} sees {kinds}: something is missing or was built twice")
     floors(anna, bert, [x + 2000, y, z + 11000])
     say("both see each other's floors, stand on them, and two wishes for one place gave one floor")

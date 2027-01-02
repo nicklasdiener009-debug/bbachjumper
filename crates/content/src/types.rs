@@ -26,6 +26,8 @@ pub struct Item {
     pub felled: BTreeMap<String, u16>,
     /// What the market pays for one piece; 0 = it doesn't take this.
     pub value: u32,
+    /// Grams per piece; 0 for liquids and gases.
+    pub weight_g: u32,
     pub tool: Option<Tool>,
     pub by_tool: Option<ByTool>,
 }
@@ -135,6 +137,8 @@ pub enum Source {
     Water,
     Wind,
     Animal,
+    /// Gives force only while somebody holds it.
+    Hand,
 }
 
 #[derive(Clone, Debug)]
@@ -247,6 +251,9 @@ pub struct Flood {
 #[derive(Clone, Debug)]
 pub struct Machine {
     pub id: String,
+    /// What stops a walking body, as (low, high) from the middle of the floor. Empty: the whole
+    /// size does. Room for building, reach and everything else take the whole size.
+    pub walk: Vec<(Pos, Pos)>,
     pub kind: MachineKind,
     pub stage: StageId,
     /// Millimetres.
@@ -283,6 +290,8 @@ pub struct Machine {
     pub gives_for_worth: Option<ItemId>,
     /// A table: the hungry and thirsty of its team take servings out of it by themselves.
     pub serves: bool,
+    /// A chest: what somebody of its team makes by hand near it takes what the bag lacks out of it.
+    pub for_hands: bool,
     /// How many recipes it works through in turn; 0 or 1: one recipe. A machine that saves
     /// already hold must keep having it or not: the save says more for one that has it.
     pub pattern: u8,
@@ -451,6 +460,8 @@ pub struct Unlock {
     pub id: String,
     pub stage: StageId,
     pub how: How,
+    /// What the step is about (`metal`, `moving`, ...), for sorting the research road. Empty in made-up content.
+    pub subject: String,
     pub order: u32,
     pub cost: Amounts,
     pub needs: Vec<UnlockId>,

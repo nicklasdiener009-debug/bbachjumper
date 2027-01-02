@@ -102,7 +102,8 @@ impl World {
     fn aid_machine(&mut self, entity: EntityId, fields: [Option<MachineId>; 2]) {
         self.set_beside(entity, fields);
         let Some(site) = self.building.get(entity).map(|b| b.site) else { return };
-        if let Some(had) = self.factory.water(&self.content, entity) {
+        // Of a hand crank the same number says who holds it: no river changes that.
+        if let Some(had) = self.factory.water(&self.content, entity).filter(|_| !self.is_crank(entity)) {
             let percent = self.water_at(entity);
             if had != percent {
                 self.change(site, SiteChange::Flow { entity, percent });

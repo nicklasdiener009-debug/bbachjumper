@@ -82,6 +82,11 @@ impl World {
                 continue;
             };
             let Some((go, amount)) = weigh(&content, house.slots, gift, worth, &view.inside) else { continue };
+            // A limit on the gift may leave it no room: then the goods stay as they are.
+            let had: u32 = view.inside.iter().filter(|s| s.item == gift).map(|s| s.amount).sum();
+            if self.factory.limit(entity, gift).is_some_and(|l| had.saturating_add(amount) > l) {
+                continue;
+            }
             for (item, amount) in &go {
                 self.change(site, SiteChange::Take { entity, item: *item, amount: *amount });
             }

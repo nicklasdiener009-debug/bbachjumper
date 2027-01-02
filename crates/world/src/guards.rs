@@ -283,10 +283,10 @@ impl World {
 
     /// Nothing solid between the eyes of the two.
     pub(crate) fn sees(&self, from: Pos, to: Pos) -> bool {
-        let steps = (flat(from, to) / 400).max(1) as i64;
+        let steps = (flat(from, to) / self.far(400)).max(1) as i64;
         let part = |a: i32, b: i32, n: i64| (i64::from(a) + (i64::from(b) - i64::from(a)) * n / steps) as i32;
         (1..steps).all(|n| {
-            let at = Pos::new(part(from.x, to.x, n), part(from.y, to.y, n) + 1500, part(from.z, to.z, n));
+            let at = Pos::new(part(from.x, to.x, n), part(from.y, to.y, n) + self.far(1500), part(from.z, to.z, n));
             let eye = Box3 { low: at, high: Pos::new(at.x + 1, at.y + 1, at.z + 1) };
             let mut free = true;
             self.cleared().solids(&eye, &mut |b| free &= !eye.overlaps(b));
@@ -298,8 +298,9 @@ impl World {
     /// than usual when `angry`.
     pub(crate) fn alert(&mut self, from: Pos, at: Pos, far: u64, most: usize, angry: bool) {
         let step = self.step;
+        let up = 2 * self.far(UP_MM);
         let Some(e) = &mut self.expedition else { return };
-        let idle = |g: &Guard| g.after.is_none() && g.pos.y.abs_diff(from.y) <= 2 * UP_MM && flat(g.pos, from) <= far;
+        let idle = |g: &Guard| g.after.is_none() && g.pos.y.abs_diff(from.y) <= up && flat(g.pos, from) <= far;
         let mut near: Vec<_> =
             e.guards.iter().filter(|(_, g)| idle(g)).map(|(id, g)| (flat(g.pos, from), *id)).collect();
         near.sort_unstable();
@@ -325,9 +326,9 @@ impl World {
     fn everybody_inside(&self) -> Vec<Inside> {
         let Some(e) = &self.expedition else { return vec![] };
         let (runs, walks, fights) = (
-            self.number("expedition_guard_hears_run_mm", 11_000),
-            self.number("expedition_guard_hears_walk_mm", 4000),
-            self.number("expedition_guard_hears_fight_mm", 18_000),
+            self.length("expedition_guard_hears_run_mm", 11_000),
+            self.length("expedition_guard_hears_walk_mm", 4000),
+            self.length("expedition_guard_hears_fight_mm", 18_000),
         );
         let creeps = self.number("creep_notice_pct", 55);
         let there = self.players.all().filter(|(id, p)| !p.put_away && e.round.pocket(*id).is_some());
@@ -365,10 +366,10 @@ impl World {
         }
         let inside = self.everybody_inside();
         let n = Numbers {
-            notice: self.number("expedition_guard_notice_mm", 14_000),
+            notice: self.length("expedition_guard_notice_mm", 14_000),
             more: self.number("expedition_danger_notice_pct", 20),
-            leash: self.number("expedition_guard_leash_mm", 40_000),
-            call: self.number("expedition_guard_call_mm", 25_000),
+            leash: self.length("expedition_guard_leash_mm", 40_000),
+            call: self.length("expedition_guard_call_mm", 25_000),
             crowd: self.number("expedition_guard_crowd", 8) as usize,
         };
         let guards: Vec<PlayerId> = e.guards.keys().copied().collect();
@@ -413,23 +414,24 @@ impl World {
         };
         // whoever is at its post stays there when enough others are up, but for somebody right beside it
         let rests = g.after.is_none() && m.lead.is_none() && step >= m.loose;
-        let enough = |p: &Inside| rests && flat(g.pos, p.pos) > FEEL_MM && self.guards_up(p.pos, n.call) >= n.crowd;
+        let enough =
+            |p: &Inside| rests && flat(g.pos, p.pos) > self.far(FEEL_MM) && self.guards_up(p.pos, n.call) >= n.crowd;
         let sees = |p: &&Inside| {
             let (away, mine) = (flat(g.pos, p.pos), g.after == Some(p.id));
             let far = n.notice * (100 + n.more * p.danger) / 100 * if mine { 200 } else { p.seen } / 100;
             let ahead = between(towards(g.pos, p.pos), g.turn).unsigned_abs() < 14_000;
             leashed(p.pos)
-                && p.pos.y.abs_diff(g.pos.y) <= UP_MM
+                && p.pos.y.abs_diff(g.pos.y) <= self.far(UP_MM)
                 && away <= far
-                && (mine || ahead || away <= FEEL_MM * p.seen / 100)
+                && (mine || ahead || away <= self.far(FEEL_MM) * p.seen / 100)
                 && !enough(p)
-                && (away <= FEEL_MM || !self.in_smoke(p.pos))
+                && (away <= self.far(FEEL_MM) || !self.in_smoke(p.pos))
                 && self.sees(g.pos, p.pos)
         };
         // the nearest, but not all after the same one, and nobody changes their mind for a step or two
         let weight = |p: &&Inside| {
-            let held = if g.after == Some(p.id) { 0 } else { 2500 };
-            (flat(g.pos, p.pos) + 2000 * others(p.id) + held, p.id)
+            let held = if g.after == Some(p.id) { 0 } else { self.far(2500) };
+            (flat(g.pos, p.pos) + self.far(2000) * others(p.id) + held, p.id)
         };
         let mut after = g.after;
         let mut calls = None;
@@ -449,7 +451,10 @@ impl World {
         } else if let Some(p) = inside
             .iter()
             .filter(|p| {
-                p.pos.y.abs_diff(g.pos.y) <= 2 * UP_MM && flat(g.pos, p.pos) <= p.noise && leashed(p.pos) && !enough(p)
+                p.pos.y.abs_diff(g.pos.y) <= 2 * self.far(UP_MM)
+                    && flat(g.pos, p.pos) <= p.noise
+                    && leashed(p.pos)
+                    && !enough(p)
             })
             .min_by_key(|p| (flat(g.pos, p.pos), p.id))
         {
@@ -469,7 +474,7 @@ impl World {
         }
         m.waits = after.is_some_and(|t| {
             let at = inside.iter().find(|p| p.id == t).map(|p| p.pos);
-            let near = |at: Pos| inside.iter().filter(|p| flat(p.pos, at) <= ALONE_MM).count();
+            let near = |at: Pos| inside.iter().filter(|p| flat(p.pos, at) <= self.far(ALONE_MM)).count();
             at.is_some_and(|at| self.goes_round(id, t, at, near(at).min(STRIKERS)))
         });
         self.keep_guard(id, after, m);
@@ -491,7 +496,7 @@ impl World {
         let Some(e) = &self.expedition else { return false };
         let waits = |id: &PlayerId| e.alarm.minds.get(id).is_some_and(|m| m.waits);
         // whoever is at them stays, unless another one is clearly nearer
-        let turn = |id: &PlayerId, g: &Guard| (flat(g.pos, at) + if waits(id) { 1500 } else { 0 }, *id);
+        let turn = |id: &PlayerId, g: &Guard| (flat(g.pos, at) + if waits(id) { self.far(1500) } else { 0 }, *id);
         let Some(mine) = e.guards.get(&id).map(|g| turn(&id, g)) else { return false };
         let strike = |(other, g): &(&PlayerId, &Guard)| {
             g.after == Some(target)
@@ -510,7 +515,7 @@ impl World {
         let goal = target.or(m.lead).unwrap_or(g.home);
         let calm = target.is_none() && m.lead.is_none();
         let walks = crate::wagons::crew_of(id).is_some();
-        if calm && flat(g.pos, g.home) <= if walks { crate::wagons::BESIDE_MM } else { 600 } {
+        if calm && flat(g.pos, g.home) <= self.far(if walks { crate::wagons::BESIDE_MM } else { 600 }) {
             if armed {
                 self.guard_rests(id);
                 // whatever it had begun it breaks off, or it could never put the sword away
@@ -557,7 +562,7 @@ impl World {
         if target.is_some() && hurt && !m.fled && kind.falls_back() && me.phase == ff_combat::FREE {
             m.fled = true;
             // alone at its post there is nowhere to go
-            if others() || look && flat(g.pos, g.home) > 3000 {
+            if others() || look && flat(g.pos, g.home) > self.far(3000) {
                 m.back = self.step + 5 * STEPS_PER_SECOND;
             }
             self.keep_guard(id, g.after, m.clone());
@@ -575,29 +580,29 @@ impl World {
                 m.way = self.way(g.pos, goal);
             }
         }
-        while m.way.first().is_some_and(|corner| flat(*corner, g.pos) < 350) {
+        while m.way.first().is_some_and(|corner| flat(*corner, g.pos) < self.far(350)) {
             m.way.remove(0);
         }
         let straight = m.way.is_empty();
         let next = m.way.first().copied().unwrap_or(goal);
         self.keep_guard(id, g.after, m.clone());
 
-        let (keeps, strikes_from) = kind.reach();
+        let (keeps, strikes_from) = (self.far(kind.reach().0), self.far(kind.reach().1));
         let to_them = towards(g.pos, goal);
-        let near = target.is_some() && away <= 2 * ROUND_MM.max(strikes_from);
+        let near = target.is_some() && away <= 2 * self.far(ROUND_MM).max(strikes_from);
         let looks = if near && straight { to_them } else { towards(g.pos, next) };
         // to the left or to the right of them, for a few seconds each
         let sideways = if draw(id, self.step / (3 * STEPS_PER_SECOND)).is_multiple_of(2) { 16_384 } else { 49_152 };
         let ahead = towards(g.pos, next);
         let tired = me.stamina < BREATH;
         let after_blow = kind == Kind::Skirmisher && me.phase == ff_combat::RECOVER;
-        let keeps = if m.waits || tired { ROUND_MM } else { keeps };
+        let keeps = if m.waits || tired { self.far(ROUND_MM) } else { keeps };
         let walk = match target {
-            None => (away > 300).then_some(ahead),
+            None => (away > self.far(300)).then_some(ahead),
             Some(_) if !straight => Some(ahead),
             Some(_) if back || after_blow => Some(to_them.wrapping_add(32_768)),
-            Some(_) if away > keeps + 600 => Some(ahead),
-            Some(_) if away + 400 < keeps => Some(to_them.wrapping_add(32_768)),
+            Some(_) if away > keeps + self.far(600) => Some(ahead),
+            Some(_) if away + self.far(400) < keeps => Some(to_them.wrapping_add(32_768)),
             Some(_) if m.waits || kind == Kind::Archer => Some(to_them.wrapping_add(sideways)),
             Some(_) if away > keeps => Some(ahead),
             Some(_) => None,
@@ -619,15 +624,21 @@ impl World {
         pos: Pos,
         goal: Pos,
     ) -> ((i32, i32), u8, i8) {
-        use ff_combat::{BRACE, FREE, OPEN, POWER, RECOVER, SWING, WIND};
+        use ff_combat::{BRACE, DODGE, FREE, HOLD, OPEN, POWER, RECOVER, SWING, WIND};
         let own = |what: &str, else_: u64| self.number(&format!("expedition_{}_{what}", h.kind.name()), else_);
         let every = own("strike_every_steps", 150).max(30);
         let clock = self.step + u64::from(h.id.0 % 64) * 17;
         let winding = me.phase == WIND;
+        if me.phase == HOLD {
+            // it braces, strikes, and the better ones get out of it
+            let frees = matches!(h.kind, Kind::Captain | Kind::Sentinel) || clock.is_multiple_of(3);
+            let does = [BRACE, POWER, if frees { DODGE } else { POWER }][(clock / 40 % 3) as usize];
+            return ((0, 0), does, 0);
+        }
         if h.kind == Kind::Archer {
-            let up = i64::from(goal.y) - i64::from(pos.y) - 400;
-            let flies = h.away as i64 * 1000 / self.fights.rules().bow.speed_mm_s.max(1);
-            let drop = self.fights.rules().bow.drop_mm_s2 * flies / 1000 * flies / 2000;
+            let up = i64::from(goal.y) - i64::from(pos.y) - self.far(400);
+            let flies = h.away as i64 * 1000 / self.far(self.fights.rules().bow.speed_mm_s.max(1));
+            let drop = self.far(self.fights.rules().bow.drop_mm_s2) * flies / 1000 * flies / 2000;
             let pitch = maths::atan2(up + drop, (h.away as i64).max(1)) as i32;
             // drawn, it waits for a free line
             let drawn = winding && me.t >= -me.spent;
@@ -662,7 +673,7 @@ impl World {
         }
         // Somebody is striking at it: in some stretches of two seconds it is watchful enough to hold against that.
         let watchful = (self.step / (2 * STEPS_PER_SECOND) + u64::from(h.id.0)) * 7 % 10 < own("blocks_of_ten", 4);
-        let coming = there.filter(|f| !f.bare && matches!(f.phase, WIND | SWING) && h.away <= 3000);
+        let coming = there.filter(|f| !f.bare && matches!(f.phase, WIND | SWING) && h.away <= self.far(3000));
         if let Some(f) = coming.filter(|_| watchful && me.phase == FREE) {
             return (against(f.side), BRACE, 0);
         }
@@ -682,7 +693,7 @@ impl World {
             let phase = self.fights.fighter(other).map(|f| f.phase);
             wants || matches!(phase, Some(ff_combat::WIND | ff_combat::SWING))
         };
-        let mut near = self.guards().filter(|(other, pos, _)| *other != id && flat(*pos, at) <= ROUND_MM);
+        let mut near = self.guards().filter(|(other, pos, _)| *other != id && flat(*pos, at) <= self.far(ROUND_MM));
         near.any(|(other, ..)| self.guard_kind(other) != Kind::Archer && strikes(other))
     }
 
@@ -693,7 +704,7 @@ impl World {
             let away = flat(from, at);
             // where the line is at that distance
             let on = |a: i32, b: i32| (i64::from(a) + (i64::from(b) - i64::from(a)) * away as i64 / long as i64) as i32;
-            other != id && away < long && flat(at, Pos::new(on(from.x, to.x), at.y, on(from.z, to.z))) < 600
+            other != id && away < long && flat(at, Pos::new(on(from.x, to.x), at.y, on(from.z, to.z))) < self.far(600)
         })
     }
 }

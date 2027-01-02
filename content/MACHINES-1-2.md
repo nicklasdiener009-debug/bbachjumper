@@ -4,6 +4,21 @@ Made by `guide.py`. The same list as data: `extra/machines_1_2.json`.
 
 Sizes and positions are in cm: x east, y up, z north, measured from the middle of the machine's floor. Goods come in on the south side and leave on the north side; turning force comes in on the west or the east side and passes through, so one shaft can drive a row of machines. Every opening sits on a 50 cm grid. Parts that need a supply add an opening on the east side.
 
+## Work Bench (`work_bench`)
+
+special, stage 1, 200 wide, 100 high, 100 deep.
+
+
+## Clay Hearth (`clay_hearth`)
+
+special, stage 1, 200 wide, 150 high, 200 deep.
+
+
+## Camp Chest (`camp_chest`)
+
+storage, stage 1, 100 wide, 100 high, 100 deep.
+
+
 ## Smelting Hearth (`hearth`)
 
 crafter, stage 1, 600 wide, 700 high, 500 deep.
@@ -184,6 +199,15 @@ generator, stage 1, 1000 wide, 500 high, 1000 deep.
 | drive | shaft | out | -500, 150, 0 | west |
 
 - Slot **works**, on the plain machine: choke_plate, forced_draught
+
+## Hand Crank (`hand_crank`)
+
+generator, stage 1, 200 wide, 200 high, 200 deep.
+
+| Port | Kind | Flow | Position x, y, z | Faces |
+|---|---|---|---|---|
+| drive | shaft | out | -100, 100, 0 | west |
+
 
 ## Wood Fire Engine (`wood_engine`)
 
@@ -566,6 +590,16 @@ storage, stage 2, 600 wide, 600 high, 600 deep.
 |---|---|---|---|---|
 | pipe_in_1 | pipe | in | -150, 250, -300 | south |
 | pipe_out_1 | pipe | out | -150, 250, 300 | north |
+
+
+## Flywheel (`flywheel`)
+
+power_storage, stage 2, 300 wide, 300 high, 200 deep.
+
+| Port | Kind | Flow | Position x, y, z | Faces |
+|---|---|---|---|---|
+| feed | shaft | in | 150, 150, 0 | east |
+| drive | shaft | out | -150, 150, 0 | west |
 
 
 ## Millpond Wheel (`millpond_wheel`)

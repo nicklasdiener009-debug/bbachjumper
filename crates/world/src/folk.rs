@@ -101,7 +101,7 @@ impl World {
         let mut eaters = vec![who.id];
         if self.able(who.id, Ability::ShareFare) {
             let Some((drink, until)) = self.fare_until(who.id, item) else { return Ok(()) };
-            for mate in self.mates_near(who.team, who.pos, self.number_of(who.id, "skill_share_mm", 0)) {
+            for mate in self.mates_near(who.team, who.pos, self.own_length(who.id, "skill_share_mm", 0)) {
                 let had = self.folk.get(&mate).and_then(|f| if drink { f.drink } else { f.meal });
                 // nobody loses what they chose themselves
                 if had.is_none_or(|had| had.0 == item && had.1 < until || self.fare_left(Some(had)) == 0) {
@@ -172,12 +172,12 @@ impl World {
         }
         let helpers = self.helpers();
         let all = self.players.all();
-        all.map(|(id, p)| (id, self.knack(id).heal_pct * helped(&helpers, id, p) / 100)).collect()
+        all.map(|(id, p)| (id, self.knack(id).heal_pct * helped(self.far(NEAR_MM), &helpers, id, p) / 100)).collect()
     }
 
     /// How fast a treatment of this player goes, in percent, with a surgeon of the team close by.
     pub(crate) fn tended_pct(&self, player: PlayerId) -> u32 {
-        self.players.get(player).map_or(100, |p| helped(&self.helpers(), player, p))
+        self.players.get(player).map_or(100, |p| helped(self.far(NEAR_MM), &self.helpers(), player, p))
     }
 
     /// What the walls of a team bear more because one of these stands by.
@@ -208,9 +208,9 @@ impl World {
     }
 }
 
-fn helped(helpers: &[(PlayerId, &ff_players::Player, u32)], id: PlayerId, p: &ff_players::Player) -> u32 {
+fn helped(far: i64, helpers: &[(PlayerId, &ff_players::Player, u32)], id: PlayerId, p: &ff_players::Player) -> u32 {
     let near = |(helper, h, _): &&(PlayerId, &ff_players::Player, u32)| {
-        *helper != id && h.team == p.team && within(h.pos, p.pos, NEAR_MM)
+        *helper != id && h.team == p.team && within(h.pos, p.pos, far)
     };
     helpers.iter().filter(near).map(|(.., tend)| *tend).max().unwrap_or(100)
 }
