@@ -18,8 +18,16 @@ const GROWS_EVERY: u64 = 4;
 #[derive(Default)]
 pub(crate) struct SkinsTold(BTreeMap<EntityId, Told>);
 
+type About = (usize, usize, usize, (i32, i32));
+
+fn about(cover: &Cover) -> About {
+    (cover.squares.len(), cover.hidden.len(), cover.bare.len(), cover.passage)
+}
+
 struct Told {
     cover: Cover,
+    /// What of it is quickly compared each step, so that a change is told at once.
+    about: About,
     door: Option<(i32, i32)>,
     now: SkinNow,
     grown: u32,
@@ -124,7 +132,12 @@ impl SkinsTold {
             return out;
         }
         // Shapes and who is near change seldom: looked at once a second.
-        let look = first || step.is_multiple_of(STEPS_PER_SECOND);
+        // A changed skin or door is looked at at once.
+        let changed = self.0.iter().any(|(&loom, told)| {
+            weaves.get(&loom).is_some_and(|w| about(&w.cover) != told.about)
+                || place(loom).is_some_and(|(_, _, door)| door != told.door)
+        });
+        let look = first || changed || step.is_multiple_of(STEPS_PER_SECOND);
         if look {
             for (&loom, w) in weaves {
                 if !near(&w.cover, me, sight as i64) {
@@ -141,7 +154,7 @@ impl SkinsTold {
                 out.extend(messages);
                 let (now, grown) = how_far(w);
                 out.push(ServerMessage::CoverPart { loom, now, grown });
-                self.0.insert(loom, Told { cover: w.cover.clone(), door, now, grown });
+                self.0.insert(loom, Told { cover: w.cover.clone(), about: about(&w.cover), door, now, grown });
             }
         }
         let often = step.is_multiple_of(GROWS_EVERY);

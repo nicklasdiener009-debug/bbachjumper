@@ -689,7 +689,7 @@ impl Online {
                 }
                 view.land = land;
                 // Every skin that stands is told again.
-                view.covers = Default::default();
+                view.covers.clear();
                 (view.player, view.team) = (Some(player), team);
                 view.join_code(code);
                 self.come_in(view, step, done, same_run);

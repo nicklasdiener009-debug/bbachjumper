@@ -5,7 +5,7 @@ use ff_animals::{Gait, Limits, Reins};
 use ff_api::{BodySize, Box3, EntityId, Solids};
 use ff_base::{Pos, STEPS_PER_SECOND};
 use ff_building::Building;
-use ff_building::{Above, Skins, Walks};
+use ff_building::{Above, Walks};
 use ff_content::Knack;
 use ff_players::{crawl, walk, Input, Motion};
 use ff_terrain::{Cleared, Map};
@@ -68,7 +68,7 @@ pub struct Around<'a> {
     pub land: Cleared<'a>,
     pub building: &'a Building,
     /// The skins that are walls to this body.
-    pub skins: Option<&'a Skins>,
+    pub skins: Option<&'a dyn Solids>,
     pub body: Box3,
 }
 
@@ -212,7 +212,12 @@ impl Walker {
         let on_foot = self.riding.is_none() && self.crawls.is_none();
         let small = on_foot && land.map.scale() > 1 && self.factor(land.map) == 1;
         let walks = covers.walks(self.pos, ff_api::Ground::floor(land.map, self.pos), small);
-        let skins = (walks == Walks::Against).then(|| covers.skins());
+        // A clockwork spider under a skin goes on under it, and meets the others as walls.
+        let outside = covers.skins().from(self.pos);
+        let skins: Option<&dyn Solids> = match self.crawls {
+            Some(_) => Some(&outside),
+            None => (walks == Walks::Against).then_some(covers.skins() as &dyn Solids),
+        };
         let above = Above { land: land.map, skins: covers.skins() };
         let map = land.map;
         let solids = Around { land, building, skins, body };

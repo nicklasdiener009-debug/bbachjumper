@@ -7,6 +7,13 @@ use ff_building::{by_passage, Cover, Skins, Walks, Woven, SQUARE_MM};
 use ff_protocol::{ServerMessage, SkinNow, SkinRun};
 use std::collections::BTreeMap;
 
+/// No more skins than this are kept, and none further out than this many squares or higher than this.
+const MOST_SKINS: usize = 256;
+const FARTHEST: i32 = 1 << 20;
+const HIGHEST_MM: i32 = 1 << 28;
+/// Most squares of the rectangle around a skin.
+const MOST_AROUND: u32 = 1_000_000;
+
 /// One skin.
 struct Shaped {
     at: Pos,
@@ -30,6 +37,8 @@ struct Coming {
     mine: bool,
     door: Option<(i32, i32)>,
     runs: Vec<SkinRun>,
+    /// Squares in the runs, with and without skin.
+    around: u32,
 }
 
 #[derive(Default)]
@@ -66,11 +75,21 @@ impl Covers {
     pub fn take(&mut self, message: ServerMessage, ground: &dyn Ground) {
         match message {
             ServerMessage::Cover { loom, at, low, width, first, more, mine, door, runs } => {
-                if first {
-                    let columns = i32::from(width);
-                    self.coming.insert(loom, Coming { at, low, columns, mine, door, runs: Vec::new() });
+                let room = self.shapes.contains_key(&loom) || self.shapes.len() + self.coming.len() < MOST_SKINS;
+                if first && room && [low.0, low.1].iter().all(|at| at.unsigned_abs() <= FARTHEST.unsigned_abs()) {
+                    let columns = i32::from(width.max(1));
+                    let coming = Coming { at, low, columns, mine, door, runs: Vec::new(), around: 0 };
+                    self.coming.insert(loom, coming);
                 }
                 let Some(coming) = self.coming.get_mut(&loom) else { return };
+                let more_squares = runs.iter().map(|r| u32::from(r.count)).fold(0, u32::saturating_add);
+                coming.around = coming.around.saturating_add(more_squares);
+                // A shape larger than a skin can be is not one.
+                let odd = |r: &SkinRun| r.count == 0 || r.top.unsigned_abs() > HIGHEST_MM.unsigned_abs();
+                if coming.around > MOST_AROUND || runs.iter().any(odd) {
+                    self.coming.remove(&loom);
+                    return;
+                }
                 coming.runs.extend(runs);
                 if !more {
                     if let Some(coming) = self.coming.remove(&loom) {
@@ -94,14 +113,10 @@ impl Covers {
     }
 
     fn shape(&mut self, loom: EntityId, coming: Coming, ground: &dyn Ground) {
-        let Coming { at, low, columns, mine, door, runs } = coming;
+        let Coming { at, low, columns, mine, door, runs, .. } = coming;
         let mut squares = BTreeMap::new();
         let mut n = 0i32;
         for run in runs {
-            // A shape larger than a skin can be is not one.
-            if n.saturating_add(i32::from(run.count)) > ff_building::MOST_SQUARES as i32 * 16 {
-                return;
-            }
             for _ in 0..run.count {
                 let woven = match run.kind {
                     1 => Some(Woven::Skin { top: run.top }),
@@ -109,7 +124,10 @@ impl Covers {
                     _ => None,
                 };
                 if let Some(woven) = woven {
-                    squares.insert((low.0.saturating_add(n % columns), low.1.saturating_add(n / columns)), woven);
+                    squares.insert((low.0 + n % columns, low.1 + n / columns), woven);
+                    if squares.len() > ff_building::MOST_SQUARES {
+                        return;
+                    }
                 }
                 n += 1;
             }
@@ -131,6 +149,11 @@ impl Covers {
             Some(s) if matches!(s.now, SkinNow::Woven {}) => self.skins.lay(loom, &s.cover, ground),
             _ => self.skins.lift(loom),
         }
+    }
+
+    /// Forgets all, but not how many shapes there were: whoever draws must see that the next one is another.
+    pub(crate) fn clear(&mut self) {
+        *self = Self { changes: self.changes, ..Self::default() };
     }
 
     pub(crate) fn skins(&self) -> &Skins {

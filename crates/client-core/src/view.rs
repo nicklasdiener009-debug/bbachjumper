@@ -699,7 +699,7 @@ impl View {
 
     /// Nothing is known to be down any more.
     pub fn stand_again(&mut self) {
-        self.covers = Default::default();
+        self.covers.clear();
         self.fallen.clear();
         self.rockfalls.clear();
         self.burnt.clear();

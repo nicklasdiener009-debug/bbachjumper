@@ -263,12 +263,18 @@ impl Own {
             })
             .unzip();
         self.before = self.now;
-        // On the skin of a workshop or into it, as the own body walks.
+        // As in the world: a fight has one ground for all. Small ones fight on the skin of a workshop if everybody of
+        // them is on it, and under it or beside it otherwise. The tall meet it as a wall.
         let small = land.map.scale() > 1 && self.field.scale == 1;
-        let walks = covers.walks(me, ff_api::Ground::floor(land.map, me), small);
-        let skins = (walks == Walks::Against).then(|| covers.skins());
+        let floor = |at| ff_api::Ground::floor(land.map, at);
+        let on = small && covers.walks(me, floor(me), true) == Walks::On && {
+            let them = ghosts.iter().filter(|(a, _)| a.alive);
+            them.map(|(a, _)| self.field.stands(a).0)
+                .all(|at| covers.skins().walks(at, floor(at), true, |_| false) == Walks::On)
+        };
+        let skins = (!small).then_some(covers.skins() as &dyn ff_api::Solids);
         let above = Above { land: land.map, skins: covers.skins() };
-        let ground: &dyn ff_api::Ground = if walks == Walks::On { &above } else { land.map };
+        let ground: &dyn ff_api::Ground = if on { &above } else { land.map };
         let map = land.map;
         let solids = Around { land, building, skins, body: ff_players::body(me, self.field.scale) };
         let mut input = Self::input(swing);

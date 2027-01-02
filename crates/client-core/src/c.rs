@@ -49,6 +49,17 @@ const TICKS_PER_SECOND: f32 = (ff_base::STEPS_PER_SECOND / ff_base::STEPS_PER_TI
 c_structs! {
     LAYOUT
 
+    /// One skin of a Hedgeweaver, without its arrays.
+    pub struct FfSkin {
+        pub loom: u32,
+        pub change: u32,
+        pub low_x: i32,
+        pub low_z: i32,
+        pub rows: i32,
+        pub columns: i32,
+        pub part: i32,
+    }
+
     pub struct FfRoundMap {
         pub data: *const u8,
         pub size: usize,
@@ -1770,18 +1781,6 @@ impl FfClient {
         }
         self.built.push(new);
     }
-}
-
-/// One skin of a Hedgeweaver, without its arrays.
-#[repr(C)]
-pub struct FfSkin {
-    pub loom: u32,
-    pub change: u32,
-    pub low_x: i32,
-    pub low_z: i32,
-    pub rows: i32,
-    pub columns: i32,
-    pub part: i32,
 }
 
 #[no_mangle]
