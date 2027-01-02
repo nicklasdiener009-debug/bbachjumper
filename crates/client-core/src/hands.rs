@@ -905,7 +905,8 @@ fn shown_outline(view: &View, outline: EntityId) -> Option<Planned> {
 /// The parcel looked at, unless what the look met (`met`, its distance) is well in front of it.
 pub(crate) fn parcel_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<f64>) -> Option<EntityId> {
     let way = unit(direction);
-    let far = met.map_or(HAND_REACH_MM as f64, |m| (m + PARCEL_MM as f64).min(HAND_REACH_MM as f64));
+    let far =
+        met.map_or(view.own(HAND_REACH_MM) as f64, |m| (m + PARCEL_MM as f64).min(view.own(HAND_REACH_MM) as f64));
     let near = view.parcels.iter().filter_map(|(&entity, p)| {
         let (low, high) =
             (p.pos.plus(Pos::new(-PARCEL_MM, 0, -PARCEL_MM)), p.pos.plus(Pos::new(PARCEL_MM, 600, PARCEL_MM)));
@@ -926,7 +927,7 @@ fn used(
     direction: [f64; 3],
     ore: Option<DepositId>,
 ) -> (Use, Option<PlayerCommand>) {
-    let near = |distance: u64| distance <= HAND_REACH_MM;
+    let near = |distance: u64| distance <= view.own(HAND_REACH_MM);
     if view.walker.crawls.is_some() {
         return (Use::LetGo, Some(PlayerCommand::SteerSpider { on: false }));
     }
@@ -940,7 +941,7 @@ fn used(
     // Only extraction maps have ways out and stairs. What finds no room in the bag never keeps anybody from leaving.
     if view.land.places().iter().any(|p| {
         matches!(p.kind.as_str(), "exit" | "deep_exit" | "stairs" | "stairs_down")
-            && view.land.land().on_ground(p.x, p.z).distance(view.walker.pos) <= HAND_REACH_MM
+            && view.land.land().on_ground(p.x, p.z).distance(view.walker.pos) <= view.own(HAND_REACH_MM)
     }) {
         return (Use::Leave, Some(PlayerCommand::Exit {}));
     }
@@ -1091,7 +1092,7 @@ fn used(
         return (Use::GetOn, Some(PlayerCommand::Mount { entity }));
     }
     let lying = view.raid_sight.iter().flat_map(|s| &s.lying).map(|l| l.0);
-    if view.part_lies.into_iter().chain(lying).any(|at| view.walker.pos.within(at, HAND_REACH_MM)) {
+    if view.part_lies.into_iter().chain(lying).any(|at| view.walker.pos.within(at, view.own(HAND_REACH_MM))) {
         return (Use::PickUp, Some(PlayerCommand::PickUpPart {}));
     }
     // Only the server knows whether a raid is on, so the wish goes out and it decides.
@@ -1122,7 +1123,7 @@ fn used(
         }
         return (Use::Nothing, None);
     };
-    let reach = view.land.deposit(deposit).is_some_and(|o| view.walker.pos.within(o.pos, GATHER_REACH_MM));
+    let reach = view.land.deposit(deposit).is_some_and(|o| view.walker.pos.within(o.pos, view.own(GATHER_REACH_MM)));
     (if reach { Use::Gather } else { Use::Nothing }, Some(PlayerCommand::Mine { deposit }))
 }
 
@@ -1204,21 +1205,24 @@ const NEARLY_DOWN_PCT: u8 = 25;
 fn bags_at(view: &View, eye: [f64; 3], direction: [f64; 3]) -> Option<EntityId> {
     let entity = vehicle_at(view, eye, direction)?;
     let v = view.vehicle(entity)?;
-    let near = ff_animals::body(v.pos, view.land.scale()).distance(view.walker.pos) <= HAND_REACH_MM;
+    let near = ff_animals::body(v.pos, view.land.scale()).distance(view.walker.pos) <= view.own(HAND_REACH_MM);
     (v.luggage.is_some() && near).then_some(entity)
 }
 
 /// The wounded mate looked at and close enough, before what the look met, if there is anything in the bag for a wound.
 fn wounded_at(view: &View, eye: [f64; 3], direction: [f64; 3], met: Option<f64>) -> Option<PlayerId> {
     let hurt = |player| view.mates.iter().any(|m| m.player == player && m.well < 100);
-    let reach = view.content.balance.get("treat_mate_mm").map_or(0, |mm| (*mm).max(0) as u64);
+    let reach = view.own(view.content.balance.get("treat_mate_mm").map_or(0, |mm| (*mm).max(0) as u64));
     if view.walker.riding.is_some() || !view.carries_treatment() {
         return None;
     }
-    let (way, far) = (unit(direction), met.unwrap_or(REACH));
+    let (way, far) = (unit(direction), met.unwrap_or(REACH.max(reach as f64)));
     let near = view.others.iter().filter(|o| o.team == view.team && hurt(o.player)).filter_map(|o| {
         let feet = Pos::new(o.feet[0] as i32, o.feet[1] as i32, o.feet[2] as i32);
-        let body = Box3::standing(feet, MATE_MM, 0);
+        // A mate is as large as their size, and one looks as far for them as one can reach.
+        let tall = view.sizes.get(&o.player).is_none_or(|s| !s.small);
+        let factor = if tall { view.land.scale() } else { 1 };
+        let body = Box3::standing(feet, Pos::new(MATE_MM.x * factor, MATE_MM.y * factor, MATE_MM.z * factor), 0);
         let at = enters(body.low, body.high, eye, way, far)?;
         view.walker.pos.within(feet, reach).then_some((at, o.player))
     });
@@ -1281,7 +1285,7 @@ fn spider_at(
         let more = Pos::new(BESIDE_MM, BESIDE_MM, BESIDE_MM);
         let at =
             enters(space.low.plus(Pos::new(-BESIDE_MM, -BESIDE_MM, -BESIDE_MM)), space.high.plus(more), eye, way, far)?;
-        view.walker.pos.within(s.spot(), HAND_REACH_MM).then_some((at, s))
+        view.walker.pos.within(s.spot(), view.own(HAND_REACH_MM)).then_some((at, s))
     });
     let (_, s) = near.min_by(|a, b| a.0.total_cmp(&b.0))?;
     let would = match (s.team == view.team, s.moving.has(ff_protocol::Moving::LIES)) {
@@ -1588,8 +1592,8 @@ fn find_at(view: &View, eye: [f64; 3], direction: [f64; 3], look: &Look) -> Opti
         let along = (0..3).map(|k| to[k] * way[k]).sum::<f64>().clamp(0.0, end);
         (0..3).map(|k| (to[k] - way[k] * along).powi(2)).sum::<f64>().sqrt()
     };
-    let near = view.land.blocks().finds_near(view.walker.pos, HAND_REACH_MM as u32).map(|s| s.pos);
-    near.filter(|at| view.walker.pos.within(*at, HAND_REACH_MM) && !view.empty_chests.contains(at))
+    let near = view.land.blocks().finds_near(view.walker.pos, view.own(HAND_REACH_MM) as u32).map(|s| s.pos);
+    near.filter(|at| view.walker.pos.within(*at, view.own(HAND_REACH_MM)) && !view.empty_chests.contains(at))
         .map(|at| (beside(at), at))
         .filter(|(off, _)| *off < 700.0)
         .min_by(|a, b| a.0.total_cmp(&b.0))
