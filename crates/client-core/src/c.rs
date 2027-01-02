@@ -438,6 +438,9 @@ c_structs! {
         pub steep_most_mm: i32,
         pub leans: u32,
         pub leans_at: FfPos,
+        pub bend: u32,
+        pub bend_at: FfPos,
+        pub bend_end: FfPos,
     }
 
     #[derive(Clone, Copy)]
@@ -747,6 +750,9 @@ impl Default for Look {
             steep_most_mm: 0,
             leans: 0,
             leans_at: FfPos::default(),
+            bend: 0,
+            bend_at: FfPos::default(),
+            bend_end: FfPos::default(),
         };
         Self { points: vec![], cost: vec![], marked: vec![], pieces: Pieces::default(), feet: vec![], face }
     }
@@ -793,6 +799,10 @@ impl Look {
             Ok(()) => 0,
             Err(why) => code(why),
         };
+        if let Some((at, end)) = &plan.bend {
+            (f.bend, f.bend_at) = (1 + u32::from(end.is_some()), at.into());
+            f.bend_end = end.map_or_else(FfPos::default, |end| (&end).into());
+        }
         new.cost = plan.cost.iter().map(amount).collect();
         let (feet, steep) = client.footing(plan);
         new.feet = feet.iter().map(|foot| FfFoot { pos: (&foot.at).into(), high_mm: foot.high_mm }).collect();

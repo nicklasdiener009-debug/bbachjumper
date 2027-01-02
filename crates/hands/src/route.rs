@@ -36,6 +36,8 @@ fn flat(a: Pos, b: Pos) -> i64 {
 pub struct Route {
     pub points: Vec<Pos>,
     pub clean: bool,
+    /// Where it first runs back over itself: the corner that cannot be built.
+    pub bend: Option<Pos>,
 }
 
 /// The points of a line from `from` to `to` over the points the player clicked.
@@ -97,12 +99,12 @@ pub fn route(scene: &Scene, from: End, clicked: &[Pos], to: End, lift: bool) -> 
             i += 1;
         }
     }
-    let clean = !folds(&points);
-    if let Some(points) = aside(from, to).filter(|_| !clean && clicked.is_empty() && !lift) {
-        return Route { points, clean: true };
+    let bend = folds(&points);
+    if let Some(points) = aside(from, to).filter(|_| bend.is_some() && clicked.is_empty() && !lift) {
+        return Route { points, clean: true, bend: None };
     }
     let level = [&stops[..], &points[..1]].concat();
-    Route { points: rounded(&points, &level), clean }
+    Route { points: rounded(&points, &level), clean: bend.is_none(), bend }
 }
 
 /// The same line with round corners, as wide as there is room for. It passes the `known`
@@ -184,8 +186,24 @@ fn ways(a: Pos, b: Pos) -> Vec<Vec<Pos>> {
     all
 }
 
-/// True when a line lies on or crosses an earlier piece of itself at the same height.
-fn folds(points: &[Pos]) -> bool {
+/// How far around the aimed end another one is looked for, in steps of the grid.
+const AROUND: i32 = 6;
+
+/// The nearest place around `end` where the line can end without running back over itself.
+pub fn nearest_end(scene: &Scene, from: End, clicked: &[Pos], end: Pos, lift: bool) -> Option<Pos> {
+    let mut near: Vec<(i32, i32)> = (-AROUND..=AROUND).flat_map(|x| (-AROUND..=AROUND).map(move |z| (x, z))).collect();
+    near.sort_by_key(|(x, z)| (x * x + z * z, *x, *z));
+    let last = clicked.last().copied().unwrap_or(from.pos);
+    near.into_iter().skip(1).map(|(x, z)| end.plus(Pos::new(x * crate::tool::GRID, 0, z * crate::tool::GRID))).find(
+        |at| {
+            flat(last, *at) >= i64::from(crate::tool::GRID)
+                && route(scene, from, clicked, End { pos: *at, out: None }, lift).clean
+        },
+    )
+}
+
+/// Where a line first lies on or crosses an earlier piece of itself at the same height.
+fn folds(points: &[Pos]) -> Option<Pos> {
     let pieces: Vec<(Pos, Pos)> = points.windows(2).map(|w| (w[0], w[1])).collect();
     let body = |(a, b): (Pos, Pos)| {
         let edge = 300;
@@ -194,9 +212,9 @@ fn folds(points: &[Pos]) -> bool {
             high: Pos::new(a.x.max(b.x) + edge, a.y.max(b.y) + edge, a.z.max(b.z) + edge),
         }
     };
-    pieces.iter().enumerate().any(|(i, p)| {
+    pieces.iter().enumerate().find_map(|(i, p)| {
         let h = heading(p.0, p.1);
-        pieces.iter().enumerate().skip(i + 1).any(|(k, q)| {
+        let met = pieces.iter().enumerate().skip(i + 1).any(|(k, q)| {
             let g = heading(q.0, q.1);
             if h == (0, 0) || g == (0, 0) {
                 return false;
@@ -209,7 +227,8 @@ fn folds(points: &[Pos]) -> bool {
             } else {
                 turn <= 0 && body(*p).overlaps(&body(*q))
             }
-        })
+        });
+        met.then_some(p.1)
     })
 }
 

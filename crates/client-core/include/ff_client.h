@@ -1083,6 +1083,9 @@ typedef struct FfLook {
                        * giving anything if the place is allowed; 2 stands against it, and anybody may fell it: its
                        * stump then stays as dead support. 0: none */
     FfPos leans_at;   /* its foot */
+    uint32_t bend;       /* with FF_TURNS_BACK: 1 when bend_at is the corner that can't be built, 2 when bend_end is */
+    FfPos bend_at;       /* also the nearest place to end the line that would work */
+    FfPos bend_end;
 } FfLook;
 
 /* ---- The hands and the eyes, frame by frame ---- */
