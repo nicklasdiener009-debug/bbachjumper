@@ -77,7 +77,18 @@ fn a_team_learns_what_it_does() {
 #[test]
 fn a_shaft_leads_on_through_a_machine() {
     let mut g = Game::new(easy_content(true));
-    g.conjure(&["limestone", "oak_log", "plank", "peg", "iron_bar", "nail", "iron_strap", "timber_beam", "rope", "plank"]);
+    g.conjure(&[
+        "limestone",
+        "oak_log",
+        "plank",
+        "peg",
+        "iron_bar",
+        "nail",
+        "iron_strap",
+        "timber_beam",
+        "rope",
+        "plank",
+    ]);
     let at = g.pos();
     let mill = g.place("wood_engine", at.x + 12_000, at.z + 8000, 0);
     let press = g.place("joiner_bench", at.x, at.z + 8000, 0);
