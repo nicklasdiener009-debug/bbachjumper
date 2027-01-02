@@ -2122,6 +2122,22 @@ fn one_press_makes_one() {
     assert!(p.menus.place_of("Craft 2").is_some(), "the next is one again");
 }
 
+/// The exhibition stands beside the blueprints: what is near is shown to others only when opened.
+#[test]
+fn the_exhibition_takes_what_is_near() {
+    let mut p = Player::new();
+    p.door.1.insert("exhibit_near", json!([{"entity": 7, "id": "saw_bench"}, {"entity": 8, "id": "saw_bench"}]));
+    let piece = |x: u32| json!({"kind": "saw_bench", "at": [x, 0, 500], "turn": 0});
+    let own = json!({"own": true, "open": false, "crest": null, "detail": 0, "pieces": [piece(0), piece(3000)]});
+    p.door.1.insert("exhibits", json!([own]));
+    p.open(Screen::Blueprints);
+    p.click("Exhibition");
+    assert!(p.menus.place_of("Open to others").is_some());
+    assert!(p.menus.place_of("Show these instead").is_some());
+    p.click("Blueprints");
+    assert!(p.menus.place_of("Show these instead").is_none());
+}
+
 /// A thing that is missing tells where it comes from, and what is kept in sight shows during play.
 #[test]
 fn a_missing_thing_tells_where_it_comes_from() {

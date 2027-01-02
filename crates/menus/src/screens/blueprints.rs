@@ -31,6 +31,9 @@ pub struct Blueprints {
     sure: u64,
     /// Paste was asked for, so the next text is a blueprint.
     waiting: bool,
+    /// The exhibition stands here instead of the shelf.
+    exhibiting: bool,
+    exhibit: super::exhibit::Exhibit,
     /// A text that came from the clipboard and has not gone to the door yet.
     pasted: Option<String>,
 }
@@ -42,6 +45,9 @@ impl Blueprints {
     }
 
     pub fn refresh(&mut self, door: &dyn Door) {
+        if self.exhibiting {
+            self.exhibit.refresh(door);
+        }
         self.about = door.ask(&json!({"ask": "blueprints", "chosen": self.chosen}));
         let entries = list(&self.about["entries"]);
         if self.chosen != 0 && !entries.iter().any(|e| e["id"] == self.chosen) {
@@ -73,6 +79,14 @@ impl Blueprints {
         if let Some(text) = self.pasted.take() {
             let name = self.next_name(kit);
             next = Next::Wish(json!({"do": "blueprint_take", "text": text, "name": name}));
+        }
+        let other = kit.say(if self.exhibiting { "exhibit.back" } else { "exhibit.title" });
+        let at = pos2(room.right() - 220.0, w.top.top());
+        if m::word_button(ui, kit, at, &other, m::ITEM, false, true).clicked() {
+            self.exhibiting = !self.exhibiting;
+        }
+        if self.exhibiting {
+            return first_of(self.exhibit.show(ui, kit, room), next);
         }
         if list(&self.about["entries"]).is_empty() && !self.about["hand"].is_object() {
             self.none(ui, kit, keys, room, &mut next);
@@ -330,5 +344,14 @@ impl Blueprints {
                 kit.price_line(ui, cost);
             }
         });
+    }
+}
+
+/// What was pressed on the page counts before the closing of the window.
+fn first_of(page: Next, window: Next) -> Next {
+    if page == Next::Stay {
+        window
+    } else {
+        page
     }
 }

@@ -177,6 +177,9 @@ impl Door for Real<'_> {
         if question["ask"] == "spider" {
             return spider::spider(self.client);
         }
+        if question["ask"] == "exhibit_near" {
+            return near_to_show(self.client);
+        }
         if question["ask"] == "exhibits" {
             return exhibits(self.client);
         }
@@ -1379,6 +1382,30 @@ fn public_works(client: &Client) -> Value {
         json!({"work": w.work, "stage": w.stage, "stages": w.stages, "goods": goods})
     };
     client.works().iter().map(one).collect()
+}
+
+/// So close a thing of the own team must stand to be taken for the exhibition, in millimetres.
+const SHOW_WITHIN_MM: f64 = 15_000.0;
+
+/// The machines and structures of the own team round the player that an exhibit could take, the nearest first.
+fn near_to_show(client: &Client) -> Value {
+    let content = client.content();
+    let machines = (0..).map(MachineId).zip(&content.machines).map(|(id, m)| (BuiltKind::Machine(id), &m.id));
+    let structures = (0..).map(StructureId).zip(&content.structures).map(|(id, s)| (BuiltKind::Structure(id), &s.id));
+    let feet = client.me().feet;
+    let mut near = vec![];
+    for (kind, id) in machines.chain(structures) {
+        for entity in client.building().of_team(client.team(), kind) {
+            let Some(Shape::Block { pos, .. }) = client.building().get(entity).map(|b| &b.shape) else { continue };
+            let far = (f64::from(pos.x) - feet[0]).hypot(f64::from(pos.z) - feet[2]);
+            if far <= SHOW_WITHIN_MM && !client.outlines().contains_key(&entity) {
+                near.push((far as u64, entity.0, id));
+            }
+        }
+    }
+    near.sort();
+    near.truncate(ff_api::Marked::MOST);
+    near.into_iter().map(|(_, entity, id)| json!({"entity": entity, "id": id})).collect()
 }
 
 /// The exhibits for the screens and the drawing: places are millimetres from the exhibit's low corner.
