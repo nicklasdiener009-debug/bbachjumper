@@ -420,7 +420,7 @@ Liquids run through pipes. Coke leaves coal tar behind, and when its pipe is ful
 - **Machine, Blending Vat:** built from 10 Braced Frame, 20 Copper Foil, 10 Brick Panel; holds 12 places
 - **Transport, Copper Pipe:** 2 Copper Foil per 2 m; 3,000 litres a minute
 - **Transport, Pipe Cross:** 4 Copper Foil
-- **Transport, Shaft Clutch:** 2 Wooden Cog, 2 Iron Axle, 1 Rope Pulley; carries 2,000 kW
+- **Transport, Shaft Clutch:** 2 Wooden Cog, 2 Iron Axle, 1 Rope Pulley; carries 20,000 kW
 - **Transport, Signal Lever:** 2 Plank, 1 Iron Strap, 2 Laid Rope
 - **Transport, Signal Watcher:** 1 Wooden Cog, 1 Copper Foil, 2 Laid Rope
 - **Transport, Signal Gate:** 2 Wooden Cog, 1 Iron Strap, 2 Laid Rope
