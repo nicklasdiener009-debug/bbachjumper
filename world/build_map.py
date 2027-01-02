@@ -26,6 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "world"))
 import pack
 import caves  # noqa: E402
+import great_oak  # noqa: E402
 import mountains  # noqa: E402
 import places_blocks  # noqa: E402
 import small_places  # noqa: E402
@@ -166,11 +167,13 @@ def carve_brooks(h, shaped):
             wheels.append((np.flatnonzero(inside), straight["level"]))
         r, c = index(line)
         low = pack.gaussian_filter1d(h[r, c], 12) - .7
-        first, last = wheels[0][0][0], wheels[-1][0][-1]
-        low[:first] = np.maximum(low[:first], wheels[0][1])
-        low[first:last + 1] = np.interp(np.arange(first, last + 1), np.concatenate([w for w, _ in wheels]),
-                                        np.concatenate([np.full(len(w), level) for w, level in wheels]))
-        low[last:] = np.minimum(low[last:], wheels[-1][1])
+        # Only the brook of the yard runs past its wheels.
+        if all(len(at) for at, _ in wheels):
+            first, last = wheels[0][0][0], wheels[-1][0][-1]
+            low[:first] = np.maximum(low[:first], wheels[0][1])
+            low[first:last + 1] = np.interp(np.arange(first, last + 1), np.concatenate([w for w, _ in wheels]),
+                                            np.concatenate([np.full(len(w), level) for w, level in wheels]))
+            low[last:] = np.minimum(low[last:], wheels[-1][1])
         points.append(line)
         levels.append(np.minimum.accumulate(low))
     line, level_at = np.concatenate(points), np.concatenate(levels)
@@ -858,6 +861,7 @@ def build(plan_dir):
     water_at = lambda a, b: heights_at(level[::4, ::4], *((v + SIZE / 2) / 4 - SIZE / 2 for v in (a, b)))
     spots += small_places.scatter(plan, ground_at, water_at, ground, {v: k for k, v in GROUND.items()}, slope, dry, index,
                                   cKDTree(np.concatenate(lines)), standing)
+    spots += small_places.millcaps(plan, ground_at, water_at, ground, {v: k for k, v in GROUND.items()}, slope, dry, index, standing, spots)
     props = props[~closes_the_way(h, water, props, start, [(p["x"], p["z"]) for p in goals])]
 
     # Bushes to pick stop nobody, so they come last and with their own numbers: at most one in each square of 4 m, in
@@ -915,6 +919,51 @@ def build(plan_dir):
     return head, cm, ground, up[::8, ::8], water, props, (standing, spots), models
 
 
+def stand_oak(parts, shaped):
+    """Puts the great oak and its brook into a finished map. All else there keeps its place, its number and its luck."""
+    head, cm, ground, home, water, props, (standing, spots), models = parts
+    oak, old = shaped["oak"], cm / 100
+    h, axis = old.copy(), np.arange(N) * CELL - SIZE / 2
+    from_oak = pack.hypot(axis[None, :] - oak["x"], axis[:, None] - oak["z"])
+    # Its ledge, as high as the land lies there, and the brook along the edge of that.
+    w = 1 - smooth(great_oak.LEVEL + 1, great_oak.LEVEL + 13, from_oak)
+    h = h * (1 - w) + np.median(old[from_oak < great_oak.LEVEL]) * w
+    cut, brook_d, level = carve_brooks(h, {"brooks": [oak], "yard": shaped["yard"]})
+    level = np.round(level[::4, ::4] * 100).astype(np.int32)
+    wet = (brook_d[::4, ::4] < 14) & (water == pack.DRY)
+    water = np.where(wet, level, water).astype(np.int32)
+    h = np.where(brook_d < 60, cut, h)
+    # Only here: the yard of another brook stays as it was trodden.
+    cm = np.where((brook_d < 60) | (from_oak < great_oak.LEVEL + 13), np.round(h * 100), cm).astype(np.int32)
+    h = cm / 100
+    gz, gx = np.gradient(h, CELL)
+    soil = (from_oak < great_oak.LEVEL + 3) & (pack.hypot(gx, gz) < .6)
+    ground = np.where(soil, GROUND["forest"], ground)
+    ground = np.where((brook_d < 6) & (h < between(np.where(wet, level, -10 ** 6), 4) / 100), GROUND["bed"], ground).astype(np.uint8)
+
+    at = lambda a, b: float(heights_at(h, a, b))
+    far = lambda grid, p: grid[tuple(index(p))]
+    place = props[:, 1:3] / 100 - SIZE / 2
+    bush = props[:, 0] >= len(pack.PROPS)
+    props = props[~((far(from_oak, place) < np.where(bush, great_oak.LEVEL, great_oak.LEVEL + 7)) | (far(brook_d, place) < np.where(bush, 3.5, 5)))]
+    # What can be picked there moves aside: a save counts these by their number.
+    moved = []
+    for kind, name, tier, (a, up, b) in spots:
+        x, z = a / 1000, b / 1000
+        if min(far(from_oak, (x, z)) - 13, far(brook_d, (x, z)) - 4) < 0:
+            x, z = next((p, q) for step in range(1, 200) for turn in range(16)
+                        for p, q in [(x + step * .5 * math.cos(turn * math.tau / 16), z + step * .5 * math.sin(turn * math.tau / 16))]
+                        if far(from_oak, (p, q)) > 13.5 and far(brook_d, (p, q)) > 4.5)
+        if (x, z) != (a / 1000, b / 1000) or abs(at(x, z) - float(heights_at(old, x, z))) > .004:
+            up = round(at(x, z) * 1000) + (0 if (x, z) != (a / 1000, b / 1000) else up - round(float(heights_at(old, x, z)) * 1000))
+        moved.append((kind, name, tier, [round(x * 1000), up, round(z * 1000)]))
+
+    thing = places_blocks.Thing("great_oak", oak["x"], oak["z"], at, great_oak.SEED, 0)
+    with thing.model(great_oak.MODEL):
+        great_oak.blocks(thing)
+    return (head, cm, ground, home, water, props, (standing + thing.blocks, moved), models + yard_blocks.shift(thing.models, len(standing)))
+
+
 def discs_grow(mask, metres):
     return distance_transform_edt(~mask) * CELL <= metres
 
@@ -930,7 +979,7 @@ def main():
             tools = ROOT / "docs/plan/world-art/map/tools"
             subprocess.run([sys.executable, tools / "mapgen.py", tools / "map_config_walls_and_wild.json",
                             ROOT / "content/data", plan], check=True)
-        parts = build(plan)
+        parts = stand_oak(build(plan), json.load(open(ROOT / "world/shaped.json")))
     *parts, standing, models = parts
     boxes = yard_blocks.encode(*standing)
     data = pack.write(*parts) + boxes

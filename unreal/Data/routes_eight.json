@@ -1,0 +1,11 @@
+{
+	"about": "Two players go an eight round one post, then from a slow walk to a sprint, brake and turn back on each foot. To film: make.py act --script=unreal/Data/routes_eight.json. `do` is explained in act.json; the way itself is in FFRoutes.h.",
+	"seconds": 36,
+	"with": ["-FFRoutes=eight"],
+	"do": [
+		{ "at": 0, "for": 1, "turn": -30, "up": -12 },
+		{ "at": 4, "for": 8, "turn": 20 },
+		{ "at": 16, "for": 8, "turn": 25 },
+		{ "at": 24, "for": 3, "turn": -15 }
+	]
+}

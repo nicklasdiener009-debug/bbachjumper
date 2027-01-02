@@ -168,7 +168,7 @@ namespace FFPerson
 		Mode.bFlying = !W.bOnGround && !Mode.bSwims && !Mode.bRides && !Mode.bClimbs;
 		Mode.bCarries = !Mode.bClimbs && !Mode.bSwims && (W.bCarries || W.What == Does::Carrying);
 		const bool bBusyElse = Mode.bFlying || (Mode.bRides && (Mode.bRows || W.What != Does::Mounting)) || Mode.bSwims;
-		Mode.What = W.What == Does::Carrying || W.What == Does::Climbing || W.What >= Does::Swinging || bBusyElse || (W.bOwn && SeenAtWork(W.What)) ? Does::Nothing : W.What;
+		Mode.What = W.What == Does::Carrying || W.What == Does::Climbing || (W.What >= Does::Swinging && W.What != Does::Shrinking) || bBusyElse || (W.bOwn && SeenAtWork(W.What)) ? Does::Nothing : W.What;
 		if (Mode.bFlying)
 		{
 			if (!bWasInAir)
@@ -1512,7 +1512,7 @@ namespace FFPerson
 	/// What goes to the mouth would fill the whole picture before the own eyes: there it stays a little further off and lower.
 	void PersonPose::OffTheFace()
 	{
-		if (!W.bOwn || (Mode.What != Does::Eating && Mode.What != Does::Drinking && Mode.What != Does::Whistling)) { return; }
+		if (!W.bOwn || (Mode.What != Does::Eating && Mode.What != Does::Shrinking && Mode.What != Does::Drinking && Mode.What != Does::Whistling)) { return; }
 		const Vec Eyes = Now[M.KeyBone[Head]].P + EyesAt;
 		for (int Side = 0; Side < 2; ++Side)
 		{

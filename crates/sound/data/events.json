@@ -256,6 +256,7 @@
     "OfferTrade": "quill_word",
     "DealOffer": "quill_word",
     "DealAgree": "quill_word",
+    "GiveToCall": "quill_word",
     "DealEnd": {"silent": "the news says that the trade is off"},
     "RobCart": {"silent": "heard as Event.InSack and CartRobbed"},
     "RobStore": {"silent": "heard as Event.InSack, on a floor as FloorTried"},
@@ -513,6 +514,8 @@
   "Next": {
     "Stay": {"silent": "nothing happens"},
     "Craft": {"silent": "heard as Screen.Craft"},
+    "Bag": "menu_open",
+    "Follow": "menu_over",
     "Sure": "menu_over",
     "Close": "menu_close",
     "Wish": {"silent": "what becomes of the wish is heard"},

@@ -211,6 +211,13 @@ enum Source {
 }
 
 impl Source {
+    fn moment(&self) -> (u64, f32) {
+        match self {
+            Source::Offline(s) => s.moment(),
+            Source::Online(s) => s.moment(),
+        }
+    }
+
     fn wish(&mut self, view: &mut View, command: PlayerCommand) -> u32 {
         match self {
             Source::Offline(s) => s.send(command),
@@ -589,6 +596,11 @@ impl Client {
     /// What the server told before it let us in: the name of the world, and the teams in it.
     pub fn world(&self) -> Option<(&str, &[TeamCount])> {
         self.view.world.as_ref().map(|(name, teams)| (name.as_str(), teams.as_slice()))
+    }
+
+    /// Whether it is the home of one team for good. Known with its name.
+    pub fn is_private(&self) -> bool {
+        self.view.private
     }
 
     /// `host:port#fingerprint`, for friends who want to come, too. Empty without a server.
@@ -1114,8 +1126,8 @@ impl Client {
     /// Would this succeed right now, and what would it cost? The server has the last word.
     pub fn can(&self, command: &PlayerCommand) -> Result<Amounts, Refusal> {
         use PlayerCommand::{
-            AssignCart, CallHorse, DigCellar, Draw, DropItems, Equip, Fight, Forge, Gear, Heel, Mend, OfferTrade,
-            Pocket, RobCart, RobStore, SetRoute, Sheathe, SteerSpider, TakeSpider, UseSkill,
+            AssignCart, CallHorse, DigCellar, Draw, DropItems, Equip, Fight, Forge, Gear, GiveToCall, Heel, Mend,
+            OfferTrade, Pocket, RobCart, RobStore, SetRoute, Sheathe, SteerSpider, TakeSpider, UseSkill,
         };
         use PlayerCommand::{DealAgree, DealEnd, DealOffer};
         let needs_server = matches!(
@@ -1134,6 +1146,7 @@ impl Client {
                 | DealOffer { .. }
                 | DealAgree { .. }
                 | DealEnd { .. }
+                | GiveToCall { .. }
                 | RobCart { .. }
                 | RobStore { .. }
                 | Draw {}
@@ -1512,10 +1525,13 @@ impl Client {
     /// The tick that is drawn, and the way from there to the next one, 0 to 1. Everything
     /// that is drawn of factories lies between these two.
     pub fn moment(&self) -> (u64, f32) {
-        match &self.source {
-            Source::Offline(s) => s.moment(),
-            Source::Online(s) => s.moment(),
-        }
+        self.source.moment()
+    }
+
+    /// What the great event where the player stands would take out of the bag now: the item, how many, and how many
+    /// stay in the bag.
+    pub fn call_takes(&self) -> Option<(ItemId, u32, u32)> {
+        self.view.call_takes(self.moment().0)
     }
 
     /// Machines and belts that reach into a ball of `radius` around `middle`, in
