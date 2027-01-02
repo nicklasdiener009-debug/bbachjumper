@@ -1016,6 +1016,14 @@ impl Guest {
         // The first time only when all else in sight has been told. A sale is told at once: its event has no name.
         let sold = news.events.iter().any(|(_, event)| matches!(event, Event::SignSold { .. }));
         let turn = (tick + u64::from(self.player.0)).is_multiple_of(LOOK_EVERY_TICKS);
+        // Gathering them costs more than most news, and nobody waits on them.
+        if turn {
+            let exhibits = world.exhibits(self.team);
+            if self.exhibits != exhibits {
+                self.exhibits.clone_from(&exhibits);
+                out.push(ServerMessage::Exhibits { list: exhibits });
+            }
+        }
         if self.looked.is_some() && (sold || turn) {
             self.look_at_signs(world, &mut out);
         }
@@ -1049,11 +1057,6 @@ impl Guest {
         if self.works != works {
             self.works.clone_from(&works);
             out.push(ServerMessage::Works { list: works });
-        }
-        let exhibits = world.exhibits(self.team);
-        if self.exhibits != exhibits {
-            self.exhibits.clone_from(&exhibits);
-            out.push(ServerMessage::Exhibits { list: exhibits });
         }
         out.extend(ServerMessage::answers(std::mem::take(&mut self.answers)));
         let events = news.events.iter().filter(|(to, event)| self.may_know(game, me, to, event));

@@ -8,8 +8,8 @@ use ff_base::{wire_struct, Pos, Wire};
 use ff_building::Shape;
 use std::collections::BTreeMap;
 
-/// So many exhibits one player is told of at most, the own one first.
-const MOST_SEEN: usize = 8;
+/// So many exhibits one player is told of at most, the own one first: more than a world has teams.
+const MOST_SEEN: usize = 16;
 /// So many points all lines of an exhibit have together at most.
 const MOST_POINTS: usize = 128;
 
@@ -91,7 +91,12 @@ impl World {
 
     /// Whether every loaded exhibit could have been taken: a save may be damaged.
     pub(crate) fn exhibits_fit(&self) -> bool {
-        let fits = |e: &Exhibit| (1..=Marked::MOST).contains(&e.pieces.len()) && usize::from(e.detail) < e.pieces.len();
+        let points = |p: &ShowPiece| if let ShowPiece::Line { points, .. } = p { points.len() } else { 0 };
+        let fits = |e: &Exhibit| {
+            (1..=Marked::MOST).contains(&e.pieces.len())
+                && usize::from(e.detail) < e.pieces.len()
+                && e.pieces.iter().map(points).sum::<usize>() <= MOST_POINTS
+        };
         self.exhibits.values().all(fits)
     }
 

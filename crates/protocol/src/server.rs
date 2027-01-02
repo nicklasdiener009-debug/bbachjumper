@@ -36,7 +36,7 @@ const MOST_BEDS: usize = 32;
 pub const MOST_DEALS: usize = 32;
 /// No list of public works is longer, and no stage of one asks for more kinds.
 pub const MOST_WORKS: usize = 16;
-pub const MOST_EXHIBITS: usize = 8;
+pub const MOST_EXHIBITS: usize = 16;
 pub const MOST_WORK_GOODS: usize = 8;
 const MOST_BODIES: usize = 128;
 /// A road has at most 16 points between two yards.
@@ -248,7 +248,7 @@ messages! {
         84 Works { list: Vec<WorkSeen> } Reliable 4 * 1024;
         /// The exhibits this player may see, the own team's first, whenever that changes. Each list replaces the one
         /// before.
-        92 Exhibits { list: Vec<ShowSeen> } Reliable 32 * 1024;
+        92 Exhibits { list: Vec<ShowSeen> } Reliable 64 * 1024;
         /// Trees and rocks within `FALLEN_MM` that are down: those that fell or came into that reach, and those that
         /// stand again or are out of it. One that is near when it is told for the first time falls just now.
         59 Fallen { list: Vec<Fallen>, up: Vec<Pos> } Reliable LIST_BYTES;
