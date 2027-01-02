@@ -2,9 +2,10 @@
 
 use crate::clock::House;
 use crate::far::Far;
+use crate::feet::Feet;
 use crate::looks::look;
 use crate::places::Places;
-use ff_api::{BuildKind, EntityId, Ground};
+use ff_api::{Box3, BuildKind, EntityId, Ground};
 use ff_base::Pos;
 use ff_client_core::carts;
 use ff_client_core::{Client, MachineState, Near, NearMachine, NearStore, Shape};
@@ -92,6 +93,7 @@ pub struct Drawing {
     far: Far,
     /// The look each machine shows that has several.
     looks: BTreeMap<u32, &'static str>,
+    feet: Feet,
     pub table: Table,
     pub land_table: Table,
 }
@@ -121,6 +123,8 @@ struct Known {
     /// Whether there is a model for it.
     drawn: bool,
     squares: Vec<(i32, i32)>,
+    /// What a block fills.
+    solid: Option<Box3>,
     /// The maker's mark that stands by it.
     crest: Option<u8>,
 }
@@ -162,6 +166,7 @@ impl Drawing {
             house: House::default(),
             far: Far::default(),
             looks: BTreeMap::new(),
+            feet: Feet::default(),
             table: Table::default(),
             land_table: Table::default(),
         }
@@ -245,6 +250,7 @@ impl Drawing {
         // Lines last, because they stand on the others.
         new.sort_by_key(|(_, shape)| matches!(shape, Shape::Line { .. }));
         new.into_iter().for_each(|(e, shape)| self.put_up(client, e, shape));
+        self.feet.show(&mut self.scene, client, self.built);
         self.placed.extend(placed);
         let here: Vec<EntityId> = self.placed.iter().copied().filter(|e| self.known.contains_key(e)).collect();
         here.into_iter().for_each(|e| self.scene.stands_up(e.0));
@@ -449,8 +455,12 @@ impl Drawing {
     fn step_off(&mut self, client: &Client) {
         let post = |player: u32| player.checked_sub(ff_api::BASE_GUARDS).map(EntityId);
         let off: BTreeSet<EntityId> = client.others().iter().filter_map(|o| post(o.player.0)).collect();
-        off.difference(&self.off_post).for_each(|post| self.scene.raise(post.0, None));
-        self.off_post.difference(&off).for_each(|post| self.scene.raise(post.0, Some(0.0)));
+        for (posts, by) in [(off.difference(&self.off_post), None), (self.off_post.difference(&off), Some(0.0))] {
+            for post in posts {
+                self.scene.raise(post.0, by);
+                self.feet.step_off(*post, by.is_none());
+            }
+        }
         self.off_post = off;
     }
 
@@ -545,6 +555,7 @@ impl Drawing {
         if known.crest.is_some() {
             self.scene.remove(entity.0 | SIGN);
         }
+        known.solid.into_iter().for_each(|place| self.feet.changed(entity, place));
         for square in known.squares {
             if let Some(here) = self.blocks.get_mut(&square) {
                 here.remove(&entity);
@@ -614,12 +625,14 @@ impl Drawing {
             }
         }
         let mut squares = vec![];
-        if let (Shape::Block { .. }, Some(b)) = (shape, client.building().solid(entity)) {
+        let solid = client.building().solid(entity).filter(|_| matches!(shape, Shape::Block { .. }));
+        if let Some(b) = solid {
+            self.feet.changed(entity, b);
             let (from, to) = (square(b.low.x, b.low.z), square(b.high.x, b.high.z));
             squares = (from.0..=to.0).flat_map(|x| (from.1..=to.1).map(move |z| (x, z))).collect();
             squares.iter().for_each(|s| _ = self.blocks.entry(*s).or_default().insert(entity));
         }
-        self.known.insert(entity, Known { shape: shape.clone(), drawn: model.is_some(), squares, crest: None });
+        self.known.insert(entity, Known { shape: shape.clone(), drawn: model.is_some(), squares, solid, crest: None });
         self.sign(client, entity);
     }
 
