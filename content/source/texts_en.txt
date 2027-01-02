@@ -26,6 +26,7 @@ item.wild_mushroom.description | Brown caps from under the trees. Eat one and wo
 item.blackberries.description | Sweet and full of thorns. A handful gives you wind for a longer run.
 item.hazelnuts.description | Crack them as you go. They keep your legs moving.
 item.bird_eggs.description | Still warm from the nest. Good for steady hands.
+item.meadow_grass.description | A bundle of long grass. A horse at the mill chews it: less than barley, but it grows by every road.
 item.millcap.description | A pale cap with dark specks. It grows all year under roots and fallen branches. Press it together with a berry, a nut, a mushroom or an egg.
 item.millcap_bite.description | One bite makes you as small as the machines are built for, until you choose to grow again. Not a meal.
 item.wild_herb.description | Bitter leaves that keep a wound clean. Grown in rows, though they still act wild.
@@ -194,6 +195,7 @@ machine.grand_workshop.description | A long hall where up to four products becom
 machine.mine_head_1.description | A timber tower over a vein. It digs day and night while you do something else.
 machine.mine_head_2.description | A stronger winch and deeper buckets. Swap it in when the old one can't keep up.
 machine.foresters_lodge.description | Fells oak and plants new ones. The grove never runs out, but it gives only so much a minute.
+machine.garden_plot.description | A dug patch for a few rows. Sow some of the crop and gather it back many times over. No power needed.
 machine.farmstead.description | Grows flax, barley, herbs or poppies, depending on the field it stands on.
 machine.pasture.description | A fenced yard with animals. Gives hides for leather.
 machine.ore_washer.description | Washes ore before the hearth, so the same ore gives more metal. Needs water and leaves mud behind.

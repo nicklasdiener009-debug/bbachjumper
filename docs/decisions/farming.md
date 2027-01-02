@@ -16,3 +16,8 @@ beds doesn't matter and a bed has one pace in between. Beds and pens of one team
 themselves (`crates/world/src/aid.rs`), also in worlds from before; `SiteChange::Beside` tells the players' own
 simulations. Tried and dropped: letting a bed hold several crops in turn like the Pattern Loom, because every bed in
 an old save would then be read wrongly. All numbers are balance data (`soil_*`, `field_*`, `dung_*`, `bees_*`).
+
+**2027-01-02, a plot before the farmstead.** A Garden Plot comes with The First Field. It needs no shaft and no power:
+one sows barley, flax or blackberries with two sticks and gathers several times as much ten minutes later, so a team
+can grow its own without a village. It is a plain 0 W crafter, so saves, both players and the screens treat it like
+any machine. It is far slower than a Farmstead, and the planned hours still hold.

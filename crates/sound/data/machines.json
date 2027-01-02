@@ -15,6 +15,7 @@
   "mine_head_1": {"bed": "gears", "beats": [["press", 0.84, 1, 1], ["ratchet", 0, 0.25, 0.5]]},
   "foresters_lodge": {"beats": [["saw", 0, 1, 1], ["knock_low", 3.5, 4, 0.8]]},
   "farmstead": {"beats": [["knock", 0, 2, 0.6], ["cog", 1, 4, 0.6]]},
+  "garden_plot": {"beats": [["drip", 0.5, 6, 0.3]]},
   "seed_field": {"beats": [["drip", 0.5, 4, 0.5], ["knock_low", 2, 6, 0.4]]},
   "kitchen": {"bed": "fire", "beats": [["knock", 0, 1, 0.5], ["splash", 2.5, 8, 0.4]]},
   "horse_mill": {"bed": "gears", "beats": [["hoof", 0, 0.25, 0.8], ["hoof", 0.09, 0.25, 0.5], ["cog", 0.1, 0.5, 0.4]]},

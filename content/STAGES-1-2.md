@@ -51,7 +51,7 @@ A machine works for you as long as it has turning force. A fire, a horse or a ri
 - **Machine, Goods Chest:** built from 10 Plank, 10 Oak Peg; holds 20 places
 - **Machine, Hand Crank:** built from 12 Plank, 6 Oak Peg; gives 3 kW
 - **Machine, Wood Fire Engine:** built from 15 Plank, 10 Oak Peg, 6 Iron Bar, 20 Limestone; gives 15 kW; burns 7.5 Oak Log a minute; burns 8.571 Birch Log a minute; burns 10 Pine Log a minute; burns 6.667 Charcoal a minute
-- **Machine, Horse Mill:** built from 30 Plank, 20 Oak Peg; gives 24 kW; burns 10 Barley a minute; burns 15 Chaff a minute; burns 3 Fodder Bale a minute
+- **Machine, Horse Mill:** built from 30 Plank, 20 Oak Peg; gives 24 kW; burns 10 Barley a minute; burns 20 Meadow Grass a minute; burns 15 Chaff a minute; burns 3 Fodder Bale a minute
 - **Transport, Oak Driveshaft:** 2 Plank, 1 Oak Peg per 4 m; carries 200 kW
 - **Transport, Rope Belt:** 1 Plank, 1 Laid Rope per 2 m; 60 a minute
 - **Transport, Belt Post:** 1 Timber Beam, 1 Plank; 1,200 a minute
@@ -104,11 +104,15 @@ Picking crops by hand gets old. A farmstead gathers them for you, and a chest ke
 - **By hand:** about 2 minutes of making and 37 raw pieces to gather, for one player
 - **Machine, Farmstead:** built from 30 Plank, 20 Forged Nail; uses 4 kW; 60 a minute on a normal vein
 - **Machine, Trencher Table:** built from 6 Plank, 6 Oak Peg; holds 6 places
+- **Machine, Garden Plot:** built from 6 Stick
 
 | Recipe | Machine | Uses a minute | Makes a minute |
 |---|---|---|---|
 | Birch Planks (also by hand) | Shaping Bench | 30 Birch Log | 45 Plank |
 | Pine Planks (also by hand) | Shaping Bench | 30 Pine Log | 45 Plank |
+| Barley Patch | Garden Plot | 0.3 Barley, 0.2 Stick | 1.2 Barley |
+| Flax Patch | Garden Plot | 0.3 Flax, 0.2 Stick | 1.2 Flax |
+| Berry Patch | Garden Plot | 0.4 Blackberries, 0.2 Stick | 1.2 Blackberries |
 
 ### 1.3 Fire and Iron
 
