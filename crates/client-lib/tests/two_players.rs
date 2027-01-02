@@ -1532,7 +1532,7 @@ fn news_and_own_deeds_are_heard() {
 fn the_look_one_chooses_is_the_one_the_other_sees() {
     let mut g = Game::new("menus-look");
     g.open(0, Screen::Character);
-    for words in ["Skin 3", "Clothes 2", "Face 2", "Broad", "Hair 3", "Hair colour 3"] {
+    for words in ["Skin 3", "Clothes 2", "Face 2", "Broad", "Hair 3", "Hair colour 3", "Smith", "Millwright"] {
         g.click(0, words);
         g.run(20);
     }
@@ -1544,9 +1544,9 @@ fn the_look_one_chooses_is_the_one_the_other_sees() {
             .client
             .others()
             .iter()
-            .any(|o| o.player == ada && o.does.look.choices() == [2, 1, 1, 1, 2, 2, 2, 0])
+            .any(|o| o.player == ada && o.does.look.choices() == [2, 1, 1, 1, 2, 2, 2, 0, 2])
     });
-    assert_eq!(g.ask(0, json!({"ask": "character"}))["look"], json!([2, 1, 1, 1, 2, 2, 2, 0]));
+    assert_eq!(g.ask(0, json!({"ask": "character"}))["look"], json!([2, 1, 1, 1, 2, 2, 2, 0, 2]));
 }
 
 /// Ada copies a sorting gate with its rule and a slow bench, saves them, and Bob builds them

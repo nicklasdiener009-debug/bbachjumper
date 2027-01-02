@@ -284,7 +284,7 @@ mod tests {
             (PlayerCommand::DigCellar { floor: EntityId(7) }, &[93, 7]),
             (PlayerCommand::SteerSpider { on: true }, &[101, 1]),
             (PlayerCommand::TakeSpider { spider: PlayerId(300) }, &[102, 172, 2]),
-            (PlayerCommand::SetLook { look: crate::Look::of([1, 1, 3, 0, 0, 0, 0, 0]).unwrap() }, &[58, 1, 1, 3]),
+            (PlayerCommand::SetLook { look: crate::Look::of([1, 1, 3, 0, 0, 0, 0, 0, 0]).unwrap() }, &[58, 1, 1, 3]),
             (PlayerCommand::CallHorse {}, &[77]),
             (PlayerCommand::Heel { hound: EntityId(300) }, &[100, 172, 2]),
             (
@@ -781,14 +781,15 @@ mod tests {
                 let look = Look::of(choices).unwrap();
                 assert_eq!((look.choices(), Look::from_packed(look.packed())), (choices, Some(look)));
             }
-            let mut wrong = [0; 8];
+            let mut wrong = [0; 9];
             wrong[place] = many;
             assert_eq!(Look::of(wrong), None);
         }
         // The same number is in unreal/Source/FFPeople/Private/FFLook.h.
-        assert_eq!(Look::of([4, 1, 2, 3, 2, 4, 1, 3]).unwrap().packed(), 2_243_868);
+        assert_eq!(Look::of([4, 1, 2, 3, 2, 4, 1, 3, 0]).unwrap().packed(), 2_243_868);
+        assert_eq!(Look::of([4, 1, 2, 3, 2, 4, 1, 3, 2]).unwrap().packed(), 2_243_996);
         // What was chosen before there were faces stays the same.
-        assert_eq!(Look::from_bytes([2, 1, 5]).unwrap().choices(), [2, 1, 5, 0, 0, 0, 0, 0]);
+        assert_eq!(Look::from_bytes([2, 1, 5]).unwrap().choices(), [2, 1, 5, 0, 0, 0, 0, 0, 0]);
     }
 
     #[test]

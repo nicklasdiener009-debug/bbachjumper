@@ -1041,7 +1041,7 @@ fn team_here(client: &Client) -> Vec<ff_screens::Mate> {
             trades: folk.into_iter().flat_map(|f| &f.trades).map(|t| t.id().to_owned()).collect(),
             to: [(at[0] - me.feet[0]) / 1000.0, (at[1] - me.feet[2]) / 1000.0],
             seen: does.is_some(),
-            look: does.map_or([0; 8], |d| d.look.choices()),
+            look: does.map_or([0; 9], |d| d.look.choices()),
             worn: [make(0), make(1), make(3)],
         }
     };

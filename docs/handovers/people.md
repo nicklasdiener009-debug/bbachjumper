@@ -45,6 +45,7 @@ How a player chose to look: `FFLook.h` reads the choices, `AFFPeople::Dress` put
 (`player_*`, `folk/bodies.py`), hair and beards are `folk_*` in one of the colours of hair, and `folk_workcap` is the cap with
 hair under it. The pictures of the character page come from `figure_pictures.py`, once as it is and once with `FF_BUST=1`:
 make them anew after changing a head. Not yet seen in Unreal.
+The Smith and the Millwright (`guild_*`) are whole figures of their own: `GuildNames` in `FFPeople.cpp` has the order of their pieces.
 
 Villagers walk the villages and the town (`FFVillagers.h`, drawn by `AFFPeople::AddVillagers`, places from
 `ff_settlements`).
