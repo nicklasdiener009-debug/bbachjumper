@@ -52,6 +52,12 @@ pub fn show(ui: &mut Ui, kit: &Kit, gate: &Value, carried: &BTreeMap<String, f64
                     }
                 }
             });
+            let known: Vec<&str> = list(&gate["known"]).iter().map(text_of).collect();
+            if !known.is_empty() {
+                let places = known.join(", ");
+                let words = kit.words.with("machine.gate.known", &[("places", &places)]);
+                kit.text(ui, words, BODY, SOFT, Weight::Regular);
+            }
         }
         if yes(&gate["open"]) {
             kit.text(ui, kit.say("machine.gate.open"), BODY, TEXT, Weight::Medium);

@@ -440,6 +440,20 @@ impl Client {
         }
     }
 
+    /// The places of the chosen map where the wanted kind of thing is known to be found, the likeliest first. Said of
+    /// the map and the loot tables only, never of what a round holds.
+    pub fn known_places(&self) -> Vec<&str> {
+        let Source::Online(s) = &self.source else { return vec![] };
+        let (Some((map, _)), Some(loot)) = (s.rounds.get(s.selected), self.content().expedition_loot()) else {
+            return vec![];
+        };
+        let Some(kind) = usize::from(s.wants).checked_sub(1).and_then(|n| loot.kinds().get(n)) else {
+            return vec![];
+        };
+        let spots = map.blocks().spots.iter().filter(|s| s.kind == "chest");
+        loot.places_with(kind, spots.map(|s| (s.place.as_str(), s.tier)))
+    }
+
     /// Changing it withdraws a previous Ready, as with the destination.
     pub fn want(&mut self, kind: u8) {
         if let Source::Online(s) = &mut self.source {
