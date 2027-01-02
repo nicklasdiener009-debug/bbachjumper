@@ -333,9 +333,14 @@ impl Hud {
         let l = &self.lesson;
         let unlock = text_of(&l["unlock"]);
         let top = screen.top() + 40.0;
-        // Its tasks wait at home: on an expedition they would only point the wrong way. And a team that has a goal needs
-        // no other after the lesson.
-        if unlock.is_empty() || num(&self.expedition["ends_s"]) > 0.0 || yes(&l["done"]) && !self.goal.is_null() {
+        // Its tasks wait at home: on an expedition they would only point the wrong way. Past the first lessons nothing
+        // stands here that nobody pinned: the notebook has the rest.
+        let learnt = num(&l["order"]) > FIRST_LESSONS && !yes(&l["done"]);
+        if unlock.is_empty()
+            || num(&self.expedition["ends_s"]) > 0.0
+            || learnt
+            || yes(&l["done"]) && !self.goal.is_null()
+        {
             return top;
         }
         let w = &kit.words;

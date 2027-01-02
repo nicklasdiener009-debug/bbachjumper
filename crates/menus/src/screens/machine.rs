@@ -1165,9 +1165,12 @@ fn deal(ui: &mut Ui, kit: &Kit, side: &str, row: &Value, coins: f64) -> Option<f
     let price = kit.words.number(each, if selling && each.fract() != 0.0 { 1 } else { 0 });
     let moving = if row["percent"].is_null() { "" } else { "_moving" };
     let percent = number(num(&row["percent"]));
+    // A sale is paid at the price of the next piece or less, for the price only falls while one sells.
+    let pay = number((most.min(100.0) * each).ceil());
+    let lot = number(most.min(100.0));
     let about = kit.words.with(
         &format!("machine.market.{side}_line{moving}"),
-        &[("n", &count), ("price", &price), ("percent", &percent)],
+        &[("n", &count), ("price", &price), ("percent", &percent), ("lot", &lot), ("pay", &pay)],
     );
     let mut chosen = None;
     let (on, _) = ui.allocate_exact_size(vec2(ui.available_width() - 14.0, 52.0), Sense::hover());

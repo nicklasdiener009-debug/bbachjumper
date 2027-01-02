@@ -1267,6 +1267,24 @@ fn a_plan_kept_on_the_screen_stays_during_play() {
 }
 
 #[test]
+fn a_public_work_is_given_what_one_carries() {
+    let mut p = Player::new();
+    p.door.1.insert(
+        "works",
+        json!({"bag": [{"item": "plank", "amount": 30}], "works": [
+            {"work": 0, "stage": 0, "stages": 3, "goods": [{"item": "plank", "need": 40, "have": 25, "pay": 2}]},
+            {"work": 3, "stage": 2, "stages": 2, "goods": []},
+        ]}),
+    );
+    p.open(Screen::Contract);
+    p.click("Public works");
+    assert!(p.menus.place_of("Plank: 25 of 40").is_some());
+    assert!(p.menus.place_of("Give 15 Plank").is_some(), "only what still fits");
+    p.click("Order");
+    assert!(p.menus.place_of("Plank: 25 of 40").is_none());
+}
+
+#[test]
 fn a_trade_contract_is_taken_and_handed_over() {
     let mut p = Player::new();
     p.door.0.game.contract = serde_json::from_value(json!({
