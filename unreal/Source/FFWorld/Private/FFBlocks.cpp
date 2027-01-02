@@ -304,6 +304,13 @@ namespace
 		{
 			Lands.Add(Folder / Name);
 		}
+		// The lands of private homes lie in a folder of their own.
+		Names.Reset();
+		IFileManager::Get().FindFiles(Names, *(Folder / TEXT("shelf/*.ffblocks")), true, false);
+		for (const FString& Name : Names)
+		{
+			Lands.Add(Folder / TEXT("shelf") / Name);
+		}
 		for (const FString& Land : Lands)
 		{
 			const FString Name = FPaths::GetBaseFilename(Land) + TEXT(".ffmodels");

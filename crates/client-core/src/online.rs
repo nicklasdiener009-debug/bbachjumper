@@ -285,6 +285,8 @@ pub struct Online {
     /// The home world's land and its hash, and those of the rounds if the game has them.
     home: (Arc<Map>, StateHash),
     pub rounds: Vec<(Arc<Map>, StateHash)>,
+    /// The lands of private homes. That of the home is `home`.
+    shelf: Vec<(Arc<Map>, StateHash)>,
     pub selected: usize,
     /// The kind of thing asked for at the gate, see `ClientMessage::Ready`.
     pub wants: u8,
@@ -371,6 +373,7 @@ impl Online {
             content: view.content.hash,
             home: (view.land.clone(), StateHash::of(&view.land.to_pack())),
             rounds: vec![],
+            shelf: vec![],
             selected: 0,
             wants: 0,
             world: None,
@@ -419,6 +422,12 @@ impl Online {
         if self.phase == Phase::Playing {
             self.put(&ClientMessage::Ready { yes, map, wants: self.wants });
         }
+    }
+
+    /// A land that a private home may be on.
+    pub fn add_shelf_land(&mut self, land: Arc<Map>) {
+        let hash = StateHash::of(&land.to_pack());
+        self.shelf.push((land, hash));
     }
 
     /// The land of the rounds, which the server may send this player into.
@@ -679,7 +688,7 @@ impl Online {
                 if done > u32::MAX / 2 {
                     return self.impossible(view);
                 }
-                let lands = std::iter::once(&self.home).chain(&self.rounds);
+                let lands = std::iter::once(&self.home).chain(&self.shelf).chain(&self.rounds);
                 let Some(land) = lands.into_iter().find(|l| l.1 == map).map(|l| l.0.clone()) else {
                     view.end(End::Map {}, "this server has another map than your game".into());
                     return;

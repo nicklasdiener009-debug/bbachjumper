@@ -35,3 +35,5 @@ None of these is a decision of the person.
 2027-01-02: The newest four older saves stay, whatever their age. Thinning kept only one of the last half hour, so after going back the next save deleted most of those that one could have gone back to further. The price is the disk space of four more saves.
 
 2027-01-02: A private home writes down which land it was begun on (save section 90, the hash of the map pack). When the map of now is another, the host is told in a sentence and the world opens as before: refusing would lock every home after each change of the map, as long as the older packs aren't kept. Still missing for a land of its own for each home: the shelf of variants, the generator's version and seed in the pack, and choosing the pack by what the save says.
+
+2027-01-02: A new private world takes one land from the shelf of tested variants, chosen by its seed, and marks its save as made on one (section 96). Unlike the shared land, such a world never opens on another pack, because its buildings would stand on other ground. Still missing: the generator's version and seed in the pack.
