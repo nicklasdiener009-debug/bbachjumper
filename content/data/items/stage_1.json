@@ -17,7 +17,7 @@
   {"id": "stick", "name": "Stick", "form": "solid", "stage": "settlement", "category": "part", "stack": 100, "falls_after": {"shrub": 4}, "value": 1},
   {"id": "loose_stone", "name": "Loose Stone", "form": "solid", "stage": "settlement", "category": "part", "stack": 100, "value": 1},
   {"id": "millcap_bite", "name": "Millcap Bite", "form": "solid", "stage": "settlement", "category": "food", "stack": 20, "value": 2},
-  {"id": "folded_hedgeweaver", "name": "Folded Hedgeweaver", "form": "solid", "stage": "settlement", "category": "assembly", "stack": 1, "value": 9},
+  {"id": "folded_hedgeweaver", "name": "Folded Hedgeweaver", "form": "solid", "stage": "settlement", "category": "part", "stack": 1, "value": 10},
   {"id": "stone_axe", "name": "Stone Axe", "form": "solid", "stage": "settlement", "category": "tool", "stack": 5, "tool": {"kind": "axe", "level": 1, "pace_pct": 60}, "value": 4},
   {"id": "stone_pick", "name": "Stone Pickaxe", "form": "solid", "stage": "settlement", "category": "tool", "stack": 5, "tool": {"kind": "pick", "level": 1, "pace_pct": 60}, "value": 5},
   {"id": "iron_axe", "name": "Iron Woodaxe", "form": "solid", "stage": "settlement", "category": "tool", "stack": 5, "tool": {"kind": "axe", "level": 2, "pace_pct": 100}, "value": 16},
