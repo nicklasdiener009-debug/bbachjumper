@@ -539,7 +539,9 @@ fn keep_apart(r: &Rules, f: &mut [Fighter], a: usize, b: usize, both: bool) {
     let g = r.mv.body_gap * MM;
     let beside = (f[a].floor - f[b].floor).abs() < TALL;
     // two who have hold of each other are kept in place by that
-    let joined = f[a].phase == HOLD && f[a].with == b as i64 + 1 && f[b].with == a as i64 + 1;
+    // A client knows of the others only what they are in it, not with whom: it goes by that.
+    let halves = f[a].phase == HOLD && f[b].phase == HOLD && f[a].spent ^ 1 == f[b].spent;
+    let joined = halves && (f[a].with == b as i64 + 1 && f[b].with == a as i64 + 1 || f[a].with == 0 || f[b].with == 0);
     if !joined && d < g && beside && f[a].alive && f[b].alive {
         let (nx, nz) = if d == 0 { (0, -Q) } else { (dx * Q / d, dz * Q / d) };
         let p = (g - d) / if both { 2 } else { 1 } + 1;

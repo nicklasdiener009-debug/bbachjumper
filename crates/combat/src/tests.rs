@@ -3029,3 +3029,47 @@ fn somebody_else_ends_a_hold() {
     let new = Fight::gather(held.step, &[(&other, 0, none), (&held, 1, none), (&held, 0, none)]);
     assert_eq!(new.fighters.iter().map(|f| f.with).collect::<Vec<_>>(), [0, 3, 2]);
 }
+
+/// A grab on somebody who is out of breath puts them on the ground instead of taking hold.
+#[test]
+fn a_grab_floors_who_is_out_of_breath() {
+    let r = rules();
+    let mut duel = meets_after(&r, 0);
+    assert_eq!(duel.fighters[1].phase, DOWN);
+    duel = meets_after(&r, 100_000);
+    assert_eq!(duel.fighters[1].phase, HOLD);
+}
+
+/// A slow grab against somebody with this much breath, until it has come to something.
+fn meets_after(r: &Rules, breath: i64) -> Fight {
+    let mut duel = Fight::duel(r);
+    duel.fighters[0].gear.weapon = FISTS;
+    duel.fighters[1].gear.weapon = FISTS;
+    let mm = r.weapon(&duel.fighters[0]).length / 2 + 550;
+    (duel.fighters[0].z, duel.fighters[1].z) = (-mm * MM / 2, mm * MM / 2);
+    let (yaw, pitch) = hand(0);
+    for n in 0..200u32 {
+        duel.fighters[1].stamina = breath;
+        let power = if (90..94).contains(&n) { POWER } else { 0 };
+        let a = Input { yaw, pitch, buttons: power, reach: 1, seen: n + 1, ..Input::default() };
+        let b = Input { face: 180_000, yaw: 10_000, pitch: 55_000, seen: n + 1, ..Input::default() };
+        duel.step(r, &Around::level(&[]), &[a, b]);
+        if matches!(duel.fighters[1].phase, HOLD | DOWN) {
+            break;
+        }
+    }
+    duel
+}
+
+/// The dead do nothing more, whatever they had begun.
+#[test]
+fn the_dead_of_a_hold_do_nothing() {
+    let r = rules();
+    let (mut duel, ..) = joined(&r, HOLDS, [Input::default(); 2], 1, &[]);
+    for f in &mut duel.fighters {
+        (f.life, f.act, f.t) = (1, PUNCHES, r.hold.punch_steps);
+    }
+    let events = duel.step(&r, &Around::level(&[]), &[Input::default(); 2]);
+    assert_eq!(events.iter().filter(|e| e.what == What::Death).count(), 1);
+    assert_eq!(duel.fighters.iter().filter(|f| f.alive).count(), 1);
+}

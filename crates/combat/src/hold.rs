@@ -114,6 +114,10 @@ pub(crate) fn grabbed(r: &Rules, f: &mut [Fighter], who: (usize, usize), was: &F
         return true;
     }
     if !runs(r, by, speed) {
+        // who is out of breath can't keep their feet: the throw puts them down instead, see `landed`
+        if can_be_thrown(r, was) && on.stamina < r.ground.below_pct * 1000 && r.ground.lie_steps > 0 {
+            return false;
+        }
         if can_be_thrown(r, was) {
             (by.taken, on.taken) = (0, 0);
             join(by, on, who, HOLDS);
@@ -211,6 +215,10 @@ impl Fight {
         // the one who is held comes first: a way out begun in time is one
         for (k, o) in [(b, a), (a, b)] {
             let (f, other) = (self.fighters[k], self.fighters[o]);
+            // what the first one did may have killed either of them
+            if !f.alive || !other.alive {
+                return;
+            }
             let long = match f.act {
                 PUNCHES => h.punch_steps,
                 KNEES => h.knee_steps,
@@ -281,7 +289,9 @@ impl Fight {
         let died = wound(r, &mut self.fighters[on], part, harm, way);
         let struck = &mut self.fighters[on];
         // this blow was not one of somebody else
-        struck.with = other.with;
+        if !died {
+            struck.with = other.with;
+        }
         if breath > 0 && !other.braced {
             struck.stamina = (struck.stamina - breath * 1000).max(0);
             if struck.act != WAITS {
