@@ -43,7 +43,7 @@ const CHEST: u8 = 1;
 
 /// The game of a new or a loaded world. The homes follow from the seed and the land.
 pub(crate) fn wild(content: &Content, map: &Map, seed: u64) -> Wild {
-    let rules = WildRules::new(content);
+    let rules = WildRules::new(content, map.scale());
     let starts = u64::from(map.starts().max(1));
     let homes = (0..u64::from(rules.animals)).map(|i| home(map, seed, i, starts)).collect();
     let locals = locals(map, seed);
@@ -59,14 +59,14 @@ fn locals(map: &Map, seed: u64) -> Vec<(u8, (i32, i32))> {
             let here = mix(seed ^ 0x6C0C, (site.x as u32).into(), (site.z as u32).into());
             let middle = (0..64).find_map(|n| {
                 let r = mix(here, kind.into(), n);
-                let far = FROM_SITE_MM.0 + (r >> 32) % (FROM_SITE_MM.1 - FROM_SITE_MM.0);
+                let far = map.far(FROM_SITE_MM.0 + (r >> 32) % (FROM_SITE_MM.1 - FROM_SITE_MM.0));
                 let part = |n: i32| (far as i64 * i64::from(n) / i64::from(ff_base::UNIT)) as i32;
                 let (x, z) = (site.x.saturating_add(part(sin(r as u16))), site.z.saturating_add(part(cos(r as u16))));
                 (map.country(x, z) == Some(country) && lives(map, kind, x, z)).then_some((x, z))
             });
             let Some((cx, cz)) = middle else { continue };
             for one in 0..many {
-                let off = |r: u64| (r % (2 * HERD_MM as u64 + 1)) as i32 - HERD_MM as i32;
+                let off = |r: u64| ((r % (2 * HERD_MM as u64 + 1)) as i32 - HERD_MM as i32) * map.scale();
                 let spots = (0..16).map(|n| mix(here ^ one, 1 + u64::from(kind), n));
                 let spots = spots.map(|r| (cx.saturating_add(off(r)), cz.saturating_add(off(r >> 32))));
                 all.push((kind, spots.into_iter().find(|(x, z)| lives(map, kind, *x, *z)).unwrap_or((cx, cz))));
@@ -125,7 +125,9 @@ fn home(map: &Map, seed: u64, i: u64, starts: u64) -> (i32, i32) {
     let herd = herd(i);
     let kind = herd.1.min(2);
     let (cx, cz) = middle(map, seed, herd, kind, starts);
-    let at = |c: i32, r: u64| (i64::from(c) + (r % (2 * HERD_MM as u64 + 1)) as i64 - HERD_MM) as i32;
+    let at = |c: i32, r: u64| {
+        (i64::from(c) + ((r % (2 * HERD_MM as u64 + 1)) as i64 - HERD_MM) * i64::from(map.scale())) as i32
+    };
     let spots = (0..16u64).map(|n| mix(seed ^ 0xB3A5, i + 1, n)).map(|r| (at(cx, r), at(cz, r >> 32)));
     spots.into_iter().find(|(x, z)| fit(map, *x, *z)).unwrap_or((cx, cz))
 }
@@ -135,7 +137,7 @@ fn middle(map: &Map, seed: u64, herd: (u64, u64), kind: u64, starts: u64) -> (i3
     let (start, near) = around(herd, starts);
     let centre = map.start(ff_api::TeamId(start as u16));
     let reach = if near { FAR_MM } else { ANYWHERE_MM };
-    let mut plain = None;
+    let (mut plain, scale) = (None, i64::from(map.scale()));
     for n in 0..64u64 {
         let r = mix(seed ^ 0x57A6, herd.0 * 5 + herd.1 + 1, n);
         let span = 2 * reach as u64 + 1;
@@ -143,7 +145,7 @@ fn middle(map: &Map, seed: u64, herd: (u64, u64), kind: u64, starts: u64) -> (i3
         if dx.abs() < NEAR_MM && dz.abs() < NEAR_MM {
             continue;
         }
-        let (x, z) = ((i64::from(centre.x) + dx) as i32, (i64::from(centre.z) + dz) as i32);
+        let (x, z) = ((i64::from(centre.x) + dx * scale) as i32, (i64::from(centre.z) + dz * scale) as i32);
         if fit(map, x, z) {
             if likes(kind, map.land().ground(x, z)) {
                 return (x, z);
@@ -171,11 +173,12 @@ fn more(n: u32, pct: u32) -> u32 {
 /// Where a goat runs from: as much from down the slope as from whoever scares it.
 fn below(map: &Map, goat: &Seen, from: (i32, i32)) -> (i32, i32) {
     let h = |x: i32, z: i32| map.height(goat.x.saturating_add(x), goat.z.saturating_add(z));
-    let up = (h(LOOKS_UP_MM, 0) - h(-LOOKS_UP_MM, 0), h(0, LOOKS_UP_MM) - h(0, -LOOKS_UP_MM));
+    let far = LOOKS_UP_MM * map.scale();
+    let up = (h(far, 0) - h(-far, 0), h(0, far) - h(0, -far));
     let away = (goat.x.saturating_sub(from.0), goat.z.saturating_sub(from.1));
     let whole = |v: (i32, i32)| Pos::new(0, 0, 0).distance(Pos::new(v.0, 0, v.1)).max(1) as i64;
     let part = |a: i32, u: i32| {
-        (i64::from(a) * 10_000 / whole(away) + i64::from(u) * 10_000 / whole(up).max(i64::from(LOOKS_UP_MM) / 4)) as i32
+        (i64::from(a) * 10_000 / whole(away) + i64::from(u) * 10_000 / whole(up).max(i64::from(far) / 4)) as i32
     };
     (goat.x.saturating_sub(part(away.0, up.0)), goat.z.saturating_sub(part(away.1, up.1)))
 }

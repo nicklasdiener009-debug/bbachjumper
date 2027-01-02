@@ -3,7 +3,7 @@
 use crate::common::*;
 use crate::raw::Raw;
 use ff_api::*;
-use ff_combat::{Field, Fighter, BRACE, POWER};
+use ff_combat::{Fighter, BRACE, POWER};
 use ff_protocol::{Answer, Blade, ClientMessage, OwnFighter, ServerMessage, Swing, SwordDoing, LAST_MOVES};
 use ff_server::Options;
 
@@ -117,7 +117,7 @@ fn a_duel_through_the_server() {
             let group = &game.world.fights().groups()[0];
             let there = |id| -> Fighter { *game.world.fights().fighter(id).unwrap() };
             assert_eq!(you, Some(OwnFighter { middle: group.field.middle, fighter: there(me.id) }));
-            let (pos, turn) = Field { middle: group.field.middle }.stands(&there(other.id));
+            let (pos, turn) = group.field.stands(&there(other.id));
             assert_eq!((list[0].pos, list[0].turn), (pos, turn));
             same += 1;
         }

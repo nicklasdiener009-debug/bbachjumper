@@ -170,7 +170,7 @@ impl World {
         if mount.team != who.team {
             return Err(Refusal::NotYours {});
         }
-        if ff_animals::body(mount.pos).distance(who.pos) > HAND_REACH_MM {
+        if ff_animals::body(mount.pos, self.scale()).distance(who.pos) > HAND_REACH_MM {
             return Err(Refusal::TooFar {});
         }
         self.minds(who.id, entity)?;
