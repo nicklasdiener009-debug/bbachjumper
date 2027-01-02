@@ -1382,7 +1382,7 @@ mod here {
         let stack = g.w.content().item(item).unwrap().stack;
         let mut puts = 0;
         while g.attempt(put(floor, item, stack)).is_ok() {
-            (0..3).for_each(|_| g.conjure(&["plank"]));
+            g.conjure(&["plank"]);
             puts += 1;
         }
         assert!((15..20).contains(&puts), "{puts} stacks");

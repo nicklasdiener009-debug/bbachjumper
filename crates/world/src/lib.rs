@@ -75,9 +75,11 @@ mod spells;
 mod spiders;
 mod spoils;
 mod state;
+mod stores;
 mod strays;
 mod tend;
 mod tools;
+mod traces;
 mod travel;
 mod veins;
 mod village;
@@ -142,6 +144,7 @@ use raids::RaidHours;
 use sites::Sites;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+pub use traces::TeamTraces;
 pub use village::{VillageGood, VillageView, Villages};
 pub use wharf::Book;
 pub use works::WorkView;
@@ -244,6 +247,7 @@ pub struct World {
     looks: BTreeMap<PlayerId, Look>,
     travel: Option<travel::Travel>,
     marks: marks::Marks,
+    traces: traces::Traces,
     /// What each team knows of the ground.
     grounds: ground::Grounds,
     balance: BTreeMap<ItemId, Balance>,
@@ -335,6 +339,7 @@ impl World {
             looks: BTreeMap::new(),
             travel: None,
             marks: BTreeMap::new(),
+            traces: BTreeMap::new(),
             grounds: ground::Grounds::default(),
             emptied: BTreeMap::new(),
             woods: Default::default(),
@@ -372,8 +377,6 @@ impl World {
                 carried.entry(player).or_insert(p.pos);
             }
         }
-        // Trees and rocks belong to the land.
-        let solids = (&self.woods.cleared(&self.map), &self.building);
         // Work that belongs to a bench waits while its maker is away from it.
         // What a guild member makes faster by hand: in percent of the usual speed. 0: it waits.
         let mut paces = BTreeMap::new();
@@ -386,6 +389,9 @@ impl World {
                 paces.insert((id, recipe), speed);
             }
         }
+        self.work_from_chests(&paces, &carried);
+        // Trees and rocks belong to the land.
+        let solids = (&self.woods.cleared(&self.map), &self.building);
         let pace = |player, id: RecipeId, _: &ff_content::Recipe| paces.get(&(player, id)).copied().unwrap_or(100);
         for done in self.players.step(&self.content, &carried, &*self.map, &solids, &pace) {
             match done {

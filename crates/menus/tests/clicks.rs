@@ -292,6 +292,23 @@ fn a_recipe_a_part_and_the_switch() {
 }
 
 #[test]
+fn a_machine_shows_its_flow_and_the_recipes_again() {
+    let mut p = Player::new();
+    p.door.0.game.machines.iter_mut().find(|m| m.entity == 106).unwrap().worked = Some(50);
+    p.open(Screen::Machine(106));
+    // All the sides have room before the switch.
+    let (last, switch) = (p.menus.place_of("Refine").unwrap(), p.menus.place_of("Switch off").unwrap());
+    assert!(last.right() < switch.left(), "{last} {switch}");
+    p.click("Flow");
+    let flows = p.machine(106)["flows"].clone();
+    let n = |v: &Value| v.as_f64().unwrap();
+    assert_eq!(n(&flows["outputs"][0]["measured"]) * 2.0, n(&flows["outputs"][0]["rated"]), "{flows}");
+    assert!(p.menus.place_of("Steel Bar: about").is_some());
+    p.click("Flow");
+    assert!(p.menus.place_of("Steel Bar: about").is_none());
+}
+
+#[test]
 fn the_lever_sets_the_speed_when_it_is_let_go() {
     let mut p = Player::new();
     p.open(Screen::Machine(106));

@@ -48,6 +48,8 @@ pub struct Machine {
 enum Side {
     #[default]
     Recipes,
+    /// What it gets and makes beside what it could, and the next steps.
+    Flow,
     Tier,
     Refine,
 }
@@ -156,11 +158,15 @@ impl Machine {
             s => s,
         };
         let side = if side == Side::Recipes && !choices { Side::Tier } else { side };
-        if !yes(&a["key_part_gone"]) && (choices || refines) {
-            for (to, key) in [(Side::Tier, "machine.tier_heading"), (Side::Refine, "refine.title")] {
-                if to == Side::Refine && !refines {
-                    continue;
-                }
+        let flows = !list(&a["flows"]["inputs"]).is_empty() || !list(&a["flows"]["outputs"]).is_empty();
+        let side = if side == Side::Flow && !flows { Side::Tier } else { side };
+        if !yes(&a["key_part_gone"]) && (choices || refines || flows) {
+            let sides = [
+                (Side::Flow, "machine.flow", flows),
+                (Side::Tier, "machine.tier_heading", true),
+                (Side::Refine, "refine.title", refines),
+            ];
+            for (to, key, _) in sides.into_iter().filter(|s| s.2) {
                 let r = m::word_button(ui, kit, at, &kit.say(key), m::ITEM, side == to, true);
                 if r.clicked() {
                     // Pressed again it goes back to the recipes.
@@ -175,6 +181,10 @@ impl Machine {
         next = first(
             match self.picking.clone() {
                 Some(slot) => self.picker(ui, kit, &a, &slot, left),
+                None if side == Side::Flow => {
+                    self.flow(ui, kit, &a, left);
+                    Next::Stay
+                }
                 None if side == Side::Tier => self.about_it(ui, kit, &a, left),
                 None if side == Side::Refine => {
                     let asked = self.star.show(ui, kit, id, &a["refine"], left);
@@ -259,6 +269,10 @@ impl Machine {
             let season = kit.say(&format!("season.{season}"));
             let pct = format!("{} %", kit.words.number(num(&a["season"]["pct"]), 0));
             lines.push((kit.words.with("machine.season", &[("season", &season), ("pct", &pct)]), m::DIM));
+        }
+        // What to do about it. All the steps stand on the page of its flow.
+        if let Some(step) = list(&a["steps"]).first() {
+            lines.push((self.step(kit, step), m::BONE));
         }
         if let Some(stored) = a["stored_pct"].as_f64() {
             lines.push((format!("{} {}", kit.say("machine.stored"), percent(kit, stored)), m::BONE));
@@ -982,6 +996,82 @@ impl Machine {
         }
     }
 
+    /// A next step in one sentence, with what was seen that speaks for it.
+    fn step(&self, kit: &Kit, step: &Value) -> String {
+        let here = num(&step["at"]["entity"]) as u64 == self.entity;
+        let item = text_of(&step["item"]);
+        let mut key = format!("machine.step.{}", text_of(&step["do"]));
+        for (more, is) in [("any", item.is_empty()), ("there", !here)] {
+            let longer = format!("{key}.{more}");
+            if is && kit.words.knows(&longer) {
+                key = longer;
+            }
+        }
+        let rate = |key: &str| kit.words.per_min(item, num(&step[key]));
+        kit.words.with(
+            &key,
+            &[
+                ("at", &glance::placed(kit, &step["at"])),
+                ("machine", &kit.words.name(text_of(&step["at"]["kind"]), text_of(&step["at"]["id"]))),
+                ("item", &kit.words.name("item", item)),
+                ("n", &kit.words.number(num(&step["n"]), 0)),
+                ("worked", &percent(kit, num(&step["worked"]))),
+                ("makes", &rate("makes")),
+                ("needs", &rate("needs")),
+                ("kw", &kit.words.force(num(&step["kw"]))),
+            ],
+        )
+    }
+
+    /// What it got and made in the last minute beside what it could, the force of its shafts, and the next steps.
+    fn flow(&self, ui: &mut Ui, kit: &Kit, a: &Value, place: Rect) {
+        scrolled(ui, place, "flow", |ui| {
+            let steps = list(&a["steps"]);
+            if !steps.is_empty() {
+                kit.heading(ui, &kit.say("machine.flow.steps"));
+                for step in steps {
+                    kit.text(ui, self.step(kit, step), m::SENTENCE, m::BONE, Weight::Medium);
+                    ui.add_space(4.0);
+                }
+                ui.add_space(12.0);
+            }
+            for (key, title) in [("inputs", "machine.flow.in"), ("outputs", "machine.flow.out")] {
+                let goods = list(&a["flows"][key]);
+                if goods.is_empty() {
+                    continue;
+                }
+                kit.heading(ui, &kit.say(title));
+                for good in goods {
+                    flowing(ui, kit, good);
+                }
+                ui.add_space(12.0);
+            }
+            let (takes, shafts) = (num(&a["now"]["power_kw"]), &a["shafts"]);
+            if takes > 0.0 || !shafts.is_null() {
+                kit.heading(ui, &kit.say("machine.force"));
+            }
+            if takes > 0.0 {
+                let pct = if shafts.is_null() { None } else { Some(num(&shafts["pct"])) };
+                let gaps = [("kw", kit.words.force(takes)), ("pct", percent(kit, pct.unwrap_or(0.0)))];
+                let gaps = gaps.each_ref().map(|(k, v)| (*k, v.as_str()));
+                let key = if pct.is_some() { "machine.flow.gets" } else { "machine.flow.takes" };
+                let ink = if pct.is_some_and(|n| n < 100.0) { BAD } else { m::BONE };
+                kit.text(ui, kit.words.with(key, &gaps), m::SENTENCE, ink, Weight::Medium);
+            }
+            if !shafts.is_null() {
+                let force = |key: &str| kit.words.force(num(&shafts[key]));
+                let words = [("supply", force("supply_kw")), ("demand", force("demand_kw"))];
+                let words = words.each_ref().map(|(k, v)| (*k, v.as_str()));
+                kit.text(ui, kit.words.with("machine.flow.shafts", &words), m::SENTENCE, m::DIM, Weight::Regular);
+            }
+            if let Some(n) = a["worked_pct"].as_f64() {
+                ui.add_space(12.0);
+                let words = kit.words.with("machine.flow.worked", &[("n", &percent(kit, n))]);
+                kit.text(ui, words, m::SENTENCE, m::DIM, Weight::Regular);
+            }
+        });
+    }
+
     /// How far it is heard, and the wool and grease that make it quieter.
     fn noise(&self, ui: &mut Ui, kit: &Kit, n: &Value) -> Next {
         let w = &kit.words;
@@ -1251,6 +1341,32 @@ fn first(new: Next, old: Next) -> Next {
     } else {
         new
     }
+}
+
+/// One of the goods of a machine: how much of it there was a minute of how much there could be, and that as a line.
+fn flowing(ui: &mut Ui, kit: &Kit, good: &Value) {
+    let item = text_of(&good["item"]);
+    let (on, r) = ui.allocate_exact_size(vec2(ui.available_width() - 10.0, 48.0), Sense::hover());
+    let p = ui.painter();
+    kit.draw_icon(p, &format!("item.{item}"), Rect::from_min_size(on.min, Vec2::splat(38.0)), Color32::WHITE);
+    let rated = num(&good["rated"]);
+    let all = kit.words.per_min(item, rated);
+    let measured = good["measured"].as_f64();
+    let words = match measured {
+        Some(n) => kit.words.with("machine.flow.of", &[("n", &kit.words.per_min(item, n)), ("all", &all)]),
+        None => all,
+    };
+    let (left, right) = (on.left() + 48.0, on.right());
+    let top = on.top() + 7.0;
+    let number = m::words(p, pos2(right, top), Align::Max, &words, m::SENTENCE, m::BONE, Weight::Title, false);
+    let name = kit.words.name("item", item);
+    m::fitted(p, pos2(left, top), number.left() - left - 8.0, &name, m::SENTENCE, m::DIM, Weight::Medium);
+    let from = pos2(left, on.top() + 33.0);
+    m::rule(p, from, right - left, 0.3, false);
+    if let Some(n) = measured {
+        m::lit_line(p, from, pos2(right, from.y), 2.0, (n / rated.max(1e-6)).clamp(0.0, 1.0) as f32);
+    }
+    kit.speak(&r, &format!("{name}: {words}"), true);
 }
 
 fn percent(kit: &Kit, n: f64) -> String {
