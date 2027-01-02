@@ -126,17 +126,17 @@ impl World {
     }
 
     fn aims_at_somebody(&self, player: PlayerId) -> bool {
-        let Some((from, way)) = self.aim(player, self.far(HURL_MM)) else { return false };
+        let Some((from, way)) = self.aim(player, self.arm(player, HURL_MM)) else { return false };
         let less = |a: i32, b: i32| i64::from(a) - i64::from(b);
         self.targets(player).into_iter().filter(|(id, _)| self.takes_life(player, *id)).any(|(id, pos)| {
             let to = maths::v(less(pos.x, from.x), less(pos.y, from.y) + self.arm(id, 1100), less(pos.z, from.z));
             let far = maths::hyp(maths::hyp(to.x, to.z), to.y);
-            if far > self.far(HURL_MM) {
+            if far > self.arm(player, HURL_MM) {
                 return false;
             }
             // how far beside them the line passes
-            let along =
-                (to.x * i64::from(way.x) + to.y * i64::from(way.y) + to.z * i64::from(way.z)) / self.far(HURL_MM);
+            let along = (to.x * i64::from(way.x) + to.y * i64::from(way.y) + to.z * i64::from(way.z))
+                / self.arm(player, HURL_MM);
             let beside = far * far - along * along;
             let room = self.arm(id, 600) + far / 12;
             along > 0 && beside < room * room
@@ -156,7 +156,7 @@ impl World {
         if thrower.bare || !thrower.alive || thrower.phase != FREE || thrower.locked > 0 || thrower.stamina < breath {
             return Err(Refusal::Busy {});
         }
-        let speed = self.far(self.fights.rules.bow.speed_mm_s * 2 / 3);
+        let speed = self.arm(who.id, self.fights.rules.bow.speed_mm_s * 2 / 3);
         let (_, way) = self.aim(who.id, speed).ok_or(Refusal::Busy {})?;
         self.fights.groups[g].fight.fighters[i].stamina -= breath;
         self.used(who.id, Ability::Hurl, "skill_hurl_rest_s");

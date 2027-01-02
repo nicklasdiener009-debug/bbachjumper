@@ -106,7 +106,7 @@ impl World {
         let both = |hall| {
             self.building.distance(&self.content, hall, b.pos).is_some_and(|far| far <= self.arm(other, HAND_REACH_MM))
         };
-        if a.pos.distance(b.pos) > self.far(FACE_REACH_MM) || !self.halls_near(one, a.pos).any(both) {
+        if a.pos.distance(b.pos) > self.arm(one, FACE_REACH_MM) || !self.halls_near(one, a.pos).any(both) {
             return Err(Refusal::TooFar {});
         }
         Ok(())

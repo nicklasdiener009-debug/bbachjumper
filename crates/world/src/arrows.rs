@@ -64,7 +64,7 @@ impl World {
                 self.happens(by, ff_content::When::Shoot, None, 0);
                 continue;
             }
-            let speed = self.sent(&f, yaw, pitch, self.far(self.fights.rules.arrow_speed(&f)));
+            let speed = self.sent(&f, yaw, pitch, self.arm(by, self.fights.rules.arrow_speed(&f)));
             // a bolt takes a turn of the spring, an arrow one from the bag
             if f.gear.weapon == CROSSBOW {
                 if !self.takes_bolt(by) {
@@ -128,15 +128,14 @@ impl World {
 
     /// One step of every arrow, after everybody has walked and fought.
     pub(crate) fn fly(&mut self) {
-        let (steps, scale) = (STEPS_PER_SECOND as i32, self.scale());
-        let (drop, life) =
-            (self.fights.rules.bow.drop_mm_s2 as i32 * scale / steps, self.fights.rules.bow.life_steps as u64);
+        let steps = STEPS_PER_SECOND as i32;
+        let (drop, life) = (self.fights.rules.bow.drop_mm_s2 as i32 / steps, self.fights.rules.bow.life_steps as u64);
         for mut arrow in std::mem::take(&mut self.fights.arrows) {
             // an arrow before this one may have sent them home
             if self.body_of(arrow.by).is_none() {
                 continue;
             }
-            arrow.speed.y -= drop;
+            arrow.speed.y -= self.arm(arrow.by, drop);
             let s = arrow.speed;
             let to = arrow.at.plus(Pos::new(s.x / steps, s.y / steps, s.z / steps));
             // A guest who fell in this step has gone home, arrows and all.
@@ -323,7 +322,7 @@ impl World {
             let rules = &self.fights.rules;
             // no arrow takes half of a whole life
             // a slow arrow hurts less, one of a bow held long hurts more
-            let (s, full) = (arrow.speed, self.far(rules.bow.speed_mm_s.max(1)));
+            let (s, full) = (arrow.speed, self.arm(arrow.by, rules.bow.speed_mm_s.max(1)));
             let fast = maths::hyp(maths::hyp(s.x.into(), s.z.into()), s.y.into()) * 100 / full;
             let fast = fast.clamp(rules.bow.quick_pct.min(100), rules.bow.steady_pct.max(100));
             let bolt = if self.fights.gear(by).weapon == CROSSBOW { rules.crossbow.harm_pct } else { 100 };

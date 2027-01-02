@@ -89,7 +89,7 @@ impl World {
         let limits = &self.fights.rules.limits;
         let yaw = yaw.clamp(-limits.yaw * 1000, limits.yaw * 1000);
         let pitch = pitch.clamp(limits.pitch_low * 1000, limits.pitch_high * 1000);
-        let range = self.far(self.fights.rules.casting.range_mm);
+        let range = self.arm(by, self.fights.rules.casting.range_mm);
         let d = maths::dir(f.body + yaw, pitch);
         let way = |n: i64| ((n * range) >> 20) as i32;
         let eye = stands.plus(Pos::new(0, self.arm(by, UP_MM), 0));
@@ -163,7 +163,7 @@ impl World {
             let far = maths::hyp(i64::from(c.at.x) - i64::from(cast.at.x), i64::from(c.at.z) - i64::from(cast.at.z));
             let level = c.at.y.abs_diff(cast.at.y) <= self.far(BELOW_MM) as u32;
             c.spell % DEEP == EMBER
-                && far <= self.far(numbers.radius_mm)
+                && far <= self.arm(cast.by, numbers.radius_mm)
                 && level
                 && !self.walled(cast.at.plus(up), c.at.plus(up))
         };
@@ -181,7 +181,7 @@ impl World {
     fn bursts(&mut self, cast: Cast) {
         let numbers = self.fights.rules.cast(cast.spell);
         let Some(numbers) = numbers else { return };
-        let radius = self.far(numbers.radius_mm);
+        let radius = self.arm(cast.by, numbers.radius_mm);
         let at = cast.at;
         let mut met = vec![];
         for (id, pos) in self.targets(cast.by) {
