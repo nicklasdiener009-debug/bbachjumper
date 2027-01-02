@@ -405,6 +405,9 @@ wire_enum! {
         119 GiveToCall { item: ItemId, amount: u32 },
         /// A small player returns to full size, where there is room for them.
         120 Grow {},
+        /// The lever of a Hedgeweaver of the own team, for somebody small within reach: it weaves its skin over the
+        /// workshop, or opens it again. Refused while the team is raided, and with `NoWayOut` if nobody would get out.
+        121 PullWeaver { entity: EntityId, weave: bool },
         /// Takes hold of a hand crank, or lets it go. It turns only while held.
         126 Crank { machine: EntityId, on: bool },
     }
@@ -427,6 +430,7 @@ impl PlayerCommand {
             | Self::SetFilter { .. }
             | Self::SetStoreLimit { .. }
             | Self::Crank { .. }
+            | Self::PullWeaver { .. }
             | Self::SetSignal { .. }
             | Self::Wire { .. }
             | Self::ResetPin { .. }
@@ -657,6 +661,8 @@ wire_enum! {
         17 TooManySites {},
         /// Building and working what is built is for small hands.
         18 OnlySmall {},
+        /// From the loom nobody gets out; the place is the nearest to the outside that one reaches.
+        19 NoWayOut { pos: Pos },
         /// A full-size body would not fit here. `clear` is the nearest place where it would.
         20 NoRoomToGrow { clear: Option<Pos> },
         21 NotWhileRiding {},

@@ -168,6 +168,8 @@ const FLOCKS: u32 = 74;
 /// How the great clock was turned. Only there once it was.
 const HOUR: u32 = 75;
 const NEEDS: u32 = 76;
+/// Skins of Hedgeweavers. Only there when there are some.
+const WEAVES: u32 = 84;
 /// The steps of a place in a millimetre of the land, and who is small. Only where one of the two is not as usual.
 const SCALE: u32 = 83;
 /// Public works that somebody brought goods for. Only there once somebody has.
@@ -178,7 +180,7 @@ const RETIRED: u32 = 93;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 77] = [
+const LAYOUTS: [(u32, u16); 78] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -256,6 +258,7 @@ const LAYOUTS: [(u32, u16); 77] = [
     (CRANKS, 1),
     (SCALE, 1),
     (RETIRED, 1),
+    (WEAVES, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -383,6 +386,7 @@ impl World {
             !self.cranks.is_empty(),
             self.scale() != 1 || self.small().next().is_some(),
             self.retired > 0,
+            !self.weaves.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -458,6 +462,7 @@ impl World {
             TRACKS => self.tracks.squares().put(out),
             CRANKS => self.cranks.put(out),
             SCALE => (self.scale(), self.small().collect::<BTreeSet<_>>()).put(out),
+            WEAVES => self.weaves.put(out),
             MARKS => self.marks.put(out),
             TRACES => self.traces.put(out),
             CARRIED => self.carried.put(out),
@@ -538,6 +543,7 @@ impl World {
         let aims = parts.remove(&(AIMS, 0));
         let tracks = parts.remove(&(TRACKS, 0));
         let cranks = parts.remove(&(CRANKS, 0));
+        let weaves = parts.remove(&(WEAVES, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
         let arrows = parts.remove(&(ARROWS, 0));
@@ -652,6 +658,13 @@ impl World {
         }
         if let Some(bytes) = spells {
             read("spells", bytes, None, |r| world.fights.read_spells(step, r))?;
+        }
+        if let Some(bytes) = weaves {
+            world.weaves = read("weaves", bytes, None, Wire::get)?;
+            if world.weaves.is_empty() {
+                return Err("weaves: there is none".into());
+            }
+            world.lay_after_loading()?;
         }
         if let Some(bytes) = looks {
             for (player, look) in read::<BTreeMap<PlayerId, [u8; 3]>>("looks", bytes, None, Wire::get)? {

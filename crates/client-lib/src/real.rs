@@ -1045,7 +1045,10 @@ fn around(client: &Client) -> map::Around {
         })
     });
     let at_home = client.land().great_clock().is_some();
-    let shares = client.progress().great_shares.iter().filter(|s| at_home && s.built > 0);
+    // Where the homes are small beside the land, the map doesn't say where another team lives.
+    let small = client.land().scale() > 1;
+    let told = |team| !small || team == client.team();
+    let shares = client.progress().great_shares.iter().filter(|s| at_home && s.built > 0 && told(s.team));
     let clocks = shares.map(|s| {
         let home = client.land().start(s.team);
         map::TeamClock { x: metres(home.x), z: metres(home.z), built: s.built, own: s.team == client.team() }

@@ -226,10 +226,12 @@ impl World {
     /// it stands on top.
     pub(crate) fn stand_free(&mut self, player: PlayerId) {
         let Some(old) = self.players.get(player).map(|p| p.pos) else { return };
-        let (mut pos, factor) = (old, self.factor(player));
+        let (mut pos, factor) = (self.out_of_skins(player, old), self.factor(player));
+        let none = ff_building::Skins::default();
+        let skins = if self.is_tiny(player) { &none } else { &self.skins };
         loop {
             let mut top = pos.y;
-            (&self.woods.cleared(&self.map), &self.building)
+            (&(&self.woods.cleared(&self.map), skins), &self.building)
                 .solids(&body(pos, factor), &mut |b| top = top.max(b.high.y));
             if top == pos.y {
                 break;
@@ -492,6 +494,7 @@ impl World {
                 let change = SiteChange::SetFilter { entity, port, filter: filter.clone() };
                 self.set_from(who, entity, change, self.build_reach(who.id))
             }
+            PlayerCommand::PullWeaver { entity, weave } => self.pull_weaver(who, entity, weave),
             PlayerCommand::SetDoor { entity, shut } => self.set_door(who, entity, shut),
             PlayerCommand::SetLook { look } => self.set_look(id, look),
             PlayerCommand::Take { entity, item, amount } => self.take(who, entity, Stack { item, amount }),
@@ -1118,6 +1121,7 @@ impl World {
             }
             self.building.remove(&content, entity);
             self.dams.forget(entity);
+            self.weave_gone(entity);
             self.apprentices.remove(&entity);
             self.hours.raiders.broken.remove(&entity);
             self.watch_gone(entity);
@@ -1134,8 +1138,14 @@ impl World {
 
     /// What this team can't build into or shut a door on.
     pub(crate) fn in_the_way(&self, team: TeamId) -> Vec<Box3> {
+        let small = self.bodies().filter(|(id, _)| self.is_tiny(*id)).map(|(_, p)| body(p.pos, 1));
+        self.tall_in_the_way(team).into_iter().chain(small).collect()
+    }
+
+    /// Those of them who are tall.
+    pub(crate) fn tall_in_the_way(&self, team: TeamId) -> Vec<Box3> {
         let scale = self.scale();
-        let people = self.bodies().map(|(_, p)| body(p.pos, p.size.factor(scale)));
+        let people = self.bodies().filter(|(id, _)| !self.is_tiny(*id)).map(|(_, p)| body(p.pos, scale));
         // A sparring guard keeps its place, also while it is away from it.
         let guards = self
             .sparring

@@ -112,8 +112,8 @@ impl Offline {
                 view.notes.push(done.map_or_else(|why| Note::Refused { number, why }, |()| Note::Done { number }));
             }
             self.ride(view);
-            let View { walker, land, felled, building, .. } = view;
-            walker.step(Cleared { map: land, felled }, building);
+            let View { walker, land, felled, building, covers, .. } = view;
+            walker.step(Cleared { map: land, felled }, building, covers);
             self.step += 1;
             if self.step.is_multiple_of(STEPS_PER_TICK) {
                 self.factory.tick(&view.content);
@@ -323,6 +323,7 @@ impl Offline {
             // Nothing walks by itself without a server.
             | PlayerCommand::CallHorse {}
             | PlayerCommand::Heel { .. }
+            | PlayerCommand::PullWeaver { .. }
             | PlayerCommand::UseSkill {}
             // Nor is there an expedition.
             | PlayerCommand::Pocket { .. }

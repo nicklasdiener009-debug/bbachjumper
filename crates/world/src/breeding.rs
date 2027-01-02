@@ -45,7 +45,7 @@ impl World {
             };
             let Some((kind, mother)) = self.animals.get(parents[0]).map(|m| (m.kind, m.pos)) else { continue };
             let free = |at: &Pos| {
-                let solids = (&*self.map, &self.building);
+                let solids = (&(&*self.map, &self.skins), &self.building);
                 let fits = self.animals.check_add(&self.content, kind, team, *at, &*self.map, &solids);
                 fits.is_ok() && ff_animals::free_way(mother, *at, self.scale(), &solids)
             };

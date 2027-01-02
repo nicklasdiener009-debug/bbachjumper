@@ -197,7 +197,7 @@ fn a_client_reckons_the_same() {
 /// What holds for every skin.
 fn check(y: &Yard, loom: EntityId, cover: &Cover) {
     let top = |at: Square| match cover.squares.get(&at) {
-        Some(Woven::Skin(top)) => Some(*top),
+        Some(Woven::Skin { top }) => Some(*top),
         _ => None,
     };
     for &(i, k) in cover.squares.keys() {
@@ -243,7 +243,7 @@ fn a_hall_gets_one_skin_with_a_fringe() {
     check(&y, loom, &cover);
     assert!(cover.bare.is_empty());
     assert!(cover.passage.1 < -6 && cover.passage.0.abs() < 5, "out by the door: {:?}", cover.passage);
-    let ring = |at: Square| cover.squares.get(&at).map(|w| *w == Woven::Fringe);
+    let ring = |at: Square| cover.squares.get(&at).map(|w| *w == Woven::Fringe {});
     assert_eq!(ring((0, 0)), Some(false));
     let edge = (7..12).map(|i| ring((i, 0))).collect::<Vec<_>>();
     assert_eq!(edge, [Some(true), Some(true), None, None, None]);

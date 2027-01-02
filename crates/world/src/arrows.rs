@@ -194,11 +194,14 @@ impl World {
             Pos::new(from.x.max(to.x), from.y.max(to.y), from.z.max(to.z)),
         );
         let mut first = None::<i64>;
-        (&self.woods.cleared(&self.map), &self.building).solids(&Box3 { low, high }, &mut |solid| {
-            if let Some(part) = enters(from, to, solid.low, solid.high) {
-                first = Some(first.map_or(part, |f| f.min(part)));
-            }
-        });
+        (&(&self.woods.cleared(&self.map), &self.skins.from(from)), &self.building).solids(
+            &Box3 { low, high },
+            &mut |solid| {
+                if let Some(part) = enters(from, to, solid.low, solid.high) {
+                    first = Some(first.map_or(part, |f| f.min(part)));
+                }
+            },
+        );
         let mut hit = None;
         // it flies past those who have no part in the fight
         for (id, pos) in self.targets(by).into_iter().filter(|(id, _)| self.reach(by, *id) != Reach::Nothing) {

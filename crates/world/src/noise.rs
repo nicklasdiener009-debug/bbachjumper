@@ -124,7 +124,11 @@ impl World {
             return vec![];
         }
         let heard = self.noises.iter().filter(|(site, n)| {
-            n.sum > 0 && self.owner(**site).is_some_and(|team| team != me.team) && self.hears(me.pos, n)
+            n.sum > 0
+                && self.owner(**site).is_some_and(|team| team != me.team)
+                && self.hears(me.pos, n)
+                // Where it comes from under a skin, nobody learns the way to it.
+                && !self.hides(me.team, me.pos, n.at)
         });
         let mut heard: Vec<(Reverse<u32>, SiteId, Noisy)> =
             heard.map(|(site, n)| (Reverse(n.sum), *site, *n)).collect();
