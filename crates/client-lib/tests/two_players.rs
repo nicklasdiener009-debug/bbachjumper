@@ -2504,3 +2504,23 @@ fn ropes_that_one_ties_show_for_the_other() {
     });
     g.until("the gate a step later", |g| see(g, 0, gate)["signal"]["on"] == false);
 }
+
+#[test]
+fn a_limit_one_sets_on_a_chest_shows_for_the_other() {
+    let mut g = Game::new("menus-limits");
+    g.stage.conjure(0, &GOODS);
+    let chest = g.put_up("chest", 0);
+    g.run(30);
+    let open = Screen::Chest(u64::from(chest.0));
+    g.open(0, open);
+    g.click(0, "Limits");
+    let other = "Every other good, each";
+    g.click(0, &format!("+ {other}"));
+    g.until("the limit", |g| g.sees(0, &format!("Lift {other}")));
+    for who in 0..2 {
+        let chest = g.ask(who, json!({"ask": "chest", "entity": chest.0}));
+        assert_eq!(chest["limits"], json!([{"item": null, "most": 10}]), "{who}");
+    }
+    g.click(0, &format!("Lift {other}"));
+    g.until("no limit", |g| !g.sees(0, &format!("Lift {other}")));
+}

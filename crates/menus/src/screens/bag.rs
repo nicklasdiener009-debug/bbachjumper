@@ -70,6 +70,8 @@ pub struct Bag {
     villages: Value,
     /// The recipes of a Blending Vat are shown instead of its goods, with the one being put together.
     vat: Option<super::vat::Draft>,
+    /// The limits of the store are open.
+    limits: bool,
     vats: Value,
 }
 
@@ -563,6 +565,17 @@ impl Bag {
             next = Next::Wish(json!({"do": "give_back", "entity": self.chest_id}));
         }
 
+        if self.chest["limits"].is_array() && word(ui, if self.limits { "bag.limit.done" } else { "bag.limit" }) {
+            self.limits = !self.limits;
+        }
+        if self.limits && self.chest["limits"].is_array() {
+            let place = Rect::from_min_max(pos2(between.left(), y + 4.0), pos2(between.right(), between.bottom()));
+            if let Some(wish) = limits(ui, kit, place, &self.chest, self.chest_id) {
+                next = Next::Wish(wish);
+            }
+            y = between.bottom();
+        }
+
         // One search for both sides; what is asked for all at once is then only what it found.
         let place = Rect::from_min_size(pos2(middle.x - 80.0, y + 10.0), vec2(160.0, 28.0));
         craft::seek(ui, kit, place, &mut self.search);
@@ -873,6 +886,60 @@ fn places(
         kit.tip(r, &[&[name][..], &marks].concat().join("\n"));
     }
     touched
+}
+
+/// The most a store takes: of each thing in it or with a number of its own, and of every other thing together
+/// under one number. Pressing a number up or down steps by ten.
+fn limits(ui: &mut Ui, kit: &Kit, on: Rect, chest: &Value, entity: Option<u64>) -> Option<Value> {
+    const STEP_OF: u64 = 10;
+    let set = list(&chest["limits"]);
+    let held = list(&chest["stacks"]);
+    let mut items: Vec<&str> = held.iter().chain(set).filter_map(|s| s["item"].as_str()).collect();
+    items.sort_unstable();
+    items.dedup();
+    let mut wish = None;
+    inside(ui, on, "limits", |ui| {
+        ui.set_clip_rect(on);
+        egui::ScrollArea::vertical().id_salt("limits").auto_shrink([false, false]).show(ui, |ui| {
+            for item in items.iter().map(|i| Some(*i)).chain([None]) {
+                let most = set.iter().find(|l| l["item"].as_str() == item).map(|l| num(&l["most"]) as u64);
+                let name = match item {
+                    Some(item) => kit.words.name("item", item),
+                    None => kit.say("bag.limit.other"),
+                };
+                let (row, _) = ui.allocate_exact_size(vec2(on.width() - 8.0, 44.0), Sense::hover());
+                let p = ui.painter().clone();
+                m::fitted(&p, row.min, row.width(), &name, m::SENTENCE, m::BONE, Weight::Title);
+                let words = match most {
+                    Some(n) => kit.words.with("bag.limit.most", &[("n", &n.to_string())]),
+                    None => kit.say("bag.limit.none"),
+                };
+                let at = pos2(row.left(), row.top() + 22.0);
+                let r = m::words(&p, at, Align::Min, &words, m::LEAST, m::DIM, Weight::Medium, false);
+                // Beginning at what lies there, in tens.
+                let count: u64 =
+                    held.iter().filter(|s| s["item"].as_str() == item).map(|s| num(&s["amount"]) as u64).sum();
+                let from = most.unwrap_or_else(|| count.div_ceil(STEP_OF) * STEP_OF);
+                let mut x = r.right().max(row.left() + 110.0) + 14.0;
+                let lift = most.map(|_| ("bag.limit.lift", None));
+                let steps = [
+                    ("bag.limit.less", Some(from.saturating_sub(STEP_OF))),
+                    ("bag.limit.more", Some(if most.is_none() { from.max(STEP_OF) } else { from + STEP_OF })),
+                ];
+                for (key, to) in steps.into_iter().chain(lift) {
+                    let label = kit.say(key);
+                    let b = m::word_button(ui, kit, pos2(x, at.y - 3.0), &label, m::SENTENCE, false, true);
+                    // Each row says whose it is.
+                    kit.speak(&b, &format!("{label} {name}"), true);
+                    if b.clicked() {
+                        wish = Some(json!({"do": "limit", "entity": entity, "item": item, "most": to}));
+                    }
+                    x = b.rect.right() + 14.0;
+                }
+            }
+        });
+    });
+    wish
 }
 
 fn slots_of(answer: &Value) -> usize {

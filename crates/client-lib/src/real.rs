@@ -242,6 +242,15 @@ impl Door for Real<'_> {
         if let (Some("chest"), Some(here)) = (question["ask"].as_str(), entity(question)) {
             answer["village"] = json!(village::open_here(self.client, here));
             answer["vat"] = json!(self.client.is_vat(here));
+            let content = self.client.content();
+            let kind = content.find_machine(answer["machine"].as_str().unwrap_or_default());
+            if kind.and_then(|m| content.machine(m)).is_some_and(|m| m.kind == MachineKind::Storage) {
+                let one = |(item, most): (Option<ItemId>, u32)| {
+                    let item = item.and_then(|i| content.item(i)).map(|i| &i.id);
+                    json!({"item": item, "most": most})
+                };
+                answer["limits"] = self.client.store_limits(here).into_iter().map(one).collect();
+            }
         }
         if question["ask"] == "gear" {
             let one = |asked: &Value| {
@@ -442,6 +451,10 @@ fn fit_to_this_world(machine: &mut Value, client: &Client, entity: Option<Entity
         machine["warm_pct"] = json!(view.warm_pct);
         machine["hungry"] = json!(view.hungry.and_then(|i| content.item(i)).map(|i| &i.id));
         machine["field"] = field(content, &view);
+    }
+    // Five minutes of what it did, to set beside what it could. No rate is read from a start.
+    if let Some(n) = entity.and_then(|e| client.counted(e)).filter(|n| n.whole) {
+        machine["counted"] = json!({"made": n.made, "left": n.left, "arrived": n.arrived});
     }
     let known = |c: &Value| c["part"].as_str().is_some_and(|p| part(content, p).is_some());
     let Some(slots) = machine["slots"].as_array_mut() else { return };

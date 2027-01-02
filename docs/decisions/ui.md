@@ -132,3 +132,5 @@ explained a page are gone; what a picture means is under the pointer.
 2027-01-02: **One page for a whole net of shafts.** Every machine, clutch and pump that has to do with force leads to it ("Power"). It says in one word with a colour how the net does, what to do about it and what was built last, then the force made and asked now and if all worked, the fuel, and every drive and machine, each leading to its own window. Only the quiet line "Not enough if all its machines work at once" stands on the machine itself. Nothing is said about liquids: the server's `network` answer knows only shafts.
 
 2027-01-02: **Into a private world by name.** The friends page writes an invitation for one name, with what that guest may do and an end after a day if wished, lists those that wait with copy and call off, and has the same three rights under each who has been here.
+
+2027-01-02, store limits and five minutes: a chest opens its limits from its own window, in tens, one line per good and one for every other good. A machine shows what it made, got and sent in the last five minutes only once five minutes have passed.
