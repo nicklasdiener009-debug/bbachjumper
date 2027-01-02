@@ -830,6 +830,10 @@ impl Node {
                 if m.source == Some(Source::Water) {
                     e.watts = percent(e.watts, self.water.into());
                 }
+                // Of a hand crank `water` above 100 says that somebody holds it.
+                if m.source == Some(Source::Hand) && self.water <= 100 {
+                    e.watts = 0;
+                }
                 if self.muffled {
                     e.watts = percent(e.watts, content.muffled_speed_pct());
                 }

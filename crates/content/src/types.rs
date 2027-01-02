@@ -135,6 +135,8 @@ pub enum Source {
     Water,
     Wind,
     Animal,
+    /// Gives force only while somebody holds it.
+    Hand,
 }
 
 #[derive(Clone, Debug)]

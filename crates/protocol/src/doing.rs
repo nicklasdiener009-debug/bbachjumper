@@ -151,6 +151,8 @@ impl Doing {
             CallHorse {} => (Self::Whistling {}, None),
             // It is wound up by hand.
             Heel { hound } => (Self::Working {}, Some(hound)),
+            Crank { machine, on: true } => (Self::Working {}, Some(machine)),
+            Crank { .. } => return None,
             DropItems { .. } | DropPart {} | PickUpPart {} | PickUpFind { .. } => (Self::Stooping {}, None),
             Equip { .. } | Pocket { .. } => (Self::Dressing {}, None),
             Draw {} => (Self::Unsheathing {}, None),

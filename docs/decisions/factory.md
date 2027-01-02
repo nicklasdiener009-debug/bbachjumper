@@ -213,3 +213,4 @@ second way round let a line carry any load. Now every part of a network counts: 
 come through the shafts around it, and what flows into flywheels and towers gets only the room that is left. Ends of lines
 are folded away in one pass; the flow is worked out only among rings of weak shafts. A very large grid of weak shafts full
 of rings would be slow to weigh; nothing builds one yet.
+2027-01-02: The hand crank is a generator without fuel that gives 3 kW, just what one Shaping Bench takes, for as long as somebody holds it. It is joined by a shaft like every drive, so a shaft from an engine replaces it without losing recipe, goods or work done. It comes with First Tools. A foot treadle would be a second machine with the same source and needs only data and a model; the human wheel is left out until the crank has been played.

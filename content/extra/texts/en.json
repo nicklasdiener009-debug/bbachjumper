@@ -942,6 +942,8 @@
  "machine.great_cistern.name": "Great Cistern",
  "machine.great_engine.description": "Burns blackfire, drinks a small river and turns half a town. Keep the clinker moving out.",
  "machine.great_engine.name": "Blackfire Engine",
+ "machine.hand_crank.description": "A handle on a wooden wheel. While somebody holds it, it turns one small machine.",
+ "machine.hand_crank.name": "Hand Crank",
  "machine.hearth.description": "Melts ore into bars. One thing in, one thing out, and warm hands all winter.",
  "machine.hearth.name": "Smelting Hearth",
  "machine.homing_stone.description": "Brings a defender home from a raid at once. Put it where you'd want to arrive.",

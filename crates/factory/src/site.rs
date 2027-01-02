@@ -515,7 +515,7 @@ impl Site {
     pub(crate) fn water_of(&self, content: &Content, n: u32) -> Option<u8> {
         let node = &self.nodes[n];
         let Kind::Machine(id) = node.kind else { return None };
-        let turned = content.machine(id).is_some_and(|m| m.source == Some(Source::Water));
+        let turned = content.machine(id).is_some_and(|m| matches!(m.source, Some(Source::Water | Source::Hand)));
         (turned && matches!(node.what, What::Engine(_) | What::Tower(_))).then_some(node.water)
     }
 

@@ -678,7 +678,8 @@ impl<'a> Maker<'a> {
         let deposit = raw(c.machine(mine).unwrap()).map(|item| Deposit { item, purity_pct: 100 });
         let is_works = |r: &&Recipe| r.stage <= stage && r.inputs.iter().chain(&r.outputs).all(|i| solid(i.0));
         let recipe = c.recipes.iter().find(is_works).unwrap();
-        let wheel = find(&|m| m.kind == MachineKind::Generator && m.source != Some(Source::Fuel));
+        let wheel =
+            find(&|m| m.kind == MachineKind::Generator && matches!(m.source, Some(Source::Water | Source::Wind)));
         let chest = find(&|m| {
             let belt = m.ports.iter().any(|p| p.kind == PortKind::Belt);
             m.kind == MachineKind::Storage && belt && m.id != "blending_vat"

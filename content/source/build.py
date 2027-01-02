@@ -103,6 +103,7 @@ MACH = {
 "water_intake": ("Water Intake",2,"extractor",(1000,800,1000),15000,0,0,0,1,"10 windlass, 20 copper_foil, 8 brick_panel",G(extracts=GROUP["spring"],extract_per_min=1000)),
 "oil_well": ("Rock Oil Well",3,"extractor",(1000,2000,1200),32000,0,0,0,1,"10 steel_frame, 10 gearbox, 20 lead_sheet",G(extracts=GROUP["seep"],extract_per_min=900)),
 "horse_mill": ("Horse Mill",1,"generator",(1000,500,1000),0,1,0,0,0,"30 plank, 20 peg",G(source="fuel",generates_w=24000,fuels=[("barley",6000),("chaff",4000),("fodder",20000)])),
+"hand_crank": ("Hand Crank",1,"generator",(200,200,200),0,0,0,0,0,"12 plank, 6 peg",G(source="hand",generates_w=3000)),
 "wood_engine": ("Wood Fire Engine",1,"generator",(500,500,600),0,1,0,0,0,"15 plank, 10 peg, 6 iron_bar, 20 limestone",G(source="fuel",generates_w=15000,fuels=[("oak_log",8000),("birch_log",7000),("pine_log",6000),("charcoal",9000)])),
 "water_wheel": ("Water Wheel",1,"generator",(300,900,900),0,0,0,0,0,"10 timber_frame, 8 cog_wheel, 4 iron_axle, 40 brick",G(source="water",generates_w=40000)),
 "windmill": ("Windmill",2,"generator",(1200,2600,1200),0,0,0,0,0,"12 linen_cloth, 6 gear_pair, 20 cut_stone, 10 braced_frame",G(source="wind",generates_w=60000,min_w=20000,max_w=100000,high={"from_m":200,"speed_pct":25})),
@@ -155,7 +156,7 @@ TIERS = [("Geared",2,130,140,"workshop_heart","2 steel_frame, 20 iron_strap, 10 
 ENGINE_TIERS = [("Pumped",3,170,150,"20 steel_frame, 20 piston_pump, 20 bronze_valve"),("Striking",4,240,200,"30 steel_frame, 60 crucible_steel, 10 clock_movement"),("Star",5,340,270,"40 steel_frame, 80 damask_steel, 40 jewel_bearing, 20 brass_mirror")]
 FARMS = "farmstead foresters_lodge pasture seed_field stock_pen kitchen glasshouse".split()   # placing them, and gathering what they bring, is practice in farming
 # Machines that are louder or quieter than their force says.
-LOUD = {"mill":15, "crucible":60, "grand_workshop":90, "blast_works":500, "deep_shaft":90, "coal_engine":80, "oil_engine":150, "great_engine":500,
+LOUD = {"hand_crank":1, "mill":15, "crucible":60, "grand_workshop":90, "blast_works":500, "deep_shaft":90, "coal_engine":80, "oil_engine":150, "great_engine":500,
         "weaving_shed":3, "pattern_loom":8, "kitchen":2, "seed_field":0, "stock_pen":1, "pasture":1, "farmstead":1, "glasshouse":1}
 # What stops a walking body where that is less than the whole size, read off the models (tools/content-format/walk_boxes.py).
 WALK = json.loads((H/"walk.json").read_text())

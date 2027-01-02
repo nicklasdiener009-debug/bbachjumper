@@ -1197,7 +1197,8 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_TURN_HOUR = 45, /* held for 1.5 seconds it calls an early night over the whole world, FF_KEY_RAISE a storm */
        FF_USE_HOUR_RESTS = 46, /* the great clock was turned not long ago */
        FF_USE_DRINK = 47, /* drink from the open water one stands at */
-       FF_USE_GIVE = 48 /* hand over what the great event asks for that one stands at */ };
+       FF_USE_GIVE = 48, /* hand over what the great event asks for that one stands at */
+       FF_USE_CRANK = 49 /* the hand crank looked at turns for as long as the use key is held */ };
 
 typedef struct FfHands {
     uint32_t size;

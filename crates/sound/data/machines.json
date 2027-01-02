@@ -18,6 +18,7 @@
   "seed_field": {"beats": [["drip", 0.5, 4, 0.5], ["knock_low", 2, 6, 0.4]]},
   "kitchen": {"bed": "fire", "beats": [["knock", 0, 1, 0.5], ["splash", 2.5, 8, 0.4]]},
   "horse_mill": {"bed": "gears", "beats": [["hoof", 0, 0.25, 0.8], ["hoof", 0.09, 0.25, 0.5], ["cog", 0.1, 0.5, 0.4]]},
+  "hand_crank": {"bed": "gears", "beats": [["cog", 0, 0.5, 0.5]]},
   "water_wheel": {"bed": "wheel_water", "beats": [["cog", 0, 0.5, 0.5], ["splash", 0.2, 1, 0.6]]},
   "flywheel": {"bed": "gears", "beats": [["tick", 0, 0.5, 0.4]]},
   "millpond_wheel": {"bed": "wheel_water", "beats": [["cog", 0, 0.5, 0.5], ["splash", 0.2, 1, 0.6]]},

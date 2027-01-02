@@ -903,6 +903,7 @@ impl Content {
                     Some("water") => Some(Source::Water),
                     Some("wind") => Some(Source::Wind),
                     Some("animal") => Some(Source::Animal),
+                    Some("hand") => Some(Source::Hand),
                     Some(s) => return e.wrong(&format!("source {s}")),
                 },
                 fuels,

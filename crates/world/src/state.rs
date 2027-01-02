@@ -103,6 +103,8 @@ const GROWN: u32 = 79;
 const AIMS: u32 = 80;
 /// Patches that carts have worn. Only there when there are some.
 const TRACKS: u32 = 87;
+/// Who holds which hand crank. Only there when somebody does.
+const CRANKS: u32 = 95;
 /// What players have chosen to fight with and wear. Only there when somebody has chosen.
 const GEAR: u32 = 15;
 /// Arrows in the air. Only there when there are some.
@@ -172,7 +174,7 @@ const WORKS: u32 = 88;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 74] = [
+const LAYOUTS: [(u32, u16); 75] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -247,6 +249,7 @@ const LAYOUTS: [(u32, u16); 74] = [
     (TRACKS, 1),
     (WORKS, 1),
     (TRUNKS, 1),
+    (CRANKS, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -367,6 +370,7 @@ impl World {
             !self.tracks.is_empty(),
             !self.built.is_empty(),
             !self.woods.trunks().is_empty(),
+            !self.cranks.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -440,6 +444,7 @@ impl World {
             GROWN => self.grown.put(out),
             AIMS => self.aims.put(out),
             TRACKS => self.tracks.squares().put(out),
+            CRANKS => self.cranks.put(out),
             MARKS => self.marks.put(out),
             TRACES => self.traces.put(out),
             CARRIED => self.carried.put(out),
@@ -509,6 +514,7 @@ impl World {
         let grown = parts.remove(&(GROWN, 0));
         let aims = parts.remove(&(AIMS, 0));
         let tracks = parts.remove(&(TRACKS, 0));
+        let cranks = parts.remove(&(CRANKS, 0));
         let gear = parts.remove(&(GEAR, 0));
         let pieces = parts.remove(&(PIECES, 0));
         let arrows = parts.remove(&(ARROWS, 0));
@@ -723,6 +729,9 @@ impl World {
             world.aims = read("aims", bytes, names, Wire::get)?;
             // Content may have changed since then.
             world.settle_aims();
+        }
+        if let Some(bytes) = cranks {
+            world.cranks = read("cranks", bytes, None, Wire::get)?;
         }
         if let Some(bytes) = grown {
             world.grown = read("grown", bytes, None, Wire::get)?;

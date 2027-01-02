@@ -729,6 +729,8 @@ impl Slow {
         let plain = (plain * (100 + u64::from(n.aid.speed))).div_ceil(100);
         let force = self.working_parts(n).into_iter().fold(plain, |w, p| (w * u64::from(p.output_pct)).div_ceil(100));
         let force = if m.source == Some(Source::Water) { (force * u64::from(n.water)).div_ceil(100) } else { force };
+        // A hand crank that nobody holds gives nothing.
+        let force = if m.source == Some(Source::Hand) && n.water <= 100 { 0 } else { force };
         let quiet = if n.muffled { self.number("muffle_speed_pct") as u64 } else { 100 };
         (force * quiet).div_ceil(100)
     }
@@ -2026,14 +2028,14 @@ impl Slow {
                 let Some(n) = self.nodes.get(entity) else { return false };
                 let takes = self.machine(n).is_some_and(|m| match m.kind {
                     MachineKind::Extractor | MachineKind::Crafter => true,
-                    MachineKind::Generator => matches!(m.source, Some(Source::Water | Source::Wind)),
+                    MachineKind::Generator => matches!(m.source, Some(Source::Water | Source::Wind | Source::Hand)),
                     _ => false,
                 });
                 takes && n.aid != Aid { speed: *speed, force: *force } && *speed <= 90 && *force <= 90
             }
             SiteChange::Flow { entity, percent } => {
                 let Some(n) = self.nodes.get(entity) else { return false };
-                let turned = self.machine(n).is_some_and(|m| m.source == Some(Source::Water));
+                let turned = self.machine(n).is_some_and(|m| matches!(m.source, Some(Source::Water | Source::Hand)));
                 turned && n.water != *percent && *percent <= 200
             }
             SiteChange::Muffle { entity, on } => {

@@ -203,6 +203,7 @@ machine.tunnel_oven.description | Goods ride through one long fire. Cold it is s
 machine.waste_heat_forge.description | Lives on the heat of others. Up to three furnaces at work against its walls each make it faster.
 machine.water_intake.description | Draws water from a spring and pushes it into your pipes.
 machine.horse_mill.description | A horse walks in circles and your machines turn. Keep the feed box full.
+machine.hand_crank.description | A handle on a wooden wheel. While somebody holds it, it turns one small machine.
 machine.wood_engine.description | A log fire swells a great leather bellows, and its rod turns the shaft. It runs wherever there are trees.
 machine.water_wheel.description | The river does the work and never asks for food. Build it where the water runs.
 machine.flywheel.description | A heavy wheel on the shaft: it spins up when force is to spare and carries the line through a short gap.

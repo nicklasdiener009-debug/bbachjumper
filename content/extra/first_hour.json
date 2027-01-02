@@ -79,6 +79,7 @@
     ],
     "machines": [
      "shaping_bench",
+     "hand_crank",
      "wood_engine",
      "horse_mill"
     ],
@@ -5163,6 +5164,7 @@
    "expedition_gate",
    "farmstead",
    "foresters_lodge",
+   "hand_crank",
    "hearth",
    "horse_mill",
    "joiner_bench",

@@ -251,6 +251,7 @@ impl World {
             self.tell_sites(team, false);
         }
         self.let_go(player);
+        self.let_cranks_of(player);
         self.let_spider_go(player);
         if let Some(team) = self.players.get(player).map(|p| p.team) {
             self.note_absence(player, team);
@@ -335,6 +336,7 @@ impl World {
                 Move { right, forward, turn, .. } => (right, forward, turn, false),
                 Creep { right, forward, turn } => (right, forward, turn, true),
                 PlayerCommand::SteerSpider { on: false } => return self.steer_spider(who, false),
+                PlayerCommand::Crank { machine, on: false } => return self.crank(who, machine, false),
                 PlayerCommand::Mark { x, z, kind } => return self.set_mark(who.team, x, z, kind),
                 PlayerCommand::Unmark { mark } => return self.unmark(who.team, mark),
                 PlayerCommand::SignUp { hour } => return self.sign_up(who, hour),
@@ -359,7 +361,9 @@ impl World {
             | SetCrest { .. }
             | PlayerCommand::Aim { .. }
             | SetLook { .. }
-            | PlayerCommand::DealEnd { .. } => false,
+            | PlayerCommand::DealEnd { .. }
+            // Letting go is always possible.
+            | PlayerCommand::Crank { on: false, .. } => false,
             PlayerCommand::Mark { .. } | PlayerCommand::Unmark { .. } => false,
             PlayerCommand::Gear { act } if act.in_a_fight() => self.fights.has_fallen(id),
             // some skills are for whoever has a weapon in the hand
@@ -515,6 +519,7 @@ impl World {
             PlayerCommand::DealAgree { with, seen } => self.agree(who, with, seen),
             PlayerCommand::DealEnd { with } => self.call_off(id, with),
             PlayerCommand::GiveToCall { item, amount } => self.give_to_call(who, item, amount),
+            PlayerCommand::Crank { machine, on } => self.crank(who, machine, on),
             PlayerCommand::AcceptOrder { market, item } => self.accept_order(who, market, item),
             PlayerCommand::AskVillage { store, item } => self.ask_village(who, store, item),
             PlayerCommand::GiveForWork { market, work, item, amount } => {

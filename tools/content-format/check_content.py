@@ -298,7 +298,7 @@ FIELDS = {
          "neighbours": record({"kinds": list_of(identifier, 1, unique=str), "speed_pct": integer(1, 90),
                                "most": integer(1, 4), "reach_cm": integer(0, 2000)}),
          "high": record({"from_m": integer(1, 2000), "speed_pct": integer(1, 50)}),
-         "generates_w": integer(1), "source": one_of("fuel", "water", "wind", "animal"),
+         "generates_w": integer(1), "source": one_of("fuel", "water", "wind", "animal", "hand"),
          "fuels": list_of(record({"item": identifier, "duration_ms": duration},
                                  {"leaves": leftovers}), 1, unique=lambda f: f["item"]),
          "needs": list_of(record({"item": identifier, "per_min": integer(1)}), 1,

@@ -26,6 +26,7 @@ mod carts;
 mod cellars;
 mod clockhound;
 mod commands;
+mod crank;
 mod crests;
 mod dams;
 mod danger;
@@ -214,6 +215,8 @@ pub struct World {
     crests: BTreeMap<TeamId, u8>,
     /// What each team works towards, see `team_aim`.
     aims: BTreeMap<TeamId, Aim>,
+    /// Who holds which hand crank.
+    cranks: BTreeMap<ff_api::EntityId, ff_api::PlayerId>,
     finds: Finds,
     hunts: blueprints::Hunts,
     guilds: guilds::Guilds,
@@ -312,6 +315,7 @@ impl World {
             built: Default::default(),
             crests: BTreeMap::new(),
             aims: BTreeMap::new(),
+            cranks: BTreeMap::new(),
             finds: Finds::default(),
             hunts: BTreeMap::new(),
             guilds: guilds::Guilds::default(),
@@ -415,6 +419,7 @@ impl World {
             }
         }
         self.tick_woods();
+        self.tick_cranks();
         self.things_fall();
         self.grass_burns();
         self.fight();
