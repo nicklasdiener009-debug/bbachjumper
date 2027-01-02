@@ -88,6 +88,7 @@ commands (`crates/api`), in fixed steps.
 | Refining machines in seven lines | `content/source/refining.json`, `crates/content/src/craft.rs`, `World::refine` in `crates/world/src/guilds.rs`, page `crates/menus/src/screens/refine.rs` |
 | Goods the villages make for a small team | `crates/world/src/village.rs` (numbers: `village_*` in `content/source/team_sizes.json`; what they make and how fast: `village_recipe` and `village_rate` in `crates/content/src/types.rs`), screen `menus/src/screens/village.rs`, answers `crates/client-lib/src/village.rs` |
 | What stands of a kind, what is joined to what | `crates/building/src/ways.rs`; use it instead of `building.all()` in anything that runs every tick. Where each team has something, for its map: `marks.rs` |
+| What a team has seen with its own eyes (traces at the stopped clocks, season it last saw a place) | `crates/world/src/traces.rs`, called once a second from `marks.rs`; told to the team as `ServerMessage::Discoveries`; client `clocks_seen`, `places_seen` |
 | Factory simulation | `crates/factory/src/` (slow reference for tests: `tests/common/slow.rs`) |
 | Own world, invitations, joining from the menu | `crates/client-lib/src/lobby.rs`, `crates/screens/src/start.rs` (the invitation), `crates/client-core/src/online.rs` (`Address`) |
 | Friends while the world runs: who may come in, sending out, the router | `crates/server/src/owner.rs`, `crates/client-lib/src/host.rs`, `router.rs`, page `crates/menus/src/screens/friends.rs`; tests `crates/server/tests/owner.rs`, `crates/client-lib/tests/lobby.rs` |

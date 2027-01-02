@@ -279,6 +279,8 @@ pub struct Guest {
     finds: Vec<FindSeen>,
     /// What was told of old machines.
     old_machines: ServerMessage,
+    /// What was told of the things the team has seen.
+    discoveries: ServerMessage,
     /// Whether the client was last told of somebody else of the team.
     mates_told: bool,
     /// The team's map as the client was told.
@@ -547,6 +549,12 @@ fn old_machines(hunt: Option<&ff_world::Hunt>, at: Option<((i32, i32), u8)>) -> 
     ServerMessage::OldMachines { searched, at: at.map(|a| a.0), percent: at.map_or(0, |a| a.1) }
 }
 
+fn discoveries(traces: Option<&ff_world::TeamTraces>) -> ServerMessage {
+    let clocks = traces.map_or(vec![], |t| t.clocks.iter().copied().collect());
+    let places = traces.map_or(vec![], |t| t.seen.iter().map(|(at, season)| (at.0, at.1, *season)).collect());
+    ServerMessage::Discoveries { clocks, places }
+}
+
 fn team_news(game: &Game, team: TeamId) -> TeamNews {
     let (world, content) = (&game.world, game.world.content());
     let Some(t) = world.progress().team(team) else { return TeamNews::default() };
@@ -748,6 +756,7 @@ impl Guest {
             unlocks: 0,
             told: None,
             old_machines: old_machines(None, None),
+            discoveries: discoveries(None),
             fights_over: 0,
             swords_told: Default::default(),
             game_told: vec![],
@@ -917,6 +926,11 @@ impl Guest {
         if self.old_machines != old {
             self.old_machines = old.clone();
             out.push(old);
+        }
+        let seen = discoveries(world.team_traces(self.team));
+        if self.discoveries != seen {
+            self.discoveries = seen.clone();
+            out.push(seen);
         }
         self.look_at_map(game, news, tick, &mut out);
         let calls = calls_for(world, self.team);
