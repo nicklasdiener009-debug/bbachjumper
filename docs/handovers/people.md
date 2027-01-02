@@ -48,3 +48,8 @@ make them anew after changing a head. Not yet seen in Unreal.
 
 Villagers walk the villages and the town (`FFVillagers.h`, drawn by `AFFPeople::AddVillagers`, places from
 `ff_settlements`).
+
+Two sizes: `FFSize.h` (`SizeOf`, `BodySpace`), `UFFEyes` in `FFPlayer` (near plane), `eyes.rs`, `Walker::size` in `ear.rs`. Whatever is added to a body
+or to the own hands counts in own metres and is multiplied by the size once. Tests: `sizes` and `routes` in `people_test/run.cpp`.
+Open: the act `bite` needs the new `motion.bin` of the pack; without it the clip for eating stands in. In a world with a scale the
+hearing ranges and the places of sounds outside still count steps of a small builder (`crates/client-lib/src/sound.rs`, `FFSound.cpp`).

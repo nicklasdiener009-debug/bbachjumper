@@ -1,0 +1,10 @@
+{
+	"about": "Two players take the shortest steps to every side, sidestep, and turn by 90 and 180 degrees in one place and on the way. To film: make.py act --script=unreal/Data/routes_taps.json. `do` is explained in act.json; the way itself is in FFRoutes.h.",
+	"seconds": 25,
+	"with": ["-FFRoutes=taps"],
+	"do": [
+		{ "at": 0, "for": 1, "turn": -35, "up": -14 },
+		{ "at": 8, "for": 6, "turn": 30 },
+		{ "at": 17, "for": 4, "turn": 20 }
+	]
+}
