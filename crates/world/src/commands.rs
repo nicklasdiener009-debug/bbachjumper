@@ -1478,7 +1478,8 @@ impl World {
     fn buy(&mut self, who: Who, market: EntityId, stack: Stack) -> Result<(), Refusal> {
         self.at_market(who, market)?;
         let bag = self.bag_with(who, |bag| bag.add(&self.content, &[stack]))?;
-        self.progress.buy(&self.content, who.team, self.tick(), stack.item, stack.amount)?;
+        let paid = self.progress.buy(&self.content, who.team, self.tick(), stack.item, stack.amount)?;
+        self.retired = self.retired.saturating_add(paid);
 
         self.set_bag(who, bag);
         self.count(|b| &mut b.bought, &[(stack.item, stack.amount)]);

@@ -38,6 +38,7 @@ fn two_teams_build_one_work_and_only_what_fits_is_taken() {
     });
     assert_eq!(s.attempt(b, give(b, plank, 1)), Err(Refusal::Invalid {}));
     let world = &s.server().game().world;
+    assert_eq!(world.money(), (57, 0));
     assert!(world.imbalance().is_empty());
     // A save keeps what was built, and is the same again after loading.
     let later = World::from_sections(world.content().clone(), world.map().clone(), &world.sections()).unwrap();
