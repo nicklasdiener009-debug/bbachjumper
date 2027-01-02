@@ -29,6 +29,8 @@ pub(super) const WEAPONS: [(&str, &str); 11] = [
 pub(super) const MAKES: [&str; 4] = ["work", "padded", "riveted", "plate"];
 /// What there is without making it.
 const FREE: [&str; 4] = ["", "arms.work_cap", "arms.work_coat", "arms.work_hose"];
+/// Where bare hands stand among the weapons.
+const FISTS: u64 = 4;
 /// The bit of the weapon that says it is a fine one, as `ff-combat` sets it.
 const FINE: u64 = 0x80;
 
@@ -55,13 +57,15 @@ pub struct Gear {
     missing: std::cell::RefCell<Vec<(u64, u32)>>,
     /// The same for the weapon in the hand.
     in_hand: Value,
-    look: [u8; 8],
+    look: [u8; 9],
     /// What there is of every good that gear is put on from, as the core answered.
     armory: Vec<Value>,
     /// The balance numbers of fights.
     pub(super) numbers: Value,
     /// The place whose choices are shown.
     open: usize,
+    /// The choice that was pressed there, which the detail stays on. None: what is worn.
+    looked: Option<u64>,
 }
 
 /// A weapon to compare: which one, and what it is made of, as the core packs it. None: a plain one.
@@ -73,11 +77,13 @@ pub(super) struct Way {
 
 /// One line of numbers in the detail: its name, how long its bar is, that of what is worn now, and the number in words.
 pub(super) struct Fact {
-    name: &'static str,
+    pub name: &'static str,
     part: f64,
     now: f64,
-    words: String,
+    pub words: String,
     bad: bool,
+    /// How much more or less than what is worn, with its sign, and whether that is better.
+    pub more: Option<(String, bool)>,
 }
 
 impl Gear {
@@ -339,20 +345,14 @@ impl Gear {
         self.figure(ui, kit, figure);
         self.places(ui, kit, places);
         room.max.x -= 8.0;
-        let (shown, chosen) = self.cards(ui, kit, room);
-        if let Some(choice) = chosen {
-            if self.open != 0 && (self.of(self.open, choice).is_none() || self.made(self.open, choice).is_some()) {
-                next = self.dress(choice, self.likely_plies(choice));
-            } else if self.open != 0 {
-                self.making = Some(Making::Armour(self.suit_at_hand(self.open, choice)));
-            } else if self.free() || self.of(0, choice).is_none() || self.made(0, choice).is_some() {
-                let gear = self.wish(Some(Way { weapon: choice, parts: None }));
-                next = Next::Wishes(vec![json!({"do": "equip", "gear": gear})]);
-            } else {
-                self.making = Some(Making::Weapon(Way { weapon: choice, parts: Some(self.at_hand(choice)) }));
-            }
+        let (pressed, twice) = self.cards(ui, kit, room);
+        self.looked = pressed.or(self.looked);
+        let shown = self.looked.unwrap_or(self.worn[self.open]);
+        if let Some(choice) = twice {
+            next = self.take(choice).unwrap_or(next);
         }
         match self.detail(ui, kit, detail, shown) {
+            Some(Pressed::Put) => next = self.take(shown).unwrap_or(next),
             Some(Pressed::Mend(item)) => next = Next::Wishes(vec![json!({"do": "mend", "item": item})]),
             Some(Pressed::Take(way)) => {
                 next = Next::Wishes(vec![json!({"do": "equip", "gear": self.wish(Some(way))})]);
@@ -396,7 +396,7 @@ impl Gear {
             let kind = if self.open == i { Card::Chosen } else { Card::Plain };
             let name = kit.say(&format!("gear.{place}"));
             if kit.card(ui, on, ui.scope_id().with(("place", place)), &name, kind).clicked() {
-                self.open = i;
+                (self.open, self.looked) = (i, None);
             }
             let p = ui.painter();
             let inner = on.shrink2(vec2(10.0, 7.0));
@@ -457,8 +457,30 @@ impl Gear {
         Some((num(&of["left"]) / self.numbers[full].as_f64()?.max(1.0)).clamp(0.0, 1.0) as f32)
     }
 
-    /// What there is for the open place. Says which one is looked at, and which one was taken.
-    fn cards(&self, ui: &Ui, kit: &Kit, mut room: Rect) -> (u64, Option<u64>) {
+    /// Whether this choice of the open place is there to be held or worn, and isn't yet.
+    fn ready(&self, choice: u64) -> bool {
+        let there = self.of(self.open, choice).is_none() || self.made(self.open, choice).is_some();
+        if self.worn[self.open] != choice {
+            return there || self.open == 0 && self.free();
+        }
+        // Taking the plain weapon again takes up a fine one that has come into the bag.
+        self.open == 0 && !self.fine && self.made(0, choice).is_some()
+    }
+
+    fn take(&self, choice: u64) -> Option<Next> {
+        if !self.ready(choice) {
+            return None;
+        }
+        if self.open != 0 {
+            return Some(self.dress(choice, self.likely_plies(choice)));
+        }
+        let gear = self.wish(Some(Way { weapon: choice, parts: None }));
+        Some(Next::Wishes(vec![json!({"do": "equip", "gear": gear})]))
+    }
+
+    /// What there is for the open place. One press looks at it, two take it. Says which one was pressed
+    /// once, and which one twice.
+    fn cards(&self, ui: &Ui, kit: &Kit, mut room: Rect) -> (Option<u64>, Option<u64>) {
         let head = cut_top(&mut room, 30.0);
         let p = ui.painter().clone();
         let words = kit.say(&format!("gear.for.{}", PLACES[self.open]));
@@ -471,7 +493,8 @@ impl Gear {
             (room.width() - gap * (across as f32 - 1.0)) / across as f32,
             ((room.height() - gap * (down as f32 - 1.0)) / down as f32).min(210.0),
         );
-        let (mut shown, mut taken) = (self.worn[self.open], None);
+        let (mut pressed, mut twice) = (None, None);
+        let shown = self.looked.unwrap_or(self.worn[self.open]);
         for n in 0..count as u64 {
             let (x, y) = ((n as usize % across) as f32, (n as usize / across) as f32);
             let on = Rect::from_min_size(room.min + vec2(x * (size.x + gap), y * (size.y + gap)), size);
@@ -479,17 +502,15 @@ impl Gear {
             let worn = self.worn[self.open] == n;
             let kind = if worn { Card::Chosen } else { Card::Plain };
             let r = kit.card(ui, on, ui.scope_id().with(("choice", self.open, n)), &short, kind);
-            if r.hovered() || r.has_focus() {
-                shown = n;
+            if r.clicked() {
+                pressed = Some(n);
             }
-            // choosing the plain weapon again takes up a fine one that has come into the bag
-            let better = self.open == 0 && worn && !self.fine && self.made(0, n).is_some();
+            if r.double_clicked() {
+                twice = Some(n);
+            }
             let missing = (self.open != 0 || !self.free())
                 && self.of(self.open, n).is_some()
                 && self.made(self.open, n).is_none();
-            if r.clicked() && (!worn || better) {
-                taken = Some(n);
-            }
             let holds =
                 self.holds(kit, self.open, n).filter(|_| self.open != 0 || !self.free() || self.made(0, n).is_some());
             let inner = on.shrink2(vec2(8.0, 6.0));
@@ -517,8 +538,33 @@ impl Gear {
             if let Some(words) = holds {
                 kit.write(&p, inner.center_bottom(), Align2::CENTER_BOTTOM, &words, 13.0, SOFT, Weight::Regular);
             }
+            if shown == n && !worn {
+                p.line_segment([on.left_bottom(), on.right_bottom()], Stroke::new(2.0, TEXT));
+            }
+            if r.hovered() {
+                kit.tip(r, &self.brief(kit, n, &short));
+            }
         }
-        (shown, taken)
+        (pressed, twice)
+    }
+
+    /// A choice in a few lines: its name and its first numbers, beside what is worn.
+    fn brief(&self, kit: &Kit, choice: u64, name: &str) -> String {
+        let (like, now) = if self.open == 0 {
+            let way = self.likely(choice);
+            (way.parts.map_or(&Value::Null, |parts| self.like(choice, parts)), &self.in_hand)
+        } else {
+            let suit = Suit { place: self.open, make: choice, plies: self.likely_plies(choice) };
+            let like = if choice == 0 { &Value::Null } else { self.like(suit.what(), suit.plies) };
+            (like, self.suit_worn(self.open).map_or(&Value::Null, |s| self.like(s.what(), s.plies)))
+        };
+        let mut lines = vec![name.to_owned()];
+        // Walking stands first of a weapon and says least.
+        for fact in facts(kit, like, now).iter().filter(|f| f.name != "walking").take(3) {
+            let more = fact.more.as_ref().map_or(String::new(), |(n, _)| format!(" ({n})"));
+            lines.push(format!("{} {}{more}", kit.say(&format!("gear.fact.{}", fact.name)), fact.words));
+        }
+        lines.join("\n")
     }
 
     /// What the shown choice does, beside what is worn now.
@@ -526,11 +572,27 @@ impl Gear {
         let mut room = kit.hollow(ui.painter(), place);
         let mut pressed = None;
         let worn = shown == self.worn[self.open];
-        if self.open == 0 && (worn || self.made(0, shown).is_some()) {
+        let ready = self.ready(shown);
+        if ready {
+            let foot = cut_bottom(&mut room, 38.0);
+            let key = match (self.open, shown) {
+                (0, FISTS) => "gear.empty_hands",
+                (0, _) => "bag.act.hold",
+                (_, 0) => "gear.off",
+                _ => "bag.act.wear",
+            };
+            if kit.button_at(ui, foot, &kit.say(key), Kind::Main, true).clicked() {
+                pressed = Some(Pressed::Put);
+            }
+            room.max.y -= 8.0;
+        }
+        // One thing at a time is the one to do.
+        let make = if ready { Kind::Plain } else { Kind::Main };
+        if self.open == 0 && (worn || self.of(0, shown).is_some() && !self.free() || self.made(0, shown).is_some()) {
             let foot = cut_bottom(&mut room, 38.0);
             // whoever has bare hands begins with a longsword
             let weapon = if self.of(0, shown).is_some() { shown } else { 0 };
-            if kit.button_at(ui, foot, &kit.say("gear.workshop"), Kind::Main, true).clicked() {
+            if kit.button_at(ui, foot, &kit.say("gear.workshop"), make, true).clicked() {
                 let way = Way { weapon, parts: Some(self.at_hand(weapon)) };
                 pressed = Some(Pressed::Workshop(Making::Weapon(way)));
             }
@@ -538,7 +600,7 @@ impl Gear {
         }
         if self.open != 0 {
             let foot = cut_bottom(&mut room, 38.0);
-            if kit.button_at(ui, foot, &kit.say("gear.armoury"), Kind::Main, true).clicked() {
+            if kit.button_at(ui, foot, &kit.say("gear.armoury"), make, true).clicked() {
                 let suit = self.suit_at_hand(self.open, shown.max(1));
                 pressed = Some(Pressed::Workshop(Making::Armour(suit)));
             }
@@ -605,9 +667,11 @@ impl Gear {
         let picture = (self.picture_of(way), tint(way));
         let words = kit.say(&format!("gear.how.{kind}"));
         let of = way.parts.map(|parts| extras(kit, parts));
-        let held = way == self.held() || way.parts.is_none();
+        let held = way == self.held();
         let (like, tier) = match way.parts {
             Some(parts) if !held => (self.like(way.weapon, parts), self.kind(way.weapon, parts).1),
+            // The core tells of a plain one only while it is held.
+            None if !held => (&Value::Null, 0),
             _ => (&self.in_hand, self.in_hand["tier"].as_u64().unwrap_or(0)),
         };
         let facts = facts(kit, like, &self.in_hand);
@@ -660,7 +724,7 @@ impl Gear {
 
 /// The numbers that the core tells of a piece, each beside the one of what is in use. How long a bar is says how far the
 /// number is towards the most that there is.
-fn facts(kit: &Kit, like: &Value, now: &Value) -> Vec<Fact> {
+pub(super) fn facts(kit: &Kit, like: &Value, now: &Value) -> Vec<Fact> {
     const ALL: [(&str, f64, &str); 22] = [
         ("damage", 34.0, ""),
         ("reach", 1100.0, "gear.metres"),
@@ -685,28 +749,44 @@ fn facts(kit: &Kit, like: &Value, now: &Value) -> Vec<Fact> {
         ("slows", 10.0, "gear.percent"),
         ("lasts", 170.0, ""),
     ];
+    /// Of these, less is better.
+    const LESS: [&str; 10] =
+        ["draw", "again", "call", "steady", "breath", "holding", "salt", "tires", "cover", "slows"];
     let of = |from: &Value, name: &str| from["facts"][name].as_f64();
     let one = |(name, most, unit): (&'static str, f64, &str)| {
         let n = of(like, name)?;
-        let now = of(now, name).unwrap_or(0.0);
+        let bare = now["facts"].is_null();
+        // A bow and a sword have few numbers in common: only those are set against each other.
+        let beside = of(now, name).or(bare.then_some(0.0));
+        let now = beside.unwrap_or(0.0);
         // what is as it is with a plain sword needs no line
         if n == 100.0 && now == 100.0 && ["tires", "walking", "back", "crush", "cover"].contains(&name) {
             return None;
         }
-        let shown = match unit {
+        let digits = |n: f64| match unit {
             "gear.metres" => kit.words.number(n / 1000.0, 2),
             "gear.speed" => kit.words.number(n / 1000.0, 0),
             "gear.seconds" => kit.words.number(n / 60.0, 1),
             _ => kit.words.number(n, 0),
         };
-        let words = if unit.is_empty() { shown } else { kit.words.with(unit, &[("n", &shown)]) };
-        Some(Fact { name, part: n / most, now: now / most, words, bad: n < 0.0 })
+        let whole = |n: String| if unit.is_empty() { n } else { kit.words.with(unit, &[("n", &n)]) };
+        let more = beside.map(|now| n - now).and_then(|more| {
+            let size = digits(more.abs());
+            // What rounds to nothing is no difference.
+            let some = size.chars().any(|c| ('1'..='9').contains(&c));
+            let sign = if more > 0.0 { '+' } else { '−' };
+            some.then(|| (format!("{sign}{}", whole(size)), (more > 0.0) != LESS.contains(&name)))
+        });
+        let words = whole(digits(n));
+        Some(Fact { name, part: n / most, now: now / most, words, bad: n < 0.0, more })
     };
     ALL.into_iter().filter_map(one).collect()
 }
 
 /// What was pressed beside the choices.
 enum Pressed {
+    /// The shown choice goes into the hand or on the body.
+    Put,
     Mend(String),
     Take(Way),
     /// Armour of this make and of this.
@@ -768,7 +848,11 @@ fn row(p: &Painter, kit: &Kit, line: Rect, fact: &Fact) {
     let name = kit.say(&format!("gear.fact.{}", fact.name));
     let ink = if fact.bad { BAD } else { TEXT };
     kit.write(p, line.min, Align2::LEFT_TOP, &name, SMALL, SOFT, Weight::Medium);
-    kit.write(p, line.right_top(), Align2::RIGHT_TOP, &fact.words, SMALL, ink, Weight::Bold);
+    let wide = kit.write(p, line.right_top(), Align2::RIGHT_TOP, &fact.words, SMALL, ink, Weight::Bold);
+    if let Some((more, better)) = &fact.more {
+        let at = line.right_top() - vec2(wide + 10.0, 0.0);
+        kit.write(p, at, Align2::RIGHT_TOP, more, SMALL, if *better { GOOD } else { BAD }, Weight::Bold);
+    }
     let bar = Rect::from_min_size(line.min + vec2(0.0, 20.0), vec2(line.width(), 6.0));
     kit.bar(p, bar, fact.part.clamp(0.0, 1.0) as f32, SOFT);
     if (fact.now - fact.part).abs() > 0.004 {

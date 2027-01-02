@@ -395,7 +395,8 @@ impl Start {
                 let minutes = m["minutes"].as_u64().unwrap_or(0);
                 let (h, left) = ((minutes / 60).to_string(), (minutes % 60).to_string());
                 let ago = match minutes {
-                    0..60 => kit.words.with("start.ago_minutes", &[("m", &left)]),
+                    0 => kit.say("start.ago_now"),
+                    1..60 => kit.words.with("start.ago_minutes", &[("m", &left)]),
                     _ => kit.words.with("start.ago_hours", &[("h", &h), ("m", &left)]),
                 };
                 let kind = if step == self.moment { Card::Chosen } else { Card::Plain };

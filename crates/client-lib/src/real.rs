@@ -927,8 +927,10 @@ pub(crate) fn calls(client: &Client) -> Vec<map::Call> {
     let per_second = (ff_base::STEPS_PER_SECOND / ff_base::STEPS_PER_TICK) as f64;
     let until = |at: u64| ((at.saturating_sub(tick) as f64 - f64::from(part)) / per_second).max(0.0);
     let content = client.content();
+    let takes = client.call_takes();
     let known = |c: &ff_client_core::CallSeen| {
         let kind = content.calls.get(usize::from(c.kind))?;
+        let takes = takes.filter(|t| t.0 == kind.wants && !c.answered);
         Some(map::Call {
             id: kind.id.clone(),
             x: metres(c.pos.x),
@@ -942,6 +944,8 @@ pub(crate) fn calls(client: &Client) -> Vec<map::Call> {
             left: c.left,
             fresh: c.fresh,
             no_raids: kind.pauses_raids,
+            gives: takes.map_or(0, |t| t.1),
+            keeps: takes.map_or(0, |t| t.2),
         })
     };
     client.calls().iter().filter_map(known).collect()
@@ -1041,7 +1045,7 @@ fn team_here(client: &Client) -> Vec<ff_screens::Mate> {
             trades: folk.into_iter().flat_map(|f| &f.trades).map(|t| t.id().to_owned()).collect(),
             to: [(at[0] - me.feet[0]) / 1000.0, (at[1] - me.feet[2]) / 1000.0],
             seen: does.is_some(),
-            look: does.map_or([0; 8], |d| d.look.choices()),
+            look: does.map_or([0; 9], |d| d.look.choices()),
             worn: [make(0), make(1), make(3)],
         }
     };
@@ -1623,6 +1627,8 @@ fn deeds(client: &Client) -> Deeds {
                     Condition::Feed { machine: m, item: i } if have > 0 => {
                         deeds.fed.insert((machine(m), item(i)));
                     }
+                    Condition::Drive { amount, .. } if have > 0 => deeds.drives = deeds.drives.max(*amount),
+                    Condition::Driven { machine: m, .. } if have > 0 => drop(deeds.driven.insert(machine(m))),
                     _ => {}
                 }
             }

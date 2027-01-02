@@ -288,7 +288,7 @@ impl World {
             }
             None => {
                 let speed = self.number("greaves_leap_mm_s", 8000).min(10_000) as i32;
-                if !self.players.leap(id, speed) {
+                if !self.players.leap(id, speed, self.scale()) {
                     return Err(Refusal::Busy {});
                 }
             }
