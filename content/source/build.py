@@ -198,6 +198,9 @@ HAND = "millcap_bite nut_bite mushroom_bite egg_bite hazel_rod copper_rod stick 
 # Three ways to make things: anywhere out of the bag; by hand at a small bench without power; and by machine, which needs no hands.
 AT = {i: "work_bench" for i in "iron_axe iron_pick steel_axe steel_pick felling_hatchet miners_pick field_sickle digging_spade copper_rod arrow nail iron_strap iron_axle iron_fitting linen_thread linen_cloth cog_wheel pulley belt_roller gear_shaft padded_cap padded_jack padded_hose".split()}
 AT.update({i: "clay_hearth" for i in "iron_bar copper_bar charcoal".split()})
+# Birch and pine do by hand what oak does.
+HAND += "birch_plank pine_plank birch_charcoal pine_charcoal".split()
+AT.update({i: "clay_hearth" for i in "birch_charcoal pine_charcoal".split()})
 GEAR = ("padded_", "riveted_", "plate_helm", "plate_breast", "plate_legs", "fine_longsword", "fine_axe", "fine_mace", "fine_dagger", "fine_bow", "fine_shield", "repeating_crossbow", "spring_gauntlet", "sprint_greaves", "gale_staff", "frost_staff", "ember_staff", "felling_hatchet", "miners_pick", "field_sickle", "digging_spade", "tuned_rod", "arm_")
 # What the weathering yard makes comes out right only in one country, or only high up.
 RIPENS = {"bog_oak": {"region": "tar_marsh"}, "hone_stone": {"region": "iron_hills"}, "fullers_earth": {"region": "stonevale"},
@@ -617,6 +620,24 @@ for g in GU["guilds"]:
 # the lines in which machines are refined
 refining=[{k:parts(v) if k.startswith("stage_") else v for k,v in e.items()} for e in json.loads((H/"refining.json").read_text())["refining"]]
 
+# What a step is about, and what goods weigh (subjects.txt).
+TABLE, part = {"subjects": [], "weights": [], "goods": []}, None
+for line in (H/"subjects.txt").read_text().splitlines():
+    if line.startswith("["): part = TABLE[line.strip("[]")]
+    elif line.strip() and line[0] != "#": part.append(line.split())
+SUBJECT = {u: line[0].rstrip(":") for line in TABLE["subjects"] for u in line[1:]}
+for i in set(SUBJECT) - {u["id"] for u in unlocks}: raise SystemExit(f"subjects.txt: {i!r} is no step")
+KINDS = ("recipes", "machines", "structures", "transports")
+by_thing = {x: SUBJECT[u["id"]] for u in unlocks if u["id"] in SUBJECT for k in KINDS for x in u["gives"].get(k, [])}
+made = {r["id"]: r["outputs"][0]["item"] for r in recipes}
+for u in unlocks:
+    gives = [x for k in KINDS for x in u["gives"].get(k, [])]
+    u["subject"] = SUBJECT.get(u["id"]) or next((by_thing.get(x) or by_thing.get(made.get(x)) for x in gives if by_thing.get(x) or by_thing.get(made.get(x))), None)
+    if not u["subject"]: raise SystemExit(f"subjects.txt: no subject for the step {u['id']!r}")
+WEIGHT, OWN = dict(TABLE["weights"]), dict(TABLE["goods"])
+for i in set(OWN) - set(items): raise SystemExit(f"subjects.txt: {i!r} is no goods")
+for i, e in items.items():
+    if e["form"] == "solid": e["weight_g"] = int(OWN.get(i) or WEIGHT[e["category"]])
 if OUT.exists(): shutil.rmtree(OUT)
 def put(kind,name,lst):
     p=OUT/kind/(name+".json"); p.parent.mkdir(parents=True,exist_ok=True)

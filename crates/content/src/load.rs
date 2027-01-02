@@ -703,6 +703,7 @@ impl Content {
                 raw: e.or("raw")?,
                 felled: e.falls_after()?,
                 value: e.or("value")?,
+                weight_g: e.or("weight_g")?,
                 tool: match e.maybe::<raw::Tool>("tool")? {
                     Some(t) if t.level > 0 && (10..=1000).contains(&t.pace_pct) => {
                         Some(Tool { kind: tool_kind(&e, &t.kind)?, level: t.level, pace_pct: t.pace_pct })
@@ -1159,6 +1160,7 @@ impl Content {
                     "found" => How::Found,
                     h => return e.wrong(&format!("how {h}")),
                 },
+                subject: e.or("subject")?,
                 order: e.or("order")?,
                 cost: price(&mut e, "cost")?,
                 needs: n.all(&e.at, "unlocks", needs, UnlockId)?,
