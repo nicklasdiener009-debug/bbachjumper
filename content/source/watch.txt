@@ -504,6 +504,7 @@ machine.pasture | dig | Animals walk through the gate, and hides, wool or cocoon
 machine.water_intake | pump | A wheel of buckets dips in the water, lifts it and pours it in the pipe.
 machine.oil_well | pump | A beam nods up and down, and dark oil comes up in thrusts and runs into the pipe.
 machine.horse_mill | drive | A horse walks in a circle and pulls the beam, the shaft turns, and the feed box slowly empties.
+machine.wood_engine | drive | Logs burn in the firebox, the bellows swells and sinks, and its rod swings the heavy wheel round.
 machine.water_wheel | drive | Water falls in the buckets, the wheel turns slowly and the shaft with it.
 machine.windmill | drive | The sails turn with the wind, fast in a gale and slow in a calm.
 machine.coal_engine | drive | Coal slides in the fire, steam pushes the beam up and down, and the great wheel turns.

@@ -146,7 +146,7 @@
   },
   "millcap_bite": {
    "machines": [
-    "kitchen"
+    "joiner_bench"
    ],
    "motion": "press",
    "line": "A speckled cap is folded around a dark berry and pressed flat into one small bite.",
@@ -160,7 +160,7 @@
   },
   "nut_bite": {
    "machines": [
-    "kitchen"
+    "joiner_bench"
    ],
    "motion": "press",
    "line": "A speckled cap is folded around a cracked hazelnut and pressed flat into one small bite.",
@@ -174,7 +174,7 @@
   },
   "mushroom_bite": {
    "machines": [
-    "kitchen"
+    "joiner_bench"
    ],
    "motion": "press",
    "line": "A speckled cap is folded around a brown mushroom and pressed flat into one small bite.",
@@ -188,7 +188,7 @@
   },
   "egg_bite": {
    "machines": [
-    "kitchen"
+    "joiner_bench"
    ],
    "motion": "press",
    "line": "A speckled cap is dipped in beaten egg, folded and pressed flat into one small bite.",
@@ -8521,6 +8521,10 @@
   "horse_mill": {
    "motion": "drive",
    "line": "A horse walks in a circle and pulls the beam, the shaft turns, and the feed box slowly empties."
+  },
+  "wood_engine": {
+   "motion": "drive",
+   "line": "Logs burn in the firebox, the bellows swells and sinks, and its rod swings the heavy wheel round."
   },
   "water_wheel": {
    "motion": "drive",

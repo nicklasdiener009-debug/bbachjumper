@@ -31,6 +31,7 @@
   "pasture": {"beats": [["hoof", 0, 1, 0.5], ["knock", 2.5, 8, 0.5]]},
   "stock_pen": {"beats": [["hoof", 0, 1.5, 0.4], ["knock_low", 2, 6, 0.4]]},
   "water_intake": {"bed": "wheel_water", "beats": [["clunk", 0.84, 1, 0.5]]},
+  "wood_engine": {"bed": "fire", "beats": [["cog", 0, 0.5, 0.4]]},
   "windmill": {"bed": "sails", "beats": [["cog", 0, 0.5, 0.5]]},
   "coal_engine": {"bed": "fire", "beats": [["steam", 0, 0.5, 0.8], ["clunk", 0.25, 0.5, 0.8]]},
   "still": {"bed": "bubbles", "beats": [["tick", 0, 0.5, 0.7], ["steam", 2, 8, 0.4]]},

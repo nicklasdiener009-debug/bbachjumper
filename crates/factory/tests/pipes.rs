@@ -520,6 +520,9 @@ fn a_flicked_switch_gives_no_free_force() {
 #[test]
 fn a_coal_engine_needs_water() {
     let mut l = Lab::new();
+    // As strong as the kiln needs, so that it burns at full fire.
+    let engine = l.c.find_machine("coal_engine").unwrap();
+    l.c.machines[usize::from(engine.0)].generates_w = 6_000;
     let c = l.c.clone();
     let m = c.machine(c.find_machine("coal_engine").unwrap()).unwrap().clone();
     let (water, per_min) = m.needs[0];

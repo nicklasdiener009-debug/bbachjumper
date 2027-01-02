@@ -24,10 +24,10 @@ You start with bare hands. Break sticks off a tree and knock loose stones off a 
 |---|---|---|---|
 | Stick (also by hand) | Shaping Bench | 15 Oak Log | 90 Stick |
 | Loose Stone (also by hand) | Shaping Bench | 15 Limestone | 60 Loose Stone |
-| Millcap Bite (also by hand) | Copper Kitchen | 15 Millcap, 15 Blackberries | 15 Millcap Bite |
-| Millcap Bite with Hazelnut (also by hand) | Copper Kitchen | 15 Millcap, 15 Hazelnuts | 15 Millcap Bite |
-| Millcap Bite with Mushroom (also by hand) | Copper Kitchen | 15 Millcap, 15 Wild Mushrooms | 15 Millcap Bite |
-| Millcap Bite with Egg (also by hand) | Copper Kitchen | 15 Millcap, 15 Bird Eggs | 15 Millcap Bite |
+| Millcap Bite (also by hand) | Joiner's Bench | 15 Millcap, 15 Blackberries | 15 Millcap Bite |
+| Millcap Bite with Hazelnut (also by hand) | Joiner's Bench | 15 Millcap, 15 Hazelnuts | 15 Millcap Bite |
+| Millcap Bite with Mushroom (also by hand) | Joiner's Bench | 15 Millcap, 15 Wild Mushrooms | 15 Millcap Bite |
+| Millcap Bite with Egg (also by hand) | Joiner's Bench | 15 Millcap, 15 Bird Eggs | 15 Millcap Bite |
 | Stone Axe (also by hand) | Joiner's Bench | 50 Stick, 50 Loose Stone | 10 Stone Axe |
 | Stone Pickaxe (also by hand) | Joiner's Bench | 50 Stick, 80 Loose Stone | 10 Stone Pickaxe |
 | Iron Bar (also by hand) | Smelting Hearth | 45 Iron Ore | 30 Iron Bar |
@@ -38,16 +38,17 @@ You start with bare hands. Break sticks off a tree and knock loose stones off a 
 
 ### 1.1 First Tools
 
-A machine works for you as long as it has turning force. A horse mill gives that force, and a shaft carries it to the machine.
+A machine works for you as long as it has turning force. A fire, a horse or a river gives that force, and a shaft carries it to the machine.
 
-1. Set out a Horse Mill, hold E at it to fit its parts and hammer it together, then put barley in its feed box.
-2. Build a Shaping Bench and join it to the mill with a shaft.
+1. Set out a Wood Fire Engine, hold E at it to fit its parts and hammer it together, then put logs in its fire. Any other drive will do too.
+2. Build a Shaping Bench and join it to the engine with a shaft.
 3. Choose the plank recipe and add oak logs.
 
 - **Costs:** 20 Plank, 10 Iron Bar
 - **By hand:** about 1 minutes of making and 29 raw pieces to gather, for one player
 - **Machine, Shaping Bench:** built from 15 Plank, 5 Iron Bar; uses 3 kW
-- **Machine, Horse Mill:** built from 30 Plank, 20 Oak Peg; gives 20 kW; burns 10 Barley a minute; burns 15 Chaff a minute; burns 3 Fodder Bale a minute
+- **Machine, Wood Fire Engine:** built from 15 Plank, 10 Oak Peg, 6 Iron Bar, 20 Limestone; gives 15 kW; burns 7.5 Oak Log a minute; burns 8.571 Birch Log a minute; burns 10 Pine Log a minute; burns 6.667 Charcoal a minute
+- **Machine, Horse Mill:** built from 30 Plank, 20 Oak Peg; gives 24 kW; burns 10 Barley a minute; burns 15 Chaff a minute; burns 3 Fodder Bale a minute
 - **Transport, Oak Driveshaft:** 2 Plank, 1 Oak Peg per 4 m; carries 200 kW
 - **To build, Plank Floor:** 4 Plank, 4 Oak Peg; 400 health
 - **To build, Timber Stairs:** 6 Plank, 2 Timber Beam; 400 health
@@ -85,9 +86,9 @@ A machine works for you as long as it has turning force. A horse mill gives that
 
 ### 1.2 The First Field
 
-Picking barley by hand gets old. A farmstead grows it for you, and a chest keeps what you don't need yet.
+Picking crops by hand gets old. A farmstead gathers them for you, and a chest keeps what you don't need yet.
 
-1. Build a Farmstead on a barley field and join it to your shaft.
+1. Build a Farmstead on a field and join it to your shaft.
 2. Build a Goods Chest and store the rest in it.
 
 - **Costs:** 40 Plank, 30 Forged Nail
@@ -126,10 +127,10 @@ One product feeds the next. Ore becomes bars, and bars become nails and straps. 
 
 ### 1.4 First Mine
 
-A mine head keeps digging while you do something else. Every machine needs force, so watch the mill: one horse is no longer enough.
+A mine head keeps digging while you do something else. Every machine needs force, so watch your shaft: one small engine is no longer enough.
 
 1. Build a Timber Mine Head on an iron vein.
-2. Build a second Horse Mill on the same shaft.
+2. Build a second engine, mill or wheel on the same shaft.
 
 - **Costs:** 20 Timber Beam, 60 Forged Nail, 8 Laid Rope
 - **By hand:** about 4 minutes of making and 65 raw pieces to gather, for one player
