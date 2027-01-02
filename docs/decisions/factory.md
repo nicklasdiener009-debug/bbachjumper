@@ -187,3 +187,14 @@ burn by it in steps of 5 percent; before, 2 kW cost as much feed as 20. Steps, s
 with every small machine. Saves keep the step of each net in a last list of the site; one without it starts at full fire
 and is right within a second. Lessons ask for "a drive" (`drive`, `driven` in first_hour.txt), not for a kind: any engine, mill
 or wheel counts.
+
+**2027-01-02, shaft ratings are real.** A shaft that would have to carry more than it can slips: every machine of the network
+goes only so fast that the weakest such shaft can carry what goes through it, the fires burn less with it, and no pin
+suffers. A coupling or clutch at an end limits the shafts on it. Only a shaft that is the one way between two parts can
+slip; where force can go round it does, so nothing depends on how force would split between two ways. Breaking something
+instead was rejected: old factories keep running, only slower, and a second engine at the far end or a stronger shaft at the
+root cures it. The clutch went to 20 MW so that it never is the weakest part of a line shaft.
+
+**2027-01-02, one answer for a power page.** `{"ask":"network","entity":..,"with":..}` tells made, asked, free, fuel time,
+drives, loads, what slips, what was built last and open clutches, and what a shaft to `with` would do before it is laid. It
+is worked out on the client from its copy of the team's sites, so nothing new is sent and a rival learns nothing.

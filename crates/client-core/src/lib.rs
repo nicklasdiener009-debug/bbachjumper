@@ -46,7 +46,8 @@ pub use ff_api::{Calling, Guild, GuildAct};
 pub use ff_building::{Building, Built, Kind as BuiltKind, Shape};
 pub use ff_combat::{base_names, Shown, FINE};
 pub use ff_factory::{
-    Beginning, BeltView, Power, Signals, Stands, State as MachineState, Traces, View as MachineView, Why, STRENGTHS,
+    Beginning, BeltView, Drive, Joined, Network, Power, Signals, Stands, State as MachineState, Strength, Traces,
+    View as MachineView, Why, STRENGTHS,
 };
 pub use ff_hands::{
     key, Choice, End, Eyes, Felt, Fingers, Fittings, Ghost, Grip, Hit, Part, Rope, Run, Section, Setting, Tie, Unread,
@@ -1632,6 +1633,16 @@ impl Client {
     /// What the power network of a machine or gearbox gives and needs.
     pub fn power(&self, entity: EntityId) -> Option<Power> {
         self.factory(entity)?.0.power(entity)
+    }
+
+    /// All about the shaft network that something of the own team hangs on. Walks through the whole network.
+    pub fn network(&self, entity: EntityId) -> Option<Network> {
+        self.factory(entity)?.0.network(self.content(), entity)
+    }
+
+    /// What a shaft between these two would do, before it is laid.
+    pub fn if_joined(&self, a: EntityId, b: EntityId) -> Option<Joined> {
+        self.factory(a)?.0.if_joined(self.content(), a, b)
     }
 
     /// The goods on a belt in ticks along it, from its end to its start.

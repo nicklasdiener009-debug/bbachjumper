@@ -16,7 +16,8 @@
 //!   new speed work at once.
 //! - With too little power all machines of a network slow down evenly. When that lasts, or
 //!   is far too little, its safety pin breaks and it stands still until a player puts the
-//!   pin back. While nobody of the team is online, pins hold. Joined networks share a
+//!   pin back. A shaft that can't carry what has to go through it slows them too, but wears no
+//!   pin: see `slip.rs`. While nobody of the team is online, pins hold. Joined networks share a
 //!   broken pin, and both halves of a cut one keep it.
 //! - Levers, watchers and signal gates work the switches of others: see `signals.rs`.
 //! - A splitter, merger or sorter takes in one item a tick, from its entrances in turn, for
@@ -33,13 +34,14 @@
 //!   room for it the digging stops.
 //!
 //! Not there yet, and refused: gases, carts, and machines other than engines with a second
-//! supply. Shafts have no limit.
+//! supply.
 
 mod belt;
 mod clock;
 mod fields;
 mod flow;
 mod look;
+mod network;
 mod node;
 mod pipes;
 mod power;
@@ -48,14 +50,16 @@ mod sharing;
 mod signals;
 mod site;
 mod slab;
+mod slip;
 mod state;
 mod why;
 
 pub use fields::{BedView, Line, STRENGTHS};
 pub use look::{Goods, MachineLook, Seen, State, Store, NO_PORT};
-
+pub use network::{Drive, Joined, Load, Network, Strength};
 pub use signals::Signals;
 pub use site::takes;
+pub use slip::Slip;
 pub use why::{Beginning, Overview, Root, Short, Stands, Survey, Traces, Why};
 
 use ff_api::{EntityId, Filter, PlayerId, PortRef, Refusal, SiteChange, SiteId, Stack};
