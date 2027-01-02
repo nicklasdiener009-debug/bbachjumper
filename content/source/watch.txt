@@ -16,6 +16,9 @@ iron_pick | hammer | Bars are drawn out to two points, and a wooden handle is dr
 iron_bar | melt | Red ore is tipped into the fire, glowing iron runs into the mould and two dull red bars slide out.
 copper_bar | melt | Green ore is tipped into the fire, orange copper runs into the mould and warm bars slide out.
 plank | saw | A log is pushed through the swinging saw and falls apart into planks.
+folded_hedgeweaver | fit | A wooden drum is hung between two posts, a comb is pegged above it and raw flax is wound on.
+combed_hedgeweaver | fit | A wooden drum is hung between two posts, a comb is pegged above it and combed flax is wound on.
+roped_hedgeweaver | fit | A wooden drum is hung between two posts, a comb is pegged above it and a rope is untwisted onto it.
 millcap_bite | press | A speckled cap is folded around a dark berry and pressed flat into one small bite.
 nut_bite | press | A speckled cap is folded around a cracked hazelnut and pressed flat into one small bite.
 mushroom_bite | press | A speckled cap is folded around a brown mushroom and pressed flat into one small bite.

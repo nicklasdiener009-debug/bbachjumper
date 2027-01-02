@@ -18,7 +18,11 @@
      "iron_bar",
      "plank",
      "timber_beam",
-     "peg"
+     "peg",
+     "folded_hedgeweaver"
+    ],
+    "machines": [
+     "hedgeweaver"
     ],
     "structures": [
      "timber_foundation",
@@ -237,7 +241,9 @@
      "iron_strap",
      "flax_fibre",
      "linen_thread",
-     "rope"
+     "rope",
+     "combed_hedgeweaver",
+     "roped_hedgeweaver"
     ],
     "machines": [
      "hearth"
@@ -5111,6 +5117,7 @@
    "clamp_charcoal",
    "clamp_quicklime",
    "cog_wheel",
+   "combed_hedgeweaver",
    "copper_bar",
    "copper_foil",
    "copper_rod",
@@ -5123,6 +5130,7 @@
    "fine_cutter",
    "flax_fibre",
    "fodder",
+   "folded_hedgeweaver",
    "foundation_course",
    "frost_staff",
    "gale_staff",
@@ -5157,6 +5165,7 @@
    "riveted_hose",
    "riveted_shirt",
    "rope",
+   "roped_hedgeweaver",
    "splint",
    "stick",
    "stone_axe",
@@ -5176,6 +5185,7 @@
    "farmstead",
    "foresters_lodge",
    "hearth",
+   "hedgeweaver",
    "horse_mill",
    "joiner_bench",
    "keepsake_house",
@@ -5279,6 +5289,7 @@
    "flax",
    "flax_fibre",
    "fodder",
+   "folded_hedgeweaver",
    "foundation_course",
    "frost_staff",
    "gale_staff",
