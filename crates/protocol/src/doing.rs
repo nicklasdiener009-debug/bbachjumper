@@ -142,6 +142,8 @@ impl Doing {
             | RobStore { store: entity }
             | Quench { fire: entity } => (Self::Handling {}, Some(entity)),
             GiveForClock { .. } | TakeSpider { .. } | Coax { .. } | TurnHour { .. } => (Self::Handling {}, None),
+            Pack { .. } => (Self::Handling {}, None),
+            Unpack { chest, .. } => (Self::Handling {}, Some(chest)),
             TreatMate { .. } => (Self::Working {}, None),
             Mine { .. } | Chop { .. } => (Self::Gathering {}, None),
             CraftByHand { .. } => (Self::Crafting {}, None),
@@ -172,6 +174,7 @@ impl Doing {
             | Arrange { .. }
             | SplitStack { .. }
             | SetCrest { .. }
+            | SavePacking { .. }
             | Aim { .. }
             | SetLook { .. }
             | ChooseTrades { .. }

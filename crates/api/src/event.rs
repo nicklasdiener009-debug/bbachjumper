@@ -154,6 +154,8 @@ wire_enum! {
         127 Contest { item: ItemId, bar: u32, left_s: u32, teams: Vec<(TeamId, u32, u32)> },
         /// A team has won a season's contest. Without a prize it was paid in coins.
         128 ContestWon { team: TeamId, item: ItemId, prize: Option<UnlockId> },
+        /// To the player alone: what their packing list `list` holds now, nothing when it is cleared. Also on joining.
+        144 PackingList { list: u8, goods: Vec<(ItemId, u32)> },
         /// To the player alone, at home after an expedition: what they came back with and did not take along, and what
         /// old drawings have taught the team, and how many places survey maps have put on its map.
         102 BroughtHome { goods: Vec<(ItemId, u32)>, learnt: Vec<UnlockId>, places: u8 },

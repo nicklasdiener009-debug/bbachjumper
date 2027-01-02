@@ -48,6 +48,7 @@ commands (`crates/api`), in fixed steps.
 | Making from the chests in reach | `crates/world/src/stores.rs` (`can_pay`, `pay`, `work_from_chests`), which chests `crates/building/src/stores.rs`, shown by `goods_in_reach` in `crates/client-core/src/stores.rs`; tests `crates/world/tests/stores.rs`, two players `crates/server/tests/by_hand.rs` |
 | Skills learned by doing: a web of 92, how they grow, abilities, the skill key and page. How it hangs together: [SKILLS.md](SKILLS.md) | `crates/world/src/skills.rs`, `crates/world/src/grown.rs`, `crates/world/src/abilities.rs`, `content/source/skills.json`, `crates/screens/src/skills.rs`, `crates/menus/src/screens/skills.rs` |
 | The road through the stages: the page, the team's goal, what stands for an unlock, pictures of the growing clock house | `crates/menus/src/screens/road.rs` and `stage.rs`, `crates/screens/src/road.rs`, `crates/world/src/aims.rs`, `like` in `content/source/charters.txt`, `assets/source/models/fine/clock_pictures.py` |
+| Packing lists: save from the bag, pack from own chests, put back | `crates/world/src/packing.rs`, tests `crates/world/tests/packing.rs` |
 | Home trips | `crates/world/src/travel.rs`, `crates/trips` |
 | Expedition rounds | `crates/world/src/round.rs`, `crates/expeditions` |
 | Setting off from the game | `crates/menus/src/screens/gate.rs`, the use key in `crates/client-core/src/hands.rs`, two teams in `crates/server/tests/expedition.rs` and `crates/server/tests/destinations.rs` |

@@ -83,15 +83,17 @@ impl World {
         if self.expedition.is_some() || self.is_guest(player) {
             return Err(Refusal::NotPossibleHere {});
         }
-        if (!raiding && self.body_has_to_stay(player))
-            || self.hours.raids.visitors().any(|(id, ..)| id == player)
-            || self.fights.is_open(player)
-            || self.fights.is_armed(player)
-            || self.fights.has_fallen(player)
-            || self.animals.carries(player)
-            || self.players.crafting(player).next().is_some()
-            || self.trips().is_some_and(|t| t.away(player).is_some())
-        {
+        // The reason is said where there is a word for it; a raid comes first, or a fight would hide it.
+        if (!raiding && self.body_has_to_stay(player)) || self.hours.raids.visitors().any(|(id, ..)| id == player) {
+            return Err(Refusal::Busy {});
+        }
+        if self.fights.is_open(player) || self.fights.is_armed(player) || self.fights.has_fallen(player) {
+            return Err(Refusal::NotWhileFighting {});
+        }
+        if self.animals.carries(player) {
+            return Err(Refusal::NotWhileRiding {});
+        }
+        if self.players.crafting(player).next().is_some() || self.trips().is_some_and(|t| t.away(player).is_some()) {
             return Err(Refusal::Busy {});
         }
         Ok(())

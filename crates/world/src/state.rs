@@ -170,6 +170,8 @@ const HOUR: u32 = 75;
 const NEEDS: u32 = 76;
 /// The steps of a place in a millimetre of the land, and who is small. Only where one of the two is not as usual.
 const SCALE: u32 = 83;
+/// The packing lists of the players. Only there once somebody has saved one.
+const PACKING: u32 = 98;
 /// Public works that somebody brought goods for. Only there once somebody has.
 const WORKS: u32 = 88;
 /// Coins the shop has taken. Only there once somebody has bought.
@@ -178,7 +180,7 @@ const RETIRED: u32 = 93;
 /// for each site where `SITE` stands, then optional sections. To change a layout raise only
 /// its own version here, and tell `ff-save` how the old bytes become the new ones: see
 /// `tests/saves/README.md`.
-const LAYOUTS: [(u32, u16); 77] = [
+const LAYOUTS: [(u32, u16); 78] = [
     (CORE, 1),
     (NAMES, 1),
     (PLAYERS, 1),
@@ -256,6 +258,7 @@ const LAYOUTS: [(u32, u16); 77] = [
     (CRANKS, 1),
     (SCALE, 1),
     (RETIRED, 1),
+    (PACKING, 1),
 ];
 /// The place of `SITE` in `LAYOUTS`.
 const SITES_FROM: usize = 9;
@@ -383,6 +386,7 @@ impl World {
             !self.cranks.is_empty(),
             self.scale() != 1 || self.small().next().is_some(),
             self.retired > 0,
+            !self.packing.is_empty(),
         ];
         (SITES_FROM + 1..).zip(there).filter_map(|(entry, there)| there.then_some(entry)).collect()
     }
@@ -483,6 +487,7 @@ impl World {
             HOUR => self.hour.put(out),
             WORKS => self.built.put(out),
             RETIRED => self.retired.put(out),
+            PACKING => self.packing.put(out),
             NEEDS => self.needs.put(out),
             WAKING => self.waking.put(out),
             DEALS => self.deals.put(out),
@@ -578,6 +583,7 @@ impl World {
         let needs = parts.remove(&(NEEDS, 0));
         let built = parts.remove(&(WORKS, 0));
         let retired = parts.remove(&(RETIRED, 0));
+        let packing = parts.remove(&(PACKING, 0));
         let waking = parts.remove(&(WAKING, 0));
         let deals = parts.remove(&(DEALS, 0));
         let mut part =
@@ -746,6 +752,10 @@ impl World {
         }
         if let Some(bytes) = retired {
             world.retired = read("money", bytes, None, Wire::get)?;
+        }
+        if let Some(bytes) = packing {
+            world.packing = read("packing", bytes, names, Wire::get)?;
+            world.packing_fits()?;
         }
         if let Some(bytes) = folk {
             world.folk = read("folk", bytes, names, Wire::get)?;

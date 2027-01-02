@@ -15,7 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 const LOOK_STEPS: u64 = 6;
 
 /// So much of something from this chest.
-type Lot = (SiteId, EntityId, ItemId, u32);
+pub(crate) type Lot = (SiteId, EntityId, ItemId, u32);
 
 /// Where what something costs comes from.
 pub(crate) struct Paid {
@@ -26,12 +26,12 @@ pub(crate) struct Paid {
 
 impl World {
     /// Who may make something from chests. On an expedition nobody has any, and a raider from another world is a guest.
-    fn has_chests(&self, id: PlayerId) -> bool {
+    pub(crate) fn has_chests(&self, id: PlayerId) -> bool {
         self.expedition.is_none() && !self.is_guest(id)
     }
 
     /// The chests somebody may use, the nearest first.
-    fn own_chests(&self, who: Who) -> Vec<EntityId> {
+    pub(crate) fn own_chests(&self, who: Who) -> Vec<EntityId> {
         if !self.has_chests(who.id) {
             return vec![];
         }
@@ -39,7 +39,7 @@ impl World {
     }
 
     /// Where all of this lies in these chests. `None` when there isn't enough.
-    fn lots(&self, chests: &[EntityId], wanted: &Amounts) -> Option<Vec<Lot>> {
+    pub(crate) fn lots(&self, chests: &[EntityId], wanted: &Amounts) -> Option<Vec<Lot>> {
         let mut left: BTreeMap<ItemId, u32> = BTreeMap::new();
         for (item, n) in wanted.iter().filter(|(_, n)| *n > 0) {
             let sum = left.entry(*item).or_default();
@@ -70,7 +70,7 @@ impl World {
     }
 
     /// The goods are somewhere else now. `lots` has just been worked out, so they are there.
-    fn empty_lots(&mut self, lots: Vec<Lot>) {
+    pub(crate) fn empty_lots(&mut self, lots: Vec<Lot>) {
         for (site, entity, item, amount) in lots {
             let had = self.kept(Keeper::Thing { entity }, item);
             self.signs_go(Keeper::Thing { entity }, None, (item, amount.into(), had), None);

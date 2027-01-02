@@ -169,3 +169,12 @@ fn the_pack_places_players_and_loot() {
     assert_eq!(w.chests(player, u64::MAX).count(), 0);
     assert_eq!(w.players().get(player).unwrap().bag.count(stack.item), stack.amount);
 }
+
+#[test]
+fn a_departure_says_why_not() {
+    let mut g = Game::new(plain_weapons());
+    assert_eq!(g.w.may_depart(g.me), Ok(()));
+    g.act(PlayerCommand::Draw {});
+    g.run(120);
+    assert_eq!(g.w.may_depart(g.me), Err(Refusal::NotWhileFighting {}));
+}
