@@ -8,7 +8,7 @@
 //! it the numbers of the raids are changed, so that new teams may raid at once.
 
 mod war;
-pub use war::{goals, hidden, spiders, web};
+pub use war::{goals, hidden, keeps, spiders, web};
 
 use ff_api::*;
 use ff_base::{Pos, STEPS_PER_SECOND, STEPS_PER_TICK};
@@ -408,7 +408,7 @@ impl Script {
 
 const SHAFT_OUT: u8 = 1;
 
-/// A horse mill and a crucible that needs more than the mill gives.
+/// An engine and a crucible that needs more than it gives.
 struct Weak {
     mill: EntityId,
     crucible: EntityId,
@@ -423,10 +423,10 @@ impl Weak {
     fn build(s: &mut Script, who: PlayerId, at: Near, z: i32, with_gearbox: bool) -> Self {
         let east = if with_gearbox { 30 } else { 0 };
         s.visit(who, at, 90, 0);
-        let mill = s.machine(who, "horse_mill", at(30, z), 2);
+        let mill = s.machine(who, "wood_engine", at(30, z), 2);
         let crucible = s.machine(who, "crucible", at(160 + east, z), 0);
         let drive = s.port("crucible", PortKind::Shaft, Flow::In);
-        assert_eq!(s.port("horse_mill", PortKind::Shaft, Flow::Out), SHAFT_OUT);
+        assert_eq!(s.port("wood_engine", PortKind::Shaft, Flow::Out), SHAFT_OUT);
         let gearbox = with_gearbox.then(|| s.junction(who, "gearbox_1", at(105, z)));
         let mut from = (mill, SHAFT_OUT);
         if let Some(gearbox) = gearbox {
@@ -435,7 +435,7 @@ impl Weak {
         }
         let shaft = s.line(who, "shaft_1", from, (crucible, drive));
         s.visit(who, at, -30, z);
-        s.put(who, mill, "fodder", 60);
+        s.put(who, mill, "charcoal", 60);
         let side = (230 + east, z);
         s.visit(who, at, side.0, side.1);
         let recipe = Some(s.recipe("pig_iron"));
@@ -607,7 +607,7 @@ fn doors(s: &mut Script, who: PlayerId, at: Near) {
     s.structure(who, "stone_wall", at(20, 50), 1);
     s.structure(who, "timber_stairs", at(100, 60), 0);
     s.act(who, PlayerCommand::SetDoor { entity: door, shut: true });
-    s.act(who, PlayerCommand::SetLook { look: ff_api::Look::of([2, 1, 4, 0, 0, 0, 0, 0]).unwrap() });
+    s.act(who, PlayerCommand::SetLook { look: ff_api::Look::of([2, 1, 4, 0, 0, 0, 0, 0, 0]).unwrap() });
     s.structure(who, "timber_door", at(60, 90), 0);
     let wall = s.structure(who, "timber_wall", at(140, 50), 0);
     s.structure(who, "bedroll", at(200, 90), 0);
@@ -854,6 +854,22 @@ pub fn wagons(content: Content) -> Script {
     let mut s = round(s);
     s.run(200 * STEPS_PER_SECOND);
     assert_eq!(s.game.world.wagons().len(), 3);
+    s
+}
+
+/// The home of one team, which nobody raids.
+pub fn private(content: Content) -> Script {
+    let mut s = Script::new(content.clone());
+    s.game.make_private();
+    s.server(ServerCommand::Started { epoch: 1 });
+    let ada = s.join("Ada", 0);
+    s.join("Bob", 0);
+    let plank = s.item("plank");
+    s.get(ada, plank, 5);
+    s.go_on_with(content);
+    s.run(STEPS_PER_TICK);
+    assert_eq!(s.has(ada, plank), 5);
+    assert!(s.game.is_private());
     s
 }
 

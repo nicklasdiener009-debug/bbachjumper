@@ -142,7 +142,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         at: Some(EntityId(200)),
         in_hand: Some(ItemId(3)),
         worn: Worn([Some(ItemId(5)), None, None, None, None, None, Some(ItemId(300))]),
-        look: ff_api::Look::of([1, 1, 3, 0, 0, 0, 0, 0]).unwrap(),
+        look: ff_api::Look::of([1, 1, 3, 0, 0, 0, 0, 0, 0]).unwrap(),
     };
     vec![
         (
@@ -263,9 +263,9 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
         ),
         (Doors { list: vec![(EntityId(200), true), (EntityId(3), false)] }, Reliable, vec![15, 2, 200, 1, 1, 3, 0]),
         (
-            World { name: "ab".into(), teams: vec![TeamCount { members: 2, online: 1, places: 4 }] },
+            World { name: "ab".into(), teams: vec![TeamCount { members: 2, online: 1, places: 4 }], private: true },
             Reliable,
-            vec![16, 2, 97, 98, 1, 2, 1, 4],
+            vec![16, 2, 97, 98, 1, 2, 1, 4, 1],
         ),
         (
             Mounts { step: 300, list: vec![mount], gone: vec![EntityId(6)] },
@@ -340,6 +340,7 @@ fn server_messages() -> Vec<(ServerMessage, Channel, Vec<u8>)> {
             vec![32, 1, 7, 2, 1, 4, 1, 3, 50, 1, 6],
         ),
         (Needs { food: 40, water: 100 }, Reliable, vec![78, 40, 100]),
+        (Marks { list: vec![(ItemId(3), 2)] }, Reliable, vec![86, 1, 3, 2]),
         (Gear { gear: GearCode([1, 2, 3, 0, 0]) }, Reliable, vec![33, 1, 2, 3, 0]),
         (
             Pieces {
@@ -1029,7 +1030,7 @@ fn long_lists_are_split() {
             at: Some(EntityId(u32::MAX)),
             in_hand: Some(ItemId(u16::MAX)),
             worn: Worn([Some(ItemId(u16::MAX)); 7]),
-            look: ff_api::Look::of([4, 1, 5, 4, 2, 4, 4, 3]).unwrap(),
+            look: ff_api::Look::of([4, 1, 5, 4, 2, 4, 4, 3, 2]).unwrap(),
         })
         .collect();
     let mut back = Vec::new();

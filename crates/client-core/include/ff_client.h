@@ -88,6 +88,7 @@ enum {
     FF_SELL = 13,        /* entity (a market hall), id (item), amount */
     FF_BUY = 14,         /* entity (a market hall), id (item), amount */
     FF_SET_CREST = 54,     /* amount: the maker's mark of the team, 1 to 12 */
+    FF_KEEP = 124,         /* id (item), amount: 0 no mark, 1 a favourite, 2 locked */
     FF_STOP_CRAFTING = 15, /* nothing: empties the queue of FF_CRAFT; what has begun is finished */
     FF_SET_SPEED = 16,   /* entity (a crafter or extractor), amount (percent): see ff_settings */
     FF_RESET_PIN = 17,   /* entity (a generator or gearbox that is FF_PIN_BROKEN); costs nothing */
@@ -187,7 +188,7 @@ enum {
     FF_NO_SUCH_THING = 1, FF_TOO_FAR = 2, FF_NOT_YOURS = 3, FF_NOT_UNLOCKED = 4, FF_NOT_ENOUGH_ITEMS = 5,
     FF_NO_ROOM = 6, FF_BLOCKED = 7, FF_PORT_TAKEN = 8, FF_WRONG_PORT = 9, FF_TOO_LONG = 10, FF_TOO_STEEP = 11,
     FF_ACROSS_SITES = 12, FF_NOT_POSSIBLE_HERE = 13, FF_BUSY = 14, FF_NOT_IN_GAME = 15, FF_INVALID = 16,
-    FF_TOO_MANY_SITES = 17,
+    FF_TOO_MANY_SITES = 17, FF_LOCKED = 18,
     FF_TURNS_BACK = 100, /* only FfLook: the line would run back over itself */
     FF_BAD_CALL = -1 /* a NULL handle, a wrong size, or a mistake inside the library */
 };
@@ -1164,7 +1165,8 @@ enum { FF_USE_NOTHING = 0, FF_USE_OPEN = 1, FF_USE_GATHER = 2, FF_USE_GET_ON = 3
        FF_USE_TAME = 44, /* offers fodder to a wild horse, which is the team's then */
        FF_USE_TURN_HOUR = 45, /* held for 1.5 seconds it calls an early night over the whole world, FF_KEY_RAISE a storm */
        FF_USE_HOUR_RESTS = 46, /* the great clock was turned not long ago */
-       FF_USE_DRINK = 47 /* drink from the open water one stands at */ };
+       FF_USE_DRINK = 47, /* drink from the open water one stands at */
+       FF_USE_GIVE = 48 /* hand over what the great event asks for that one stands at */ };
 
 typedef struct FfHands {
     uint32_t size;

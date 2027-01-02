@@ -166,6 +166,7 @@
     "Arrange": {"silent": "stacks are only moved about; the menus are heard"},
     "SplitStack": {"silent": "stacks are only moved about; the menus are heard"},
     "Mark": "menu_press",
+    "Keep": "menu_press",
     "AskVillage": "part_set",
     "Unmark": "menu_close",
     "Move": {"silent": "steps, jumps and wading come from the bodies the ear is given"},
@@ -202,6 +203,7 @@
     "DeliverOrder": "part_set",
     "Buy": "market_coins",
     "StopCrafting": "menu_press",
+    "StopGathering": {"silent": "the hands stop, and with them the sound of the work"},
     "SetCrest": "menu_press",
     "SetSpeed": {"silent": "heard as SiteChange.SetSpeed"},
     "ResetPin": {"silent": "heard as SiteChange.ResetPin"},
@@ -255,6 +257,7 @@
     "OfferTrade": "quill_word",
     "DealOffer": "quill_word",
     "DealAgree": "quill_word",
+    "GiveToCall": "quill_word",
     "DealEnd": {"silent": "the news says that the trade is off"},
     "RobCart": {"silent": "heard as Event.InSack and CartRobbed"},
     "RobStore": {"silent": "heard as Event.InSack, on a floor as FloorTried"},
@@ -338,10 +341,12 @@
     "Busy": "menu_no",
     "NotInGame": "menu_no",
     "Invalid": "menu_no",
-    "TooManySites": "menu_no"
+    "TooManySites": "menu_no",
+    "Locked": "menu_no"
   },
   "ServerMessage": {
     "GearNews": {"silent": "state of the own gear"},
+    "Marks": {"silent": "state of the own bag; the press that sets a mark is heard"},
     "GroundSeen": {"silent": "what is on the map; what is new is heard as Event.VeinFound and Event.Listened"},
     "Rod": {"silent": "what the own rod looks for; its answer is Event.Listened"},
     "GearSight": {"silent": "state of what is in sight"},
@@ -512,6 +517,8 @@
   "Next": {
     "Stay": {"silent": "nothing happens"},
     "Craft": {"silent": "heard as Screen.Craft"},
+    "Bag": "menu_open",
+    "Follow": "menu_over",
     "Sure": "menu_over",
     "Close": "menu_close",
     "Wish": {"silent": "what becomes of the wish is heard"},

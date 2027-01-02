@@ -5,6 +5,9 @@ mod common;
 use common::*;
 use ff_api::*;
 use ff_content::Form;
+use ff_terrain::Map;
+use ff_world::World;
+use std::sync::Arc;
 
 fn keep(item: ff_content::ItemId, mark: u8) -> PlayerCommand {
     PlayerCommand::Keep { item, mark }
@@ -13,8 +16,11 @@ fn keep(item: ff_content::ItemId, mark: u8) -> PlayerCommand {
 #[test]
 fn a_locked_thing_stays_where_it_is_and_only_for_who_locked_it() {
     let mut g = Game::new(easy_content(true));
-    let bob = g.join("Bob", 0);
+    let (ada, bob) = (g.me, g.join("Bob", 0));
     let plank = g.item("plank");
+    g.conjure(&["plank", "peg"]);
+    let at = g.pos();
+    let chest = g.place("chest", at.x + 4000, at.z, 0);
     g.conjure(&["plank"]);
     let had = g.has("plank");
     assert_eq!(g.attempt(keep(plank, 3)), Err(Refusal::Invalid {}));
@@ -23,7 +29,6 @@ fn a_locked_thing_stays_where_it_is_and_only_for_who_locked_it() {
     g.act(PlayerCommand::DropItems { item: plank, amount: 1 });
     g.act(keep(plank, 2));
     assert_eq!(g.attempt(PlayerCommand::DropItems { item: plank, amount: 1 }), Err(Refusal::Locked {}));
-    let chest = g.place("chest", 3000, 0, 0);
     let put = PlayerCommand::Put { entity: chest, item: plank, amount: 1 };
     assert_eq!(g.attempt(put.clone()), Err(Refusal::Locked {}));
     assert_eq!(g.has("plank"), had - 1);
@@ -46,12 +51,43 @@ fn a_locked_thing_stays_where_it_is_and_only_for_who_locked_it() {
     let saved = g.w.sections();
     g.w = loaded(&g.w, &saved).unwrap();
     assert_eq!(g.w.sections(), saved);
-    g.me = PlayerId(g.me.0 - 1);
+    g.me = ada;
     assert_eq!(g.attempt(PlayerCommand::DropItems { item: plank, amount: 1 }), Err(Refusal::Locked {}));
     // Unlocked, the waiting job goes on, and nothing is kept for the mark.
     g.act(keep(plank, 0));
     g.run(2000);
     assert!(g.has(&made) > before);
     assert_eq!(g.w.marks(g.me).count(), 0);
+    g.assert_balanced();
+}
+
+#[test]
+fn on_an_expedition_a_locked_thing_is_not_dropped_but_may_be_pocketed() {
+    let c = real_content();
+    let map = Arc::new(Map::test_map(&c));
+    let mut w = World::new(Arc::new(c), map, 7).unwrap();
+    act(&mut w, &started(1)).unwrap();
+    act(&mut w, &Command::Server { command: ServerCommand::OpenRound { size: Size::Duo {} } }).unwrap();
+    let mut all = vec![];
+    for (n, name) in ["Ada", "Eve"].into_iter().enumerate() {
+        let player = act(&mut w, &join(name, n as u16)).unwrap().unwrap();
+        let plank = w.content().find_item("plank").unwrap();
+        let group = vec![Arrival { player, trip: TripId { home: 1, epoch: 1, counter: n as u32 + 1 }, goods: [(plank, 10)].into() }];
+        act(&mut w, &Command::Server { command: ServerCommand::Admit { group } }).unwrap();
+        all.push(player);
+    }
+    let mut g = Game { w, me: all[0] };
+    g.run(1);
+    let plank = g.item("plank");
+    g.act(keep(plank, 2));
+    assert_eq!(g.attempt(PlayerCommand::DropItems { item: plank, amount: 3 }), Err(Refusal::Locked {}));
+    assert_eq!((g.has("plank"), g.w.dropped().count()), (10, 0));
+    g.act(PlayerCommand::Pocket { item: plank, amount: 1, out: false });
+    assert_eq!(g.has("plank"), 9);
+    // Eve has not locked hers.
+    g.me = all[1];
+    g.act(PlayerCommand::DropItems { item: plank, amount: 3 });
+    g.me = all[0];
+    assert_eq!(g.attempt(PlayerCommand::DropItems { item: plank, amount: 1 }), Err(Refusal::Locked {}));
     g.assert_balanced();
 }

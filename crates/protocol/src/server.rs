@@ -124,8 +124,8 @@ messages! {
         /// `Buildings`, and those that have moved.
         15 Doors { list: Vec<(EntityId, bool)> } Reliable LIST_BYTES;
         /// The answer to `Ask`. Strangers can ask, too, so it holds no names of players. `teams`
-        /// are those that were founded, at most `MOST_TEAMS_TOLD`.
-        16 World { name: String, teams: Vec<TeamCount> } Reliable 512;
+        /// are those that were founded, at most `MOST_TEAMS_TOLD`. `private`: the home of one team for good.
+        16 World { name: String, teams: Vec<TeamCount>, private: bool } Reliable 512;
         /// Horses and hand carts that came into sight, whose luggage or rider changed, or that
         /// lay down or got up, and those that are gone.
         20 Mounts { step: u64, list: Vec<Mount>, gone: Vec<EntityId> } Reliable LIST_BYTES;
@@ -1366,7 +1366,7 @@ impl ServerMessage {
             }
             Self::Bye { reason, .. } => reason.len() <= LONGEST_REASON,
             Self::Abroad { address, ticket } => address.len() <= crate::LONGEST_ADDRESS && ticket.len() <= 128,
-            Self::World { name, teams } => name.len() <= LONGEST_WORLD_NAME && teams.len() <= MOST_TEAMS_TOLD,
+            Self::World { name, teams, .. } => name.len() <= LONGEST_WORLD_NAME && teams.len() <= MOST_TEAMS_TOLD,
             Self::Welcome { code, .. } => code.fits(),
             Self::Party { ready, open, .. } => ready.len() <= MOST_PARTY && crate::kinds::rising(open.iter()),
             Self::Round { chests, pocket, .. } => chests.len() <= MOST_CHESTS && pocket.len() <= MOST_IN_POCKET,
