@@ -884,11 +884,32 @@ impl World {
         let who = &g.who;
         let armed: Vec<bool> = g.fight.fighters.iter().map(|f| !f.bare).collect();
         let reach = |a: usize, b: usize| self.reach_of((who[a], armed[a]), (who[b], armed[b]));
-        let solids = (&self.woods.cleared(&self.map), &self.building);
-        let water = ff_players::Afloat(&*self.map, g.field.scale);
+        let nature = self.woods.cleared(&self.map);
+        // A fight has one ground for all. Small ones fight on the skin of a workshop, or if somebody is under it, under it.
+        let small = self.scale() > 1 && g.field.scale == 1;
+        let none = ff_building::Skins::default();
+        let under: Vec<bool> = match small && !self.skins.is_empty() {
+            true => g.who.iter().map(|id| self.fights_under(*id)).collect(),
+            false => vec![],
+        };
+        let above = ff_building::Above { land: &*self.map, skins: &self.skins };
+        let on = !under.is_empty() && !under.contains(&true);
+        let land: &dyn ff_api::Ground = if on { &above } else { &*self.map };
+        let solids = (&(&nature, if small { &none } else { &self.skins }), &self.building);
+        let water = ff_players::Afloat(land, g.field.scale);
+        let before: Vec<(Pos, u16)> = g.fight.fighters.iter().map(|f| g.field.stands(f)).collect();
         let falls: Vec<i64> = g.fight.fighters.iter().map(|f| f.fall).collect();
         let still: Vec<bool> = g.fight.fighters.iter().map(|f| f.dodge <= 0).collect();
         let events = g.field.step(&mut g.fight, &self.fights.rules, &water, &solids, &reach, &input);
+        if !on {
+            // Nobody gets under a skin by fighting who may not.
+            for ((f, _), (pos, turn)) in g.fight.fighters.iter_mut().zip(&under).zip(before).filter(|((_, u), _)| !**u)
+            {
+                if self.skins.beneath(g.field.stands(f).0) {
+                    g.field.follow(f, pos, turn);
+                }
+            }
+        }
         let dodges = g.who.iter().zip(&g.fight.fighters).zip(still).filter(|((_, f), still)| *still && f.dodge > 0);
         blows.dodged.extend(dodges.map(|((id, _), _)| *id));
         for ((id, f), fall) in g.who.iter().zip(&g.fight.fighters).zip(falls).filter(|((_, f), _)| !f.bare) {
@@ -971,6 +992,10 @@ impl World {
             };
             self.events.push((Audience::Place { pos }, event));
         }
+    }
+
+    fn fights_under(&self, id: PlayerId) -> bool {
+        self.players.get(id).is_some_and(|p| self.skin_walk(id, p) == crate::covers::Walks::Under)
     }
 
     /// The one rule for whatever somebody does to somebody else: blades, arrows, spells, flasks and what gear does all ask

@@ -262,7 +262,7 @@ impl World {
         }
         let places: Vec<(i32, i32)> = prey.iter().map(|p| (p.pos.x, p.pos.z)).collect();
         let mut angry = vec![];
-        let solids = (&self.woods.cleared(&self.map), &self.building);
+        let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
         let land = Land { ground: &*self.map, solids: &solids };
         for a in self.wild.near(land, self.step, &places, near) {
             if !charges(a.kind) || a.fleeing || self.beasts.rested.contains_key(&a.id) {
@@ -321,7 +321,7 @@ impl World {
 
     /// A boar that an arrow has hurt goes for the archer, if it may.
     pub(crate) fn boar_shot(&mut self, id: u16, by: PlayerId) -> bool {
-        let solids = (&self.woods.cleared(&self.map), &self.building);
+        let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
         let land = Land { ground: &*self.map, solids: &solids };
         let seen = self.beast_seen(id, self.step).or_else(|| self.wild.look(land, id, self.step));
         let Some(boar) = seen.filter(|a| a.kind == BOAR || a.kind == STAG && self.is_rut()) else { return false };
@@ -455,7 +455,7 @@ impl World {
             return;
         } else {
             if (self.step + u64::from(id)).is_multiple_of(LOOK) || goal == (pos.x, pos.z) {
-                let solids = (&self.woods.cleared(&self.map), &self.building);
+                let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
                 let land = Land { ground: &*self.map, solids: &solids };
                 // A wolf that is lit up gets away from whom it came for.
                 let to = match lit {
@@ -504,7 +504,7 @@ impl World {
             let away = towards(from, pos);
             let part = |n: i32| (self.far(20_000) * i64::from(n) / i64::from(cos(0))) as i32;
             let to = (pos.x.saturating_add(part(sin(away))), pos.z.saturating_add(part(cos(away))));
-            let solids = (&self.woods.cleared(&self.map), &self.building);
+            let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
             let land = Land { ground: &*self.map, solids: &solids };
             let way = Ways::default().find(land, (pos.x, pos.z), to);
             let corner = way.iter().flatten().find(|c| flat(pos, Pos::new(c.0, 0, c.1)) > self.far(200));
@@ -534,7 +534,7 @@ impl World {
         }
         self.beasts.rested.insert(id, self.step + BOAR_RESTS);
         let from = self.players.get(b.prey).map_or((b.x, b.z), |p| (p.pos.x, p.pos.z));
-        let solids = (&self.woods.cleared(&self.map), &self.building);
+        let solids = (&(&self.woods.cleared(&self.map), &self.skins), &self.building);
         let land = Land { ground: &*self.map, solids: &solids };
         let map = &self.map;
         let fit = |x, z| map.land().inside(x, z) && map.land().water(x, z).is_none();

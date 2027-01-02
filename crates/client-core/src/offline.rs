@@ -323,6 +323,7 @@ impl Offline {
             // Nothing walks by itself without a server.
             | PlayerCommand::CallHorse {}
             | PlayerCommand::Heel { .. }
+            | PlayerCommand::PullWeaver { .. }
             | PlayerCommand::UseSkill {}
             // Nor is there an expedition.
             | PlayerCommand::Pocket { .. }

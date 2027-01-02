@@ -399,6 +399,7 @@ fn aimed(w: &World, player: PlayerId, rng: &mut Rng) -> PlayerCommand {
             C::SetRoute { route: (small == 0).then_some(entity), stops: vec![stop(entity), stop(other)] }
         }
         37 => C::AssignCart { route: entity, kind: line },
+        38 if small == 0 => C::PullWeaver { entity, weave: yes },
         38 => C::SetDoor { entity, shut: yes },
         39 | 40 => C::Upgrade { entity },
         41 => C::Repair { structure: entity },

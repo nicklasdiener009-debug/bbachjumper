@@ -1124,6 +1124,7 @@ unsafe fn command(client: &Client, wish: *const FfWish) -> Option<PlayerCommand>
             PlayerCommand::SetFilter { entity, port, filter }
         }
         34 => PlayerCommand::SetDoor { entity, shut: w.on != 0 },
+        121 => PlayerCommand::PullWeaver { entity, weave: w.on != 0 },
         36 => PlayerCommand::Draw {},
         60 => PlayerCommand::Treat { item: item(w.id)?, part: w.amount.try_into().ok()? },
         92 => PlayerCommand::TreatMate { mate: ff_api::PlayerId(w.id.try_into().ok()?) },
@@ -1633,6 +1634,8 @@ impl FfClient {
                 Event::Raised { .. } | Event::Heard { .. } => return,
                 // The picture shows what a hound does.
                 Event::Hound { .. } => return,
+                // The menus say it.
+                Event::WeaverGaveUp { .. } => return,
                 // The menus show the trade and say what became of it.
                 Event::Deal { .. } => return,
                 Event::ClockChanged { clock } => (new.what, new.item) = (13, clock.0.into()),

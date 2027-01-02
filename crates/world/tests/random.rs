@@ -112,6 +112,7 @@ fn nonsense(rng: &mut Rng) -> PlayerCommand {
             item: (!id.is_multiple_of(5)).then_some(item),
         },
         20 => PlayerCommand::Dismount {},
+        21 if amount.is_multiple_of(4) => PlayerCommand::PullWeaver { entity, weave: id > 100 },
         21 => PlayerCommand::SetDoor { entity, shut: id > 100 },
         22 => PlayerCommand::Fight {
             seen: [0, 1, u64::MAX, u64::from(amount)][r.below(4) as usize],

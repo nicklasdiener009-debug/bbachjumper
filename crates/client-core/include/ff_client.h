@@ -101,6 +101,7 @@ enum {
     FF_DISMOUNT = 31,    /* nothing else */
     FF_SET_ROUTE = 32,   /* stops, stop_count; entity (an old route without carts) or 0 for a new one */
     FF_ASSIGN_CART = 33, /* entity (a route), id (transport); FF_REMOVE takes away carts and routes */
+    FF_PULL_WEAVER = 121, /* entity (a Hedgeweaver), on (1: weave, 0: open). Only somebody small at it */
     FF_SET_DOOR = 34,    /* entity (a door or gate), on (1: shut). ff_hands does it by itself */
     FF_UPGRADE = 35,     /* entity (a machine): pays for its next tier; see ff_settings */
     FF_DRAW = 36,        /* nothing: takes the sword in the hand */
@@ -190,6 +191,7 @@ enum {
     FF_ACROSS_SITES = 12, FF_NOT_POSSIBLE_HERE = 13, FF_BUSY = 14, FF_NOT_IN_GAME = 15, FF_INVALID = 16,
     FF_TOO_MANY_SITES = 17,
     FF_ONLY_SMALL = 18, /* building and working what is built is for small hands */
+    FF_NO_WAY_OUT = 19, /* a Hedgeweaver: nobody would get out from under the skin */
     FF_NO_ROOM_TO_GROW = 20, FF_NOT_WHILE_RIDING = 21, FF_NOT_WHILE_HAULING = 22, FF_NOT_WHILE_FIGHTING = 23,
     FF_ALREADY_SMALL = 24,
     FF_TURNS_BACK = 100, /* only FfLook: the line would run back over itself */

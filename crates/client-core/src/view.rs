@@ -2088,6 +2088,10 @@ impl View {
                 self.touch(*entity, self.own(HAND_REACH_MM))?;
                 self.building.may_set_door(*entity, *shut, &self.bodies())?;
             }
+            // Whether a skin can be woven, the server knows.
+            PlayerCommand::PullWeaver { entity, .. } => {
+                self.touch(*entity, HAND_REACH_MM)?;
+            }
             PlayerCommand::Buy { market, .. }
             | PlayerCommand::AcceptOrder { market, .. }
             | PlayerCommand::AskVillage { store: market, .. } => {

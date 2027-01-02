@@ -65,6 +65,7 @@
   "great_cistern": {"bed": "water", "beats": [["drip", 0.5, 2, 0.6], ["splash", 5, 8, 0.3]]},
   "rail_station": {"bed": "gears", "beats": [["chain", 0, 4, 0.5], ["clunk", 2, 8, 0.5], ["steam", 5, 8, 0.4]]},
   "raid_gate": {"beats": [["chain", 3, 8, 0.35], ["clunk", 3.5, 8, 0.2]]},
+  "hedgeweaver": {"beats": [["knock_low", 2, 8, 0.15]]},
   "trencher_table": {"beats": [["knock", 2, 8, 0.2]]},
   "stud_fold": {"beats": [["hoof", 1, 8, 0.3], ["hoof", 4.5, 8, 0.2]]},
   "goose_pen": {"beats": [["goose_mutter", 0, 4, 0.6], ["goose_mutter", 5.5, 8, 0.4]]},

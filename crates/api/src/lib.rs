@@ -259,6 +259,7 @@ mod tests {
                 },
                 &[2, 4, 3, 2, 1, 4, 3],
             ),
+            (PlayerCommand::PullWeaver { entity: EntityId(200), weave: true }, &[121, 200, 1, 1]),
             (PlayerCommand::SetDoor { entity: EntityId(200), shut: true }, &[34, 200, 1, 1]),
             (PlayerCommand::Draw {}, &[36]),
             (PlayerCommand::Sheathe {}, &[37]),
@@ -342,7 +343,7 @@ mod tests {
         tags::<Aim>(2);
         tags_with::<PlayerCommand>(
             18,
-            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 120), (122, 123), (126, 126)],
+            &[(19, 58), (60, 62), (76, 77), (79, 86), (88, 90), (92, 109), (111, 123), (126, 126)],
         );
         golden(vec![
             (
@@ -469,10 +470,10 @@ mod tests {
             golden(vec![(refusal, &[tag])]);
         }
         golden(vec![(OnlySmall {}, &[18])]);
+        golden(vec![(Refusal::NoWayOut { pos: Pos::new(1, 2, -1) }, &[19, 2, 4, 1])]);
         golden(vec![(NoRoomToGrow { clear: None }, &[20, 0]), (NotWhileRiding {}, &[21])]);
         golden(vec![(NotWhileHauling {}, &[22]), (NotWhileFighting {}, &[23]), (AlreadySmall {}, &[24])]);
-        // 19 is kept for what hides workshops.
-        tags_with::<Refusal>(18, &[(20, 24)]);
+        tags_with::<Refusal>(18, &[(19, 24)]);
     }
 
     #[test]
@@ -627,7 +628,7 @@ mod tests {
             (Event::Served { item: ItemId(300) }, &[134, 172, 2]),
             (Event::Needy { drink: true, empty: false }, &[135, 1, 0]),
         ]);
-        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 142)];
+        let more = [(20, 31), (40, 45), (50, 55), (59, 87), (101, 109), (112, 124), (126, 143)];
         tags_with::<Event>(10, &more);
         tags::<VeinSign>(11);
         tags::<DamSign>(4);
@@ -775,6 +776,7 @@ mod tests {
             (Event::RaidStarted { raid, side: RaidSide::Raiding {} }, &[23, 9, 1]),
             (Event::RaidEnded { raid, counted: true }, &[24, 9, 1]),
             (Event::WallAttacked { structure }, &[25, 5]),
+            (Event::WeaverGaveUp { loom: EntityId(5), pos: Pos::new(1, 2, -1) }, &[143, 5, 2, 4, 1]),
             (Event::WallBroken { structure }, &[26, 5]),
             (Event::PartStolen { machine, item }, &[27, 5, 6]),
             (Event::PartDropped { pos: Pos::new(1, -1, 2) }, &[28, 2, 1, 4]),
