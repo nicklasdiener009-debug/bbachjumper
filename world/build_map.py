@@ -166,11 +166,13 @@ def carve_brooks(h, shaped):
             wheels.append((np.flatnonzero(inside), straight["level"]))
         r, c = index(line)
         low = pack.gaussian_filter1d(h[r, c], 12) - .7
-        first, last = wheels[0][0][0], wheels[-1][0][-1]
-        low[:first] = np.maximum(low[:first], wheels[0][1])
-        low[first:last + 1] = np.interp(np.arange(first, last + 1), np.concatenate([w for w, _ in wheels]),
-                                        np.concatenate([np.full(len(w), level) for w, level in wheels]))
-        low[last:] = np.minimum(low[last:], wheels[-1][1])
+        # Only the brook of the yard runs past its wheels.
+        if all(len(at) for at, _ in wheels):
+            first, last = wheels[0][0][0], wheels[-1][0][-1]
+            low[:first] = np.maximum(low[:first], wheels[0][1])
+            low[first:last + 1] = np.interp(np.arange(first, last + 1), np.concatenate([w for w, _ in wheels]),
+                                            np.concatenate([np.full(len(w), level) for w, level in wheels]))
+            low[last:] = np.minimum(low[last:], wheels[-1][1])
         points.append(line)
         levels.append(np.minimum.accumulate(low))
     line, level_at = np.concatenate(points), np.concatenate(levels)
@@ -858,6 +860,7 @@ def build(plan_dir):
     water_at = lambda a, b: heights_at(level[::4, ::4], *((v + SIZE / 2) / 4 - SIZE / 2 for v in (a, b)))
     spots += small_places.scatter(plan, ground_at, water_at, ground, {v: k for k, v in GROUND.items()}, slope, dry, index,
                                   cKDTree(np.concatenate(lines)), standing)
+    spots += small_places.millcaps(plan, ground_at, water_at, ground, {v: k for k, v in GROUND.items()}, slope, dry, index, standing, spots)
     props = props[~closes_the_way(h, water, props, start, [(p["x"], p["z"]) for p in goals])]
 
     # Bushes to pick stop nobody, so they come last and with their own numbers: at most one in each square of 4 m, in

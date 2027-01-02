@@ -327,3 +327,5 @@ leaves and grass keep four fifths of their strength and their own hue, neither b
 a stop lighter, its colours are a little stronger, the sky's own light is a seventh stronger, the sky is bluer with fewer clouds and the
 haze is a quarter thinner; under trees the eye opens more. Night, dawn and rain stay as they were. Tried on earlier pictures of the game
 by turning the old grade back and putting the new one on; to be judged in the engine with the other pictures.
+
+**2027-01-02, Millcap patches bring their own bough.** The homes' building land has no tree within 130 m, and the cap has to be found there in the first minute, in winter too. So each patch is a fallen mossy bough with pale, furrowed caps in its shade, in three rings around every home (12 patches within 146 m, none on a road, in water or in a building) and 2,600 more in woods, on heath, marsh and sand. They are drawn from numbers of their own, after all other finds, so no older find moved. The bough stays when the caps are taken. Other way: caps under real trees only; then the nearest would have been several minutes from some homes.

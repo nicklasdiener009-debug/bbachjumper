@@ -110,7 +110,8 @@ namespace
 	}
 
 	/// What lies about to be taken (world/small_places.py): the plant of FFGrowth.h that shows it, how many of it stand
-	/// about its spot, how far out in cm, how large, and its colour on top.
+	/// about its spot, how far out in cm, how large, and its colour on top. `Home` is what it grows at, if it brings that
+	/// along: one of it lies there as large, turned the same way, and stays when the find is taken.
 	struct FFindLook
 	{
 		const TCHAR* Kind;
@@ -118,6 +119,7 @@ namespace
 		int32 Many;
 		float Wide, Size;
 		FVector3f Tint;
+		const TCHAR* Home = nullptr;
 	};
 	const FFindLook FindLooks[] = {
 		{TEXT("herbs"), TEXT("herbs"), 4, 45.f, 1.35f, FVector3f(1.f, 1.f, 1.f)},
@@ -128,6 +130,7 @@ namespace
 		{TEXT("iron_bits"), TEXT("rock"), 4, 40.f, .30f, FVector3f(1.1f, .5f, .35f)},
 		{TEXT("copper_bits"), TEXT("rock"), 4, 40.f, .30f, FVector3f(.5f, .95f, .78f)},
 		{TEXT("mushrooms"), TEXT("rock"), 5, 40.f, .14f, FVector3f(.85f, .5f, .3f)},
+		{TEXT("millcaps"), TEXT("millcaps"), 1, 0.f, 1.f, FVector3f(1.f, 1.f, 1.f), TEXT("millcap_bough")},
 		{TEXT("berries"), TEXT("herbs"), 3, 40.f, .9f, FVector3f(.5f, .35f, .75f)},
 		{TEXT("nuts"), TEXT("rock"), 6, 35.f, .09f, FVector3f(.75f, .5f, .25f)},
 		{TEXT("nest"), TEXT("rock"), 3, 14.f, .11f, FVector3f(1.4f, 1.35f, 1.2f)},
@@ -429,6 +432,7 @@ void AFFBlocks::PutUpFinds(const TArray<TPair<FString, FIntVector>>& Spots, cons
 {
 	TArray<UStaticMesh*> Shapes;
 	TArray<FFFCopies> Copies;
+	TMap<UStaticMesh*, FFFCopies> Homes;
 	for (const TPair<FString, FIntVector>& Spot : Spots)
 	{
 		// The name of its kind, then its number.
@@ -471,6 +475,29 @@ void AFFBlocks::PutUpFinds(const TArray<TPair<FString, FIntVector>>& Spots, cons
 			Mine.Places.Add(Find.Copies.Last());
 			Mine.Tints.Add(Look->Tint);
 		}
+		const FFFGrowthLook* Home = Look->Home ? Looks.Growth.Find(FName(Look->Home)) : nullptr;
+		UStaticMesh* Bed = Home && Home->Shapes.Num() ? Home->Shapes[Own.RandHelper(Home->Shapes.Num())].Get() : nullptr;
+		if (!Bed)
+		{
+			continue;
+		}
+		// It is long, so it lies as the ground does, and the find leans with it.
+		const auto Rise = [&](int32 East, int32 North)
+		{
+			return double(Link->Library().height(Link->Client(), Spot.Value.X + East, Spot.Value.Z + North)
+				- Link->Library().height(Link->Client(), Spot.Value.X - East, Spot.Value.Z - North)) / (2.0 * (East + North));
+		};
+		FTransform& Lies = Find.Copies[0];
+		Lies.SetRotation(FRotationMatrix::MakeFromZX(FVector(-Rise(0, 600), -Rise(600, 0), 1.0), Lies.GetUnitAxis(EAxis::X)).ToQuat());
+		Mine.Places.Last() = Lies;
+		FFFCopies& Under = Homes.FindOrAdd(Bed);
+		Under.Reach = FindsSeen;
+		Under.Places.Add(Lies);
+		Under.Tints.Add(Look->Tint);
+	}
+	for (const TPair<UStaticMesh*, FFFCopies>& Home : Homes)
+	{
+		Home.Value.PutUp(this, Home.Key);
 	}
 	for (int32 i = 0; i < Shapes.Num(); ++i)
 	{

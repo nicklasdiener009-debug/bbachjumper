@@ -101,6 +101,10 @@ def check_items(c):
     made_opt, usable_opt = reach(c, everything, optional=True)
     automatic = Network(c, {p for p in usable if c.processes[p].machine})
     anywhere = Network(c, {p for p in usable_opt if c.processes[p].machine})
+    # What people use up themselves may need something picked up off the land, as long as nothing else waits for it.
+    picked = Network(c, {p for p in usable if c.processes[p].machine or p.endswith(" off the land")})
+    wanted = {i for p in c.processes.values() for i in p.inputs} | {i for g in c.goals for i in g.cost}
+    wanted |= {i for p in c.parts.values() for i in p.upkeep.union(p.build_cost)}
     of_a_country = {i for p in usable_opt if c.processes[p].local for i in c.processes[p].outputs}
     for i in sorted(c.items):
         if i not in made:
@@ -112,6 +116,8 @@ def check_items(c):
             else:
                 out.append(Finding("error", "NOT_MAKEABLE", i, why_not(c, i, unlocked, made)))
         elif f"{i} off the land" not in c.processes and automatic.solve({i: 1}, strict=False) is None:
+            if c.items[i].used_by_player and i not in wanted and picked.solve({i: 1}, strict=False) is not None:
+                continue
             out.append(Finding("error", "NOT_AUTOMATIC", i, "can't be made, or not without loss, unless people work by hand"))
 
     # Walk back from the goals: which items end up in something the player needs?
