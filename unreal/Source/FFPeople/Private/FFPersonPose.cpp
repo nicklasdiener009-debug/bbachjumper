@@ -382,7 +382,7 @@ namespace FFPerson
 		// Who pins another kneels over them, and who gets up goes through a crouch.
 		const bool bBent = W.bCrouches || W.Fight.bDucks || W.Fight.Hold == Grips::Pins || (W.Fight.Hold == Grips::Rises && W.Fight.Since < Grips::Rise * 0.8f);
 		const bool bLow = bBent && !Mode.bFlying && !Mode.bRides && !Mode.bClimbs && !Mode.bSwims && Mode.What != Does::Gathering && Mode.What != Does::Stooping && Mode.What != Does::Digging && Mode.What != Does::Reaping;
-		Crouched += ((bLow ? 1.f : 0.f) - Crouched) * (bStarted ? Ease(9, Time) : 1);
+		Crouched += ((bLow ? 1.f : W.bBraces ? 0.3f : 0.f) - Crouched) * (bStarted ? Ease(9, Time) : 1);
 		Hang += ((bLow && Mode.What == Does::Nothing && !Mode.bCarries && !W.Fight.bHeld ? 1.f : 0.f) - Hang) * (bStarted ? Ease(9, Time) : 1);
 		const auto Bow = [this](int Bone, float Much) { Extra[Bone] = Quat::Round({1, 0, 0}, Crouched * Much) * Extra[Bone]; };
 		Bow(Pelvis, 0.30f);
@@ -1385,7 +1385,17 @@ namespace FFPerson
 			const Vec High = std::abs(Way_.Y) < 0.98f ? Up.Beside(Way_).Unit() : Vec{0, 0, -1}.Beside(Way_).Unit();
 			HoldHand(1, F.Hand - High * RightGrip, High);
 			// The other hand is at the string and pulls it to the chest, or below on the staff.
-			if (F.Weapon == 5) { HoldHand(0, F.Hand - Way_ * (StringAt + Pull * Smooth(0, 1, F.Drawn)), High); }
+			if (F.Weapon == 5)
+			{
+				Vec At = F.Hand - Way_ * (StringAt + Pull * Smooth(0, 1, F.Drawn));
+				if (F.bLooses)
+				{
+					// The fingers fly back from the string, go down to the quiver at the hip and bring the next arrow up.
+					const Vec Loosed = F.Hand - Way_ * (StringAt + Pull + 0.07f), Quiver{0.24f, 0.98f, -0.08f};
+					At = At.To(Loosed, 1 - Smooth(0.12f, 0.3f, F.Since)).To(Quiver, Smooth(0.15f, 0.5f, F.Since) * (1 - Smooth(0.6f, 0.95f, F.Since)));
+				}
+				HoldHand(0, At, High);
+			}
 			else { HoldHand(0, F.Hand - High * 0.35f, High); }
 			return;
 		}
